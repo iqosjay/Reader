@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.combine
 abstract class BookListViewModel : ListViewModel() {
   val selection = MutableStateFlow<Set<String>>(emptySet())
   protected open val history = false
+  protected open val supportsDrag = false
   open val archived = false
 
   fun toggle(id: String) {
@@ -33,11 +34,12 @@ abstract class BookListViewModel : ListViewModel() {
         accepts(book, args) && (book.title.contains(needle, true) || book.author.contains(needle, true))
       }
       val sorted = when (if (history) 0 else options.setting("sort")) {
-        1    -> matching.sortedByDescending { it.added }
-        2    -> matching.sortedBy { it.title }
-        3    -> matching.sortedBy { it.author }
-        4    -> matching.sortedByDescending { it.progress }
-        else -> matching
+        1           -> matching.sortedByDescending { it.added }
+        2           -> matching.sortedBy { it.title }
+        3           -> matching.sortedBy { it.author }
+        4           -> matching.sortedByDescending { it.progress }
+        MANUAL_SORT -> if (supportsDrag) options.orderShelf(matching) else matching
+        else        -> matching
       }
       buildList {
         if (ids.isNotEmpty()) {
@@ -46,11 +48,11 @@ abstract class BookListViewModel : ListViewModel() {
         } else if (needle.isBlank()) {
           addAll(header(repo, matching, options))
         }
-        val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+        val date = if (history) DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) else null
+        val draggable = supportsDrag && 1 < sorted.size && needle.isEmpty() && ids.isEmpty()
         for (book in sorted) {
-          val summary = if (history) date.format(Date(book.updated)) else book.displayAuthor(context)
-          add(Row("book:" + book.id, book.title, context.getString(R.string.book_byline, summary, book.formatName(context)),
-            book = book, color = book.coverColor(context), checked = if (ids.isEmpty()) null else book.id in ids))
+          add(Row("book:" + book.id, book.title, date?.format(Date(book.updated)).orEmpty(),
+            book = book, color = book.coverColor(context), checked = if (ids.isEmpty()) null else book.id in ids, draggable = draggable))
         }
       }
     }

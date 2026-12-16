@@ -13,6 +13,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.lifecycle.LifecycleOwner
+import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.databinding.ActivityMainBinding
 import com.roy.android.reader.R
@@ -36,12 +37,49 @@ internal class FloatingMenu(private val binding: ActivityMainBinding, owner: Lif
   }
   private var expanded = false
   private var transition: AnimatorSet? = null
+  private var taskRunning = false
+  private var hiddenByScroll = false
+  private var fabMotion: Animator? = null
+  private val fabListener = object : AnimatorListenerAdapter() {
+    override fun onAnimationStart(animation: Animator) {
+      fabMotion = animation
+    }
+
+    override fun onAnimationEnd(animation: Animator) {
+      if (animation === fabMotion) {
+        fabMotion = null
+      }
+    }
+  }
+  private val scrollListener = object : RecyclerView.OnScrollListener() {
+    override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+      if (taskRunning || expanded) {
+        return
+      }
+      // Reordering books can auto-scroll the list without a finger scrolling the shelf.
+      val dragging = RecyclerView.SCROLL_STATE_DRAGGING == recyclerView.scrollState
+      val hide = when {
+        !recyclerView.canScrollVertically(-1) -> false
+        0 == dy || !dragging                  -> return
+        else                                  -> 0 < dy
+      }
+      if (hide != hiddenByScroll) {
+        hiddenByScroll = hide
+        updateFab()
+      }
+    }
+  }
 
   init {
     back.addCallback(owner, closeOnBack)
     binding.let { views ->
       views.root.addOnLayoutChangeListener(layoutListener)
-      views.menuFab.setClickAction { setExpanded(!expanded) }
+      views.shelf.list.addOnScrollListener(scrollListener)
+      views.menuFab.let {
+        it.addOnShowAnimationListener(fabListener)
+        it.addOnHideAnimationListener(fabListener)
+        it.setClickAction { setExpanded(!expanded) }
+      }
       views.menuScrim.setClickAction { collapse() }
     }
   }
@@ -63,8 +101,40 @@ internal class FloatingMenu(private val binding: ActivityMainBinding, owner: Lif
 
   fun collapse() = setExpanded(false)
 
+  fun setBusy(busy: Boolean) {
+    if (taskRunning == busy) {
+      return
+    }
+    taskRunning = busy
+    hiddenByScroll = false
+    if (busy) {
+      collapse()
+    }
+    updateFab()
+  }
+
+  private fun updateFab() {
+    if (taskRunning || hiddenByScroll) {
+      binding.menuFab.hide()
+    } else {
+      binding.menuFab.show()
+    }
+    // Let Material restore its icon matrix and scale even when motion is disabled.
+    if (taskRunning || binding.root.context.repo.options.value.flag("eink")) {
+      fabMotion?.end()
+    }
+  }
+
   fun release() {
-    binding.root.removeOnLayoutChangeListener(layoutListener)
+    binding.run {
+      root.removeOnLayoutChangeListener(layoutListener)
+      shelf.list.removeOnScrollListener(scrollListener)
+      menuFab.run {
+        removeOnShowAnimationListener(fabListener)
+        removeOnHideAnimationListener(fabListener)
+      }
+    }
+    fabMotion?.cancel()
     stopTransition()
   }
 
@@ -75,7 +145,7 @@ internal class FloatingMenu(private val binding: ActivityMainBinding, owner: Lif
   }
 
   private fun setExpanded(open: Boolean) {
-    if (expanded == open) {
+    if (expanded == open || (open && (taskRunning || hiddenByScroll))) {
       return
     }
     expanded = open

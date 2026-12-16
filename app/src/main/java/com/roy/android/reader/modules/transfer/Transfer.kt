@@ -1,14 +1,11 @@
 package com.roy.android.reader.modules.transfer
 
 import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import android.os.ParcelFileDescriptor
 import android.text.TextUtils
 import com.roy.android.reader.R
 import com.roy.android.reader.common.transfer.TransferServer
 import com.roy.android.reader.data.Repository
-import java.net.Inet4Address
 import java.net.URLDecoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -38,43 +35,29 @@ class Transfer(private val repo: Repository) {
     job = repo.scope.launch(Dispatchers.IO) {
       try {
         val manager = requireNotNull(app.getSystemService(ConnectivityManager::class.java))
-        val network = manager.activeNetwork
-        val capabilities = network?.let { manager.getNetworkCapabilities(it) }
-        if (null == network || !(capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ?: false)) {
-          repo.notice(repo.strings.getString(R.string.wifi_required))
-          return@launch
-        }
-        val address = manager.getLinkProperties(network)?.linkAddresses?.map { it.address }
-          ?.filterIsInstance<Inet4Address>()?.firstOrNull { it.isSiteLocalAddress }?.hostAddress
-        if (null == address) {
-          repo.notice(repo.strings.getString(R.string.wifi_no_address))
-          return@launch
-        }
-        val callbacks = Uploads(this)
-        TransferServer(address, app.cacheDir.absolutePath, resources(), callbacks).use { listener ->
-          check(0 < listener.port)
-          callbacks.listener = listener
-          server = listener
-          val watch = object : ConnectivityManager.NetworkCallback() {
-            override fun onLost(lost: Network) {
-              if (lost == network) {
-                listener.close()
-              }
-            }
-
-            override fun onAvailable(available: Network) {
-              if (available != network) {
-                listener.close()
-              }
-            }
+        WifiNetworks(manager).use { wifi ->
+          val endpoint = wifi.awaitEndpoint()
+          if (null == endpoint) {
+            repo.notice(repo.strings.getString(if (wifi.connected) R.string.wifi_no_address else R.string.wifi_required))
+            return@launch
           }
-          manager.registerDefaultNetworkCallback(watch)
-          try {
-            currentCoroutineContext().ensureActive()
-            status.value = "http://$address:${listener.port}/"
-            check(listener.run())
-          } finally {
-            manager.unregisterNetworkCallback(watch)
+          val callbacks = Uploads(this)
+          val address = endpoint.address
+          TransferServer(endpoint.network.networkHandle, address, app.cacheDir.absolutePath, resources(), callbacks).use { listener ->
+            check(0 < listener.port)
+            callbacks.listener = listener
+            server = listener
+            val watch = launch {
+              wifi.awaitLoss(endpoint)
+              listener.close()
+            }
+            try {
+              currentCoroutineContext().ensureActive()
+              status.value = "http://$address:${listener.port}/"
+              check(listener.run())
+            } finally {
+              watch.cancel()
+            }
           }
         }
       } catch (x: Throwable) {

@@ -1,5 +1,6 @@
 #include "transfer_server.h"
 
+#include <android/multinetwork.h>
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <sys/socket.h>
@@ -83,16 +84,20 @@ transfer_server::~transfer_server() {
   }
 }
 
-bool transfer_server::listen_on(const std::string& address) {
+bool transfer_server::listen_on(uint64_t network, const std::string& address) {
   sockaddr_in local{};
   local.sin_family = AF_INET;
-  if (1 != inet_pton(AF_INET, address.c_str(), &local.sin_addr) || INADDR_ANY == local.sin_addr.s_addr) {
+  if (NETWORK_UNSPECIFIED == network || 1 != inet_pton(AF_INET, address.c_str(), &local.sin_addr) || INADDR_ANY == local.sin_addr.s_addr) {
     return false;
   }
   fd_listen_ = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+  // 只为传书套接字选择 Wi-Fi，避免默认网络切换时响应走错接口。
+  if (0 > fd_listen_ || 0 != android_setsocknetwork(network, fd_listen_)) {
+    return false;
+  }
   socklen_t length = sizeof(local);
   auto* addr = reinterpret_cast<sockaddr*>(&local);
-  if (0 > fd_listen_ || 0 != bind(fd_listen_, addr, length) || 0 != listen(fd_listen_, 12) || 0 != getsockname(fd_listen_, addr, &length)) {
+  if (0 != bind(fd_listen_, addr, length) || 0 != listen(fd_listen_, 12) || 0 != getsockname(fd_listen_, addr, &length)) {
     return false;
   }
   port_ = ntohs(local.sin_port);

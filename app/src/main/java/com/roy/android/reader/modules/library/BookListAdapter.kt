@@ -1,9 +1,12 @@
 package com.roy.android.reader.modules.library
 
+import android.annotation.SuppressLint
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
@@ -16,6 +19,17 @@ import com.roy.android.reader.widgets.BookCover
 import kotlinx.coroutines.CoroutineScope
 
 class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : RowAdapter(scope, click) {
+  internal var onDragStart: ((Holder) -> Unit)? = null
+  internal var onMoveBook: ((Holder, Int) -> Boolean)? = null
+
+  internal fun canDrag(position: Int) = position in 0 until itemCount && item(position).draggable
+
+  internal fun moveBook(from: Int, to: Int) = canDrag(from) && canDrag(to) && moveItem(from, to)
+
+  internal fun shelfIds() = (0 until itemCount).mapNotNull { index ->
+    item(index).takeIf { it.draggable }?.book?.id
+  }
+
   override fun getItemViewType(position: Int): Int {
     val row = item(position)
     return when (row.key) {
@@ -32,16 +46,39 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
       R.layout.row_hero  -> Holder(RowHeroBinding.inflate(inflater, parent, false))
       R.layout.row_quick -> Holder(RowQuickBinding.inflate(inflater, parent, false))
       R.layout.row_sort  -> Holder(RowSortBinding.inflate(inflater, parent, false))
-      R.layout.row_book  -> Holder(RowBookBinding.inflate(inflater, parent, false))
+      R.layout.row_book  -> bookHolder(RowBookBinding.inflate(inflater, parent, false))
       else               -> super.onCreateViewHolder(parent, viewType)
     }
   }
 
+  @SuppressLint("ClickableViewAccessibility")
+  private fun bookHolder(views: RowBookBinding): Holder {
+    val holder = Holder(views)
+    views.dragHandle.let { handle ->
+      // The handle owns the gesture. Screen readers can move one row without dragging.
+      handle.setOnTouchListener { _, event ->
+        if (MotionEvent.ACTION_DOWN == event.actionMasked && canDrag(holder.bindingAdapterPosition)) {
+          onDragStart?.invoke(holder)
+        }
+        true
+      }
+      ViewCompat.addAccessibilityAction(handle, handle.context.getString(R.string.move_book_up)) { _, _ ->
+        onMoveBook?.invoke(holder, -1) ?: false
+      }
+      ViewCompat.addAccessibilityAction(handle, handle.context.getString(R.string.move_book_down)) { _, _ ->
+        onMoveBook?.invoke(holder, 1) ?: false
+      }
+    }
+    return holder
+  }
+
   fun visibleCover(list: RecyclerView, id: String): BookCover? {
+    val name = BookCover.nameFor(id)
     for (index in 0 until list.childCount) {
       val holder = list.getChildViewHolder(list.getChildAt(index)) as? Holder ?: continue
       val cover = holder.cover ?: continue
-      if (BookCover.nameFor(id) == cover.transitionName && cover.isShown && cover.isLaidOut) {
+      if (RecyclerView.NO_POSITION != holder.bindingAdapterPosition && name == cover.transitionName &&
+        cover.isAttachedToWindow && cover.isShown && cover.isLaidOut && 0 < cover.width && 0 < cover.height) {
         return cover
       }
     }
@@ -60,7 +97,6 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
         }
         cover.let {
           it.isVisible = null != book
-          holder.cover = it
           if (null != book) {
             it.bind(scope, book, placeholder(row), false)
           } else {
@@ -99,10 +135,11 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
       }
       is RowBookBinding  -> views.run {
         val book = requireNotNull(row.book)
+        val context = root.context
         val checked = row.checked ?: false
-        holder.cover = cover
         cover.bind(scope, book, placeholder(row), !palette.eink)
         root.let {
+          it.setBackgroundColor(palette.background)
           it.isActivated = checked
           it.setOnLongClickListener {
             click(row, true)
@@ -110,13 +147,18 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
           }
         }
         label.showLabel(row.title, if (checked) palette.ink else palette.text)
-        detail.showLabel(row.detail, palette.muted)
-        percent.showLabel(root.context.getString(R.string.unit_percent, book.progress), palette.muted)
+        author.showLabel(book.displayAuthor(context), palette.muted)
+        separator.setTextColor(palette.muted)
+        format.showLabel(book.formatName(context), palette.muted)
+        detail.let {
+          it.isVisible = row.detail.isNotEmpty()
+          it.showLabel(row.detail, palette.muted)
+        }
+        percent.showLabel(context.getString(R.string.unit_percent, book.progress), palette.muted)
         meter.showProgress(book.progress)
-        more.let {
-          it.isVisible = null == row.checked
+        dragHandle.let {
+          it.isVisible = row.draggable
           it.setTextColor(palette.muted)
-          it.setClickAction(row.key) { click(row, false) }
         }
       }
       else               -> super.bind(holder, row)

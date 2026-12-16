@@ -21,10 +21,11 @@ import com.roy.android.reader.common.util.ViewUtils.clearClickAction
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Book
 import com.roy.android.reader.databinding.RowBookBinding
+import com.roy.android.reader.databinding.RowBookDetailBinding
+import com.roy.android.reader.databinding.RowHeroBinding
 import com.roy.android.reader.databinding.RowItemBinding
 import com.roy.android.reader.theme.Palette
 import com.roy.android.reader.theme.Typography
-import com.roy.android.reader.widgets.BookCover
 import kotlinx.coroutines.CoroutineScope
 
 data class Row(
@@ -35,7 +36,8 @@ data class Row(
   val book: Book? = null,
   val color: Int? = null,
   val selected: Boolean = false,
-  val checked: Boolean? = null
+  val checked: Boolean? = null,
+  val draggable: Boolean = false
 )
 
 fun View.round(color: Int, radius: Int, ripple: Boolean = false) {
@@ -52,7 +54,12 @@ open class RowAdapter(
   protected val click: (Row, Boolean) -> Unit
 ) : BaseListAdapter<Row, RowAdapter.Holder>() {
   class Holder(val views: ViewBinding) : RecyclerView.ViewHolder(views.root) {
-    var cover: BookCover? = null
+    val cover = when (views) {
+      is RowBookBinding       -> views.cover
+      is RowBookDetailBinding -> views.cover
+      is RowHeroBinding       -> views.cover
+      else                    -> null
+    }
     val checkBox = when (views) {
       is RowItemBinding -> views.checkBox
       is RowBookBinding -> views.checkBox
@@ -174,7 +181,6 @@ open class RowAdapter(
 
   override fun onViewRecycled(holder: Holder) {
     holder.cover?.clear()
-    holder.cover = null
     super.onViewRecycled(holder)
   }
 }

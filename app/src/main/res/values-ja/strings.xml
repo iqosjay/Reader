@@ -108,6 +108,10 @@
   <string name="dark">ダーク</string>
   <string name="shelf_sort">本棚の並べ替え</string>
   <string name="last_import">最近取り込んだ本</string>
+  <string name="manual_sort">手動で並べ替え</string>
+  <string name="drag_book">ドラッグして並べ替え</string>
+  <string name="move_book_up">本を上に移動</string>
+  <string name="move_book_down">本を下に移動</string>
   <string name="book_title">書名</string>
   <string name="book_title_required">書名を入力してください</string>
   <string name="author">著者</string>
@@ -353,7 +357,6 @@
   <string name="language">言語</string>
   <string name="resume_reading">続きを読む</string>
   <string name="book_byline">%1$s · %2$s</string>
-  <string name="file_info">%1$s · %2$s · %3$s</string>
   <string name="chapter_count">全 %1$d 節</string>
   <string name="swatch_label">%1$s %2$s</string>
   <string name="book_options">その他の操作</string>

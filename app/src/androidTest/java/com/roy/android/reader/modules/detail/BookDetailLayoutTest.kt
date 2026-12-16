@@ -33,7 +33,8 @@ class BookDetailLayoutTest {
           RowBookDetailBinding.inflate(LayoutInflater.from(context)).run {
             title.text = context.getString(R.string.app_name).repeat(24)
             author.text = context.getString(R.string.unknown_author).repeat(24)
-            file.text = context.getString(R.string.file_info, context.getString(R.string.format_txt), "4.5 MB", "UTF-8")
+            format.setText(R.string.format_txt)
+            file.text = context.getString(R.string.book_byline, "4.5 MB", "UTF-8")
             count.text = context.getString(R.string.chapter_count, 635)
             progress.text = context.getString(R.string.progress_read, 100)
             root.run {
@@ -53,7 +54,7 @@ class BookDetailLayoutTest {
               assertEquals(1, label.lineCount)
               assertTrue(0 < requireNotNull(label.layout).getEllipsisCount(0))
             }
-            val rows = listOf(title, author, file, count, meter, progress)
+            val rows = listOf(title, author, fileRow, count, meter, progress)
             assertTrue(rows.zipWithNext().all { (upper, lower) -> upper.bottom <= lower.top })
           }
         }

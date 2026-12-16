@@ -16,6 +16,15 @@ abstract class BaseListAdapter<T, VH : RecyclerView.ViewHolder> : RecyclerView.A
     }
   }
 
+  protected fun moveItem(from: Int, to: Int): Boolean {
+    if (from == to || from !in items.indices || to !in items.indices) {
+      return false
+    }
+    items.add(to, items.removeAt(from))
+    notifyItemMoved(from, to)
+    return true
+  }
+
   fun updateItems(next: List<T>) {
     val keys = next.mapTo(hashSetOf()) { key(it) }
     for (index in items.indices.reversed()) {

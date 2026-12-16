@@ -20,7 +20,7 @@ std::string bytes(JNIEnv* env, jbyteArray array) {
 
 } // namespace
 
-FXN_TRANSFER(jlong, nativeCreate, jbyteArray address, jbyteArray directory, jobjectArray resources) {
+FXN_TRANSFER(jlong, nativeCreate, jlong network, jbyteArray address, jbyteArray directory, jobjectArray resources) {
   roy::transfer_server::resources strings;
   if (static_cast<jsize>(strings.size()) != env->GetArrayLength(resources)) {
     return 0;
@@ -34,7 +34,7 @@ FXN_TRANSFER(jlong, nativeCreate, jbyteArray address, jbyteArray directory, jobj
     }
   }
   auto server = std::make_unique<roy::transfer_server>(bytes(env, directory), std::move(strings));
-  if (!server->listen_on(bytes(env, address))) {
+  if (!server->listen_on(static_cast<uint64_t>(network), bytes(env, address))) {
     return 0;
   }
   return reinterpret_cast<jlong>(server.release());

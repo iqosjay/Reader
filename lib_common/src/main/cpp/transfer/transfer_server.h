@@ -24,7 +24,7 @@ class transfer_server {
 
   transfer_server(std::string directory, resources strings);
   ~transfer_server();
-  bool listen_on(const std::string& address);
+  bool listen_on(uint64_t network, const std::string& address);
   [[nodiscard]] int port() const;
   bool run(transfer_callbacks& callbacks);
   void complete(int64_t id, int result);

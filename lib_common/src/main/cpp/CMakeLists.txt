@@ -21,4 +21,4 @@ target_compile_definitions(reader PRIVATE
   SQLITE_DQS=0
 )
 set_target_properties(reader PROPERTIES C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden)
-target_link_libraries(reader PRIVATE m)
+target_link_libraries(reader PRIVATE android m)

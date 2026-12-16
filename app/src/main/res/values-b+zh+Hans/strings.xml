@@ -108,6 +108,10 @@
   <string name="dark">深色</string>
   <string name="shelf_sort">书架排序</string>
   <string name="last_import">最近导入</string>
+  <string name="manual_sort">手动排序</string>
+  <string name="drag_book">拖动排序</string>
+  <string name="move_book_up">上移一本</string>
+  <string name="move_book_down">下移一本</string>
   <string name="book_title">书名</string>
   <string name="book_title_required">请输入书名</string>
   <string name="author">作者</string>
@@ -353,7 +357,6 @@
   <string name="language">语言</string>
   <string name="resume_reading">继续阅读</string>
   <string name="book_byline">%1$s · %2$s</string>
-  <string name="file_info">%1$s · %2$s · %3$s</string>
   <string name="chapter_count">全书 %1$d 节</string>
   <string name="swatch_label">%1$s %2$s</string>
   <string name="book_options">更多操作</string>

@@ -8,7 +8,6 @@ import com.roy.android.reader.database.Book
 import com.roy.android.reader.modules.library.ListViewModel
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.library.coverColor
-import com.roy.android.reader.modules.library.formatName
 import java.io.File
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -21,11 +20,10 @@ class BookDetailViewModel : ListViewModel() {
   private fun details(repo: Repository, book: Book) = buildList {
     val context = repo.strings
     val fileSize = Formatter.formatShortFileSize(context, File(repo.directory(book.id), "source").length())
-    val format = book.formatName(context)
     val summary = if ("EPUB" == book.encoding) {
-      context.getString(R.string.book_byline, format, fileSize)
+      fileSize
     } else {
-      context.getString(R.string.file_info, format, fileSize, book.encoding)
+      context.getString(R.string.book_byline, fileSize, book.encoding)
     }
     add(Row("#book", book.title, summary, book = book, color = book.coverColor(context)))
     add(Row("read", context.getString(if (0L < book.updated) R.string.resume_reading else R.string.start_reading), icon = context.getString(R.string.icon_read)))

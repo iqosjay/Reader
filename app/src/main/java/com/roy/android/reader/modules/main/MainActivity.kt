@@ -6,7 +6,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Bundle
-import androidx.core.view.isVisible
+import android.view.MotionEvent
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -18,6 +18,7 @@ import com.roy.android.reader.modules.history.HistoryActivity
 import com.roy.android.reader.modules.importing.BookPicker
 import com.roy.android.reader.modules.importing.ImportActivity
 import com.roy.android.reader.modules.library.BookListActivity
+import com.roy.android.reader.modules.library.BookListAdapter
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.notes.NotesActivity
 import com.roy.android.reader.modules.reading.BookOpening
@@ -39,11 +40,20 @@ class MainActivity : BookListActivity<MainViewModel, ActivityMainBinding>() {
   private val picker = BookPicker(this)
   private val opening = BookOpening(this) { panel.list }
   private lateinit var menu: FloatingMenu
+  private lateinit var shelfDrag: ShelfDrag
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     binding.vm = viewModel
     panel.list.setPadding(0, 0, 0, (96 * resources.displayMetrics.density).toInt())
+    shelfDrag = ShelfDrag(
+      panel.list, adapter as BookListAdapter,
+      enabled = {
+        Lifecycle.State.RESUMED == lifecycle.currentState && !isFinishing &&
+          viewModel.query.value.isBlank() && viewModel.selection.value.isEmpty()
+      },
+      save = { ids -> viewModel.saveShelfOrder(repo, ids) }
+    )
     panel.bar.onMenuItemClick = menuClick@{ item ->
       if (isFinishing || Lifecycle.State.RESUMED != lifecycle.currentState) {
         return@menuClick false
@@ -62,10 +72,7 @@ class MainActivity : BookListActivity<MainViewModel, ActivityMainBinding>() {
     }
     visible {
       repo.task.collect { task ->
-        if (null != task) {
-          menu.collapse()
-        }
-        binding.menuFab.isVisible = null == task
+        menu.setBusy(null != task)
       }
     }
     lifecycleScope.launch {
@@ -121,7 +128,24 @@ class MainActivity : BookListActivity<MainViewModel, ActivityMainBinding>() {
     }
   }
 
+  override fun onRows(rows: List<Row>) {
+    shelfDrag.rowsChanged()
+  }
+
+  override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+    if (MotionEvent.ACTION_CANCEL == event.actionMasked) {
+      shelfDrag.cancel()
+    }
+    return super.dispatchTouchEvent(event)
+  }
+
+  override fun onPause() {
+    shelfDrag.cancel()
+    super.onPause()
+  }
+
   override fun onDestroy() {
+    shelfDrag.release()
     menu.release()
     super.onDestroy()
   }

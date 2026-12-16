@@ -7,11 +7,20 @@ import com.roy.android.reader.database.Options
 import com.roy.android.reader.modules.library.BookListViewModel
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.library.coverColor
+import com.roy.android.reader.modules.library.withShelfOrder
 import com.roy.android.reader.modules.settings.setting
 import com.roy.android.reader.modules.settings.settings
 import kotlinx.coroutines.CancellationException
 
 class MainViewModel : BookListViewModel() {
+  override val supportsDrag = true
+
+  internal fun saveShelfOrder(repo: Repository, ids: List<String>) {
+    if (1 < ids.size && query.value.isBlank() && selection.value.isEmpty()) {
+      repo.configure(repo.options.value.withShelfOrder(ids))
+    }
+  }
+
   override fun header(repo: Repository, books: List<Book>, options: Options): List<Row> = buildList {
     val context = repo.strings
     val recent = books.firstOrNull { 0 < it.updated }

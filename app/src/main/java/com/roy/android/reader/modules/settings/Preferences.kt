@@ -76,7 +76,7 @@ internal val turnModes = linkedMapOf(
 
 val settings = linkedMapOf(
   "night" to Setting(R.string.appearance_mode, 0, listOf(R.string.follow_system, R.string.light, R.string.dark)),
-  "sort" to Setting(R.string.shelf_sort, 0, listOf(R.string.widget_title, R.string.last_import, R.string.book_title, R.string.author, R.string.progress)),
+  "sort" to Setting(R.string.shelf_sort, 0, listOf(R.string.widget_title, R.string.last_import, R.string.book_title, R.string.author, R.string.progress, R.string.manual_sort)),
   "mode" to Setting(R.string.turn_effect, Mode.COVER.ordinal, turnModes.values.toList(), turnModes.keys.map { it.ordinal }),
   "speed" to range(R.string.animation_duration, 280, 0..600 step 40, R.string.unit_ms),
   "auto" to range(R.string.auto_interval, 20, 5..120 step 5, R.string.unit_seconds),

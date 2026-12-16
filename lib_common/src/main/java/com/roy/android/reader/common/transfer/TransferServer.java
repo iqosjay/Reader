@@ -15,9 +15,9 @@ public final class TransferServer implements Closeable {
   private long handle;
   private boolean running;
 
-  public TransferServer(final String address, final String directory, final byte[][] resources, final Listener listener) {
+  public TransferServer(final long network, final String address, final String directory, final byte[][] resources, final Listener listener) {
     this.listener = listener;
-    handle = nativeCreate(address.getBytes(StandardCharsets.UTF_8), directory.getBytes(StandardCharsets.UTF_8), resources);
+    handle = nativeCreate(network, address.getBytes(StandardCharsets.UTF_8), directory.getBytes(StandardCharsets.UTF_8), resources);
     port = 0 == handle ? 0 : nativePort(handle);
   }
 
@@ -75,7 +75,7 @@ public final class TransferServer implements Closeable {
     return listener.save(id, fd, filename);
   }
 
-  private native long nativeCreate(final byte[] address, final byte[] directory, final byte[][] resources);
+  private native long nativeCreate(final long network, final byte[] address, final byte[] directory, final byte[][] resources);
   private native int nativePort(final long handle);
   private native boolean nativeRun(final long handle);
   private native void nativeComplete(final long handle, final long id, final int result);
