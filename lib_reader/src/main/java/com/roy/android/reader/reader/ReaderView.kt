@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.os.SystemClock
 import android.util.AttributeSet
@@ -51,6 +52,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   private var paper: Bitmap? = null
   private val paperMatrix = Matrix()
   private val paperPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+  private val viewport = Rect()
   private var pageLayout = PageLayout(false, 1)
   private val columns get() = pageLayout.columns
   private val scrolling get() = pageLayout.scrolling
@@ -62,6 +64,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   private var scroll = 0f
   private var drag = 0f
   private val cornerRenderer = CornerRenderer(dp)
+  private var arcRenderer: ArcRenderer? = null
   private var pendingCorner: PageCorner? = null
   private var cornerFold: CornerFold? = null
   private var gripX = 0f
@@ -129,6 +132,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   var percentAt: (Position) -> Float = { readingPercent }
   var onLocation: (Position) -> Unit = {}
   var onBookmarkChanged: (Boolean) -> Unit = {}
+  var onPaperChanged: (() -> Unit)? = null
   var onLight: (Float) -> Unit = {}
   var onTextSelectionChanged: (Selection?, RectF?, RectF?) -> Unit = { _, _, _ -> }
   var onError: (String) -> Unit = {}
@@ -181,7 +185,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   override fun onVisibilityAggregated(isVisible: Boolean) {
     super.onVisibilityAggregated(isVisible)
     visibleToUser = isVisible
-    if (!isVisible && (tracking || null != cornerFold || null != animation || null != selection)) {
+    if (!isVisible && (tracking || null != cornerFold || null != animation || null != selection || null != arcRenderer)) {
       stopMotion()
     }
     removeCallbacks(minute)
@@ -199,23 +203,38 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     super.onDetachedFromWindow()
   }
 
-  override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-    super.onSizeChanged(w, h, oldw, oldh)
-    reset()
+  override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+    super.onLayout(changed, left, top, right, bottom)
+    // Insets may change without resizing the window. Keep page geometry independent of the safe text area.
+    val end = (width - paddingRight).coerceAtLeast(paddingLeft)
+    val lower = (height - paddingBottom).coerceAtLeast(paddingTop)
+    if (changed || viewport.left != paddingLeft || viewport.top != paddingTop || viewport.right != end || viewport.bottom != lower) {
+      viewport.set(paddingLeft, paddingTop, end, lower)
+      reset()
+    }
   }
 
   private fun reset() {
-    if (null == source || 0 >= width || 0 >= height) {
+    if (null == source || viewport.isEmpty) {
       return
     }
     previewPosition = null
-    pageLayout = settings.pageLayout(width > height, autoMode)
-    x0 = min(width * .22f, settings.left * dp)
-    x1 = width - min(width * .22f, settings.right * dp)
-    y0 = min(height * .25f, max(decoration.margin, settings.top * dp))
-    val bottom = min(height * .25f, max(decoration.margin, settings.bottom * dp))
+    val safeWidth = viewport.width()
+    val safeHeight = viewport.height()
+    x0 = viewport.left + min(safeWidth * .22f, settings.left * dp)
+    x1 = viewport.right - min(safeWidth * .22f, settings.right * dp)
+    // Asymmetric cutouts and side navigation must not move the gutter away from the spine.
+    val outside = max(x0, width - x1)
+    pageLayout = settings.pageLayout(safeWidth > safeHeight && width * .5f > outside + 12f * dp, autoMode)
+    if (2 == columns) {
+      x0 = outside
+      x1 = width - outside
+    }
+    val top = min(safeHeight * .25f, max(decoration.margin, settings.top * dp))
+    val bottom = min(safeHeight * .25f, max(decoration.margin, settings.bottom * dp))
+    y0 = viewport.top + top
     columnWidth = max(1, ((x1 - x0 - (columns - 1) * 24 * dp) / columns).toInt())
-    pageHeight = max(1, (height - y0 - bottom).toInt())
+    pageHeight = max(1, (safeHeight - top - bottom).toInt())
     engine = null
     window = null
     // Imports can replace the same file. Bundled textures can survive pagination changes.
@@ -234,6 +253,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     dragDirection = 0
     pendingCorner = null
     cornerFold = null
+    arcRenderer = null
     drag = 0f
     clearTextSelection()
   }
@@ -325,7 +345,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
 
   private fun updateHeading(position: Position) {
     val chapter = source?.chapters?.getOrNull(position.chapter) ?: return
-    decoration.updateHeading(chapter.title, x1 - x0, settings.ink, settings.eink)
+    decoration.updateHeading(chapter.title, columnWidth.toFloat(), settings.ink, settings.eink)
   }
 
   fun setAutoReading(mode: AutoMode?, secondsPerPage: Int, paused: Boolean) {
@@ -341,7 +361,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     }
     if (changed) {
       pageClock.reset()
-      switchLayout(settings.pageLayout(width > height, mode))
+      switchLayout(settings.pageLayout(viewport.width() > viewport.height(), mode))
     }
     scheduleAuto()
     invalidate()
@@ -431,9 +451,11 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   }
 
   private fun panes(data: Window, direction: Int): List<Sheet> = when {
-    0 > direction -> data.before.takeLast(columns)
-    0 < direction -> data.after.drop(columns - 1).take(columns)
-    else          -> listOf(data.page) + data.after.take(columns - 1)
+    // A jump can put the second sheet on the left. Preview the same pair promote() will publish.
+    0 > direction && 2 == columns && 1 == data.before.size -> listOf(data.before.first(), data.page)
+    0 > direction                                          -> data.before.takeLast(columns)
+    0 < direction                                          -> data.after.drop(columns - 1).take(columns)
+    else                                                   -> listOf(data.page) + data.after.take(columns - 1)
   }
 
   fun turn(next: Boolean, animate: Boolean = true) = turnAt(next, animate, height * .5f)
@@ -465,9 +487,9 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       val corner = PageCorner.forTurn(next, y, height.toFloat())
       val fold = createFold(corner, y)
       cornerFold = fold
-      val lift = min(width * .4f, height * .18f)
+      val lift = min(fold.width * .4f, height * .18f)
       animateTurn(1f, { fraction ->
-        fold.pull(2f * width * fraction, 4f * lift * fraction * (1f - fraction))
+        fold.pull(2f * fold.width * fraction, 4f * lift * fraction * (1f - fraction))
       }) {
         cornerFold = null
         promote(data, target)
@@ -480,6 +502,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
 
   private fun promote(data: Window, target: Sheet) {
     drag = 0f
+    arcRenderer?.finish()
     // Display the cached destination on the final frame, without flashing the old page.
     val cached = data.before + data.page + data.after
     val index = cached.indexOf(target)
@@ -492,7 +515,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
 
   private fun createFold(corner: PageCorner, y: Float): CornerFold {
     val straight = PageCorner.straight(y, height.toFloat())
-    return CornerFold(corner, width.toFloat(), height.toFloat(), straight)
+    return CornerFold(corner, width.toFloat() / columns, height.toFloat(), straight, spread = 2 == columns)
   }
 
   private fun moveCorner(fold: CornerFold, x: Float, y: Float) {
@@ -511,7 +534,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     val target = if (commit && null != data) panes(data, fold.corner.direction).firstOrNull() else null
     val startX = fold.reach
     val startY = fold.lift
-    // The folded back must travel beyond the opposite edge before committing the position.
+    // A turned leaf travels two leaf widths, landing on the opposite side in a spread.
     val end = if (null == target) 0f else 2f * fold.width
     val remaining = abs(end - startX) / (2f * fold.width)
     animateTurn(remaining, { fraction ->
@@ -527,7 +550,11 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
 
   private fun slide(end: Float, done: () -> Unit = {}) {
     val start = drag
-    animateTurn(abs(end - start), { fraction -> drag = start + (end - start) * fraction }, done)
+    animateTurn(abs(end - start), { fraction -> drag = start + (end - start) * fraction }) {
+      drag = end
+      arcRenderer?.finish()
+      done()
+    }
   }
 
   private fun animateTurn(remaining: Float, update: (Float) -> Unit, done: () -> Unit) {
@@ -620,11 +647,17 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       postScale(scale, scale)
       postTranslate(width * .5f, height * .5f)
     }
+    onPaperChanged?.invoke()
+  }
+
+  /** The canvas origin must match the page origin so an overlay samples the same grain. */
+  fun drawPaperTexture(canvas: Canvas) {
+    paper?.let { canvas.drawBitmap(it, paperMatrix, paperPaint) }
   }
 
   private fun background(canvas: Canvas) {
     canvas.drawColor(settings.paper)
-    paper?.let { canvas.drawBitmap(it, paperMatrix, paperPaint) }
+    drawPaperTexture(canvas)
   }
 
   override fun onDraw(canvas: Canvas) {
@@ -638,35 +671,38 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       return
     }
     val fold = cornerFold
+    val sweeping = AutoMode.COVER == autoMode && !settings.eink && data.after.isNotEmpty()
     when {
-      scrolling || AutoMode.COVER == autoMode     -> {
+      scrolling                                   -> {
         background(canvas)
         canvas.save()
-        canvas.clipRect(0f, y0, width.toFloat(), y0 + pageHeight)
-        when {
-          scrolling                                    -> drawScroll(canvas, data)
-          !settings.eink && data.after.isNotEmpty()    -> drawSweep(canvas, data)
-          else                                         -> drawSheets(canvas, panes(data, 0))
-        }
+        clipText(canvas)
+        drawScroll(canvas, data)
         canvas.restore()
-        decoration.draw(canvas, x0, x1, y0, y0 + pageHeight, height, batteryPercent)
+        decoration.draw(canvas, x0, x1, y0, y0 + pageHeight, viewport, batteryPercent)
       }
+      sweeping                                    -> drawSweep(canvas, data)
       null != fold                                -> {
         drawPage(canvas, data, 0)
-        cornerRenderer.draw(canvas, fold, settings.paper) { drawPage(canvas, data, it) }
+        cornerRenderer.draw(canvas, fold, settings.paper, { background(canvas) }) { drawContent(canvas, data, it) }
       }
       0f == drag || Mode.INSTANT == settings.mode -> drawPage(canvas, data, 0)
+      2 == columns                                -> drawSpreadTurn(canvas, data)
       else                                        -> drawMovingPage(canvas, data)
     }
-    selection?.draw(canvas, width, height) { lens ->
+    selection?.draw(canvas, viewport) { lens ->
       background(lens)
-      lens.clipRect(0f, y0, width.toFloat(), y0 + pageHeight)
+      clipText(lens)
       if (scrolling) {
         drawScroll(lens, data)
       } else {
         drawSheets(lens, panes(data, 0))
       }
     }
+  }
+
+  private fun clipText(canvas: Canvas) {
+    canvas.clipRect(viewport.left.toFloat(), y0, viewport.right.toFloat(), y0 + pageHeight)
   }
 
   private fun drawScroll(canvas: Canvas, data: Window) {
@@ -681,6 +717,69 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     }
   }
 
+  private fun drawSpreadTurn(canvas: Canvas, data: Window) {
+    val spine = width * .5f
+    val forward = 0f > drag
+    val destination = if (forward) 1 else -1
+    val verso = .5f < abs(drag)
+    val right = forward != verso
+    val side = if (right) 1f else -1f
+    val face = if (verso) destination else 0
+    val underneath = if (verso) 0 else destination
+    val visible = spine * abs(1f - 2f * abs(drag))
+    val edge = spine + side * visible
+    val h = height.toFloat()
+
+    // Before the midpoint the outgoing leaf closes against the spine. Beyond it,
+    // the reverse side opens onto the other half. The opposite half never slides.
+    canvas.save()
+    canvas.clipRect(if (right) 0f else spine, 0f, if (right) spine else width.toFloat(), h)
+    drawPage(canvas, data, face)
+    canvas.restore()
+
+    val slide = Mode.SLIDE == settings.mode
+    canvas.save()
+    canvas.clipRect(if (right) edge else 0f, 0f, if (right) width.toFloat() else edge, h)
+    drawPage(canvas, data, underneath, if (slide) side * visible else 0f)
+    canvas.restore()
+    if (0f >= visible) {
+      return
+    }
+    val curved = Mode.ARC == settings.mode
+    canvas.save()
+    canvas.clipRect(min(spine, edge), 0f, max(spine, edge), h)
+    if (!curved || !drawArcLeaf(canvas, data, face, right, visible)) {
+      drawPage(canvas, data, face, side * (visible - spine))
+    }
+    canvas.restore()
+    if (!slide) {
+      canvas.save()
+      canvas.translate(spine, 0f)
+      canvas.scale(side, 1f)
+      cornerRenderer.cover(canvas, visible, spine, h, arc = curved)
+      canvas.restore()
+    }
+  }
+
+  private fun drawArcLeaf(canvas: Canvas, data: Window, direction: Int, right: Boolean, visible: Float): Boolean {
+    val spine = width * .5f
+    val pixels = (width + 1) / 2
+    val renderer = arcRenderer ?: ArcRenderer(pixels, height).also { arcRenderer = it }
+    // The mesh runs outwards from the spine. Mirror both canvas and capture on the left
+    // so the lettering stays readable, including on odd-width windows.
+    val scale = (if (right) spine else -spine) / pixels
+    canvas.save()
+    canvas.translate(spine, 0f)
+    canvas.scale(scale, 1f)
+    val drawn = renderer.draw(canvas, visible / abs(scale), if (right) ArcFace.RIGHT else ArcFace.LEFT) {
+      it.scale(1f / scale, 1f)
+      it.translate(-spine, 0f)
+      drawPage(it, data, direction)
+    }
+    canvas.restore()
+    return drawn
+  }
+
   private fun drawMovingPage(canvas: Canvas, data: Window) {
     val forward = 0f > drag
     val dx = drag * width
@@ -690,10 +789,21 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       drawPage(canvas, data, 0, dx)
       return
     }
-    // Only the top sheet translates. The page underneath stays at its reading position.
+    // A reverse drag brings the previous sheet back over the stationary current page.
     val edge = if (forward) width + dx else dx
+    val upper = if (forward) 0 else -1
     drawPage(canvas, data, if (forward) 1 else 0)
-    drawPage(canvas, data, if (forward) 0 else -1, edge - width)
+    if (0f >= edge) {
+      return
+    }
+    if (Mode.ARC == settings.mode && edge < width) {
+      val renderer = arcRenderer ?: ArcRenderer(width, height).also { arcRenderer = it }
+      if (renderer.draw(canvas, edge) { drawPage(it, data, upper) }) {
+        cornerRenderer.cover(canvas, edge, width.toFloat(), height.toFloat(), arc = true)
+        return
+      }
+    }
+    drawPage(canvas, data, upper, edge - width)
     cornerRenderer.cover(canvas, edge, width.toFloat(), height.toFloat())
   }
 
@@ -702,14 +812,18 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     canvas.translate(shift, 0f)
     canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
     background(canvas)
+    drawContent(canvas, data, direction)
+    canvas.restore()
+  }
+
+  private fun drawContent(canvas: Canvas, data: Window, direction: Int) {
     canvas.save()
-    canvas.clipRect(0f, y0, width.toFloat(), y0 + pageHeight)
+    clipText(canvas)
     val pages = panes(data, direction)
     drawSheets(canvas, pages)
     canvas.restore()
     val labels = if (0 == direction || pages.isEmpty()) decoration else previewFor(pages)
-    labels.draw(canvas, x0, x1, y0, y0 + pageHeight, height, batteryPercent)
-    canvas.restore()
+    labels.draw(canvas, x0, x1, y0, y0 + pageHeight, viewport, batteryPercent)
   }
 
   private fun previewFor(pages: List<Sheet>): PageDecoration {
@@ -717,7 +831,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     if (previewPosition != start) {
       val chapter = source?.chapters?.getOrNull(start.chapter) ?: return decoration
       preview.let {
-        it.updateHeading(chapter.title, x1 - x0, settings.ink, settings.eink)
+        it.updateHeading(chapter.title, columnWidth.toFloat(), settings.ink, settings.eink)
         it.updateProgress(if (endsBook(pages.last())) 100f else percentAt(start))
         it.updateTime()
       }
@@ -727,36 +841,41 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   }
 
   private fun drawSweep(canvas: Canvas, data: Window) {
-    val split = y0 + (pageHeight * pageClock.fraction(SystemClock.uptimeMillis())).toFloat()
+    val split = (height * pageClock.fraction(SystemClock.uptimeMillis())).toFloat()
     // Both sheets stay at their own page origin. Only their clipping boundaries move.
     canvas.save()
-    canvas.clipRect(0f, y0, width.toFloat(), split)
-    data.after.first().draw(canvas, x0, y0, null)
+    canvas.clipRect(0f, 0f, width.toFloat(), split)
+    drawPage(canvas, data, 1)
     canvas.restore()
     canvas.save()
-    canvas.clipRect(0f, split, width.toFloat(), y0 + pageHeight)
-    data.page.draw(canvas, x0, y0, null)
+    canvas.clipRect(0f, split, width.toFloat(), height.toFloat())
+    drawPage(canvas, data, 0)
     canvas.restore()
     // A softer edge leaves the text legible as the slow automatic sweep passes over it.
     canvas.save()
-    canvas.translate(width.toFloat(), y0)
+    canvas.translate(width.toFloat(), 0f)
     canvas.rotate(90f)
-    cornerRenderer.cover(canvas, split - y0, pageHeight.toFloat(), width.toFloat(), strength = .5f)
+    cornerRenderer.cover(canvas, split, height.toFloat(), width.toFloat(), strength = .5f)
     canvas.restore()
   }
 
+  private fun columnLeft(index: Int) = if (0 == index || scrolling) x0 else x1 - columnWidth
+
   private fun drawSheets(canvas: Canvas, pages: List<Sheet>) {
     pages.forEachIndexed { index, sheet ->
-      sheet.draw(canvas, x0 + index * (columnWidth + 24 * dp), y0, textSelection, selection?.tint ?: 0)
+      sheet.draw(canvas, columnLeft(index), y0, textSelection, selection?.tint ?: 0)
     }
   }
 
   private fun hit(x: Float, y: Float): Pair<Sheet, Int>? {
     val data = window ?: return null
+    if (y !in y0..(y0 + pageHeight)) {
+      return null
+    }
     var top = y0 - scroll
     val sheets = if (scrolling) listOf(data.page) + data.after else panes(data, 0)
     for ((index, sheet) in sheets.withIndex()) {
-      val left = x0 + if (scrolling) 0f else index * (columnWidth + 24 * dp)
+      val left = columnLeft(index)
       if (x in left..left + columnWidth && y in top..top + sheet.height) {
         return sheet to sheet.at(x - left, y - top)
       }
@@ -776,7 +895,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
         break
       }
       val sheet = if (0 == index) data.page else data.after[index - 1]
-      val left = if (scrolling) x0 else x0 + index * (columnWidth + 24 * dp)
+      val left = columnLeft(index)
       val visible = RectF(left, max(top, y0), left + columnWidth, min(top + sheet.height, y0 + pageHeight))
       if (!visible.isEmpty) {
         pages.add(SelectionPage(sheet, left, top, visible))
@@ -886,10 +1005,12 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
           return true
         }
       }
+      val center = if (2 == columns) width * .5f else viewport.exactCenterX()
+      val menu = if (2 == columns) max(24f * dp, width * .05f) else viewport.width() * .2f
       when {
-        e.x < width * .3f -> turnAt(false, true, e.y)
-        e.x > width * .7f -> turnAt(true, true, e.y)
-        else              -> performClick()
+        e.x < center - menu -> turnAt(false, true, e.y)
+        e.x > center + menu -> turnAt(true, true, e.y)
+        else                -> performClick()
       }
       return true
     }
@@ -912,9 +1033,10 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       if (0 == dragDirection && !vertical && null == cornerFold) {
         val side = PageCorner.forTurn(0f > dx, e1.y, height.toFloat())
         val fromCorner = null != corner && corner.startsFold(dx, dy)
-        val curl = Mode.CURL == settings.mode && side.startsFold(dx, dy) && e1.x >= width * .15f
+        val brightnessZone = e1.x < viewport.left + viewport.width() * .15f
+        val curl = Mode.CURL == settings.mode && side.startsFold(dx, dy) && !brightnessZone
         vertical = !fromCorner && !curl && abs(dy) > abs(dx)
-        light = vertical && e1.x < width * .15f
+        light = vertical && brightnessZone
         if (!vertical && !scrolling && !aligning) {
           val data = window
           if (null == data || panes(data, side.direction).isEmpty()) {
@@ -980,7 +1102,12 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       tracking = true
       gripX = event.x
       velocityX = 0f
-      pendingCorner = if (aligning) null else PageCorner.hit(gripX, event.y, width.toFloat(), height.toFloat(), dp, settings.mode, settings.eink)
+      // The corner stays reachable below a cutout, but the fold still pivots on the physical screen edge.
+      val safeWidth = viewport.width().toFloat()
+      val safeHeight = viewport.height().toFloat()
+      val x = (gripX - viewport.left).coerceIn(0f, safeWidth)
+      val y = (event.y - viewport.top).coerceIn(0f, safeHeight)
+      pendingCorner = if (aligning) null else PageCorner.hit(x, y, safeWidth, safeHeight, dp, settings.mode, settings.eink)
       // A long hold on the blank corner can still start a drag. Keep text selection on the body.
       val overText = null != pendingCorner && gripX in x0..x1 && event.y in y0..(y0 + pageHeight) && null != hit(gripX, event.y)
       detector.setIsLongpressEnabled(null == pendingCorner || overText)
@@ -1009,7 +1136,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
         val side = PageCorner.forTurn(next, event.y, height.toFloat())
         val distance = side.inward(event.x - gripX)
         dragDirection = 0
-        if (!commit || !side.commits(distance, width.toFloat(), velocityX, dp) || !turn(next)) {
+        if (!commit || !side.commits(distance, width.toFloat() / columns, velocityX, dp) || !turn(next)) {
           slide(0f)
         }
       }

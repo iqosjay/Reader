@@ -20,8 +20,8 @@ import com.roy.android.reader.modules.reading.BookOpening
 import com.roy.android.reader.modules.reading.ContentsActivity
 import com.roy.android.reader.modules.reading.SearchActivity
 import com.roy.android.reader.repo
+import com.roy.android.reader.util.ACCEPT
 import com.roy.android.reader.util.confirm
-import com.roy.android.reader.util.input
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -92,9 +92,10 @@ class BookDetailActivity : RowsActivity<BookDetailViewModel>() {
       "cover"    -> cover.launch(arrayOf("image/*"))
       "category" -> changeGroup(listOf(bookId), book.category)
       "rename"   -> {
-        val name = input(getString(R.string.book_title), book.title)?.takeIf { it.isNotBlank() } ?: return
-        val author = input(getString(R.string.author), book.author) ?: return
-        repo.db.rename(bookId, name, author)
+        val editor = EditBookDialog.Builder(this, book).build()
+        if (ACCEPT == editor.await()) {
+          repo.db.rename(bookId, editor.title, editor.author)
+        }
       }
       "reindex"  -> {
         val encoding = chooseEncoding(book.encoding) ?: return

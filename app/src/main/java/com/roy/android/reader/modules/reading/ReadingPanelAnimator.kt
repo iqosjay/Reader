@@ -82,6 +82,8 @@ internal class ReadingPanelAnimator(private val views: ActivityReadingBinding) {
         val fraction = frame.animatedFraction
         offsets.forEach { (view, ends) ->
           view.translationY = ends.first + fraction * (ends.second - ends.first)
+          // Translation alone reuses the previous display list, including its old paper crop.
+          (view.background as? PanelPaperDrawable)?.invalidateSelf()
         }
       }
       addListener(object : AnimatorListenerAdapter() {

@@ -1,48 +1,48 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-  android:layout_width="match_parent"
-  android:layout_height="wrap_content"
-  android:background="?attr/selectableItemBackground"
-  android:focusable="true"
-  android:orientation="vertical"
-  android:paddingStart="16dp"
-  android:paddingEnd="16dp">
-
-  <TextView
-    android:id="@+id/title"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:minHeight="52dp"
-    android:gravity="center_vertical"
-    android:ellipsize="end"
-    android:paddingEnd="32dp"
-    android:maxLines="1"
-    android:textSize="16sp" />
+    android:background="?attr/selectableItemBackground"
+    android:focusable="true"
+    android:orientation="vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp">
 
-  <TextView
-    android:id="@+id/note"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginEnd="32dp"
-    android:layout_marginBottom="8dp"
-    android:ellipsize="end"
-    android:maxLines="3"
-    android:textSize="16sp"
-    android:visibility="gone" />
+    <TextView
+        android:id="@+id/title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="52dp"
+        android:gravity="center_vertical"
+        android:ellipsize="end"
+        android:paddingEnd="32dp"
+        android:maxLines="1"
+        android:textSize="16sp" />
 
-  <TextView
-    android:id="@+id/excerpt"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginEnd="32dp"
-    android:layout_marginBottom="16dp"
-    android:ellipsize="end"
-    android:maxLines="4"
-    android:textSize="14sp"
-    android:visibility="gone" />
+    <TextView
+        android:id="@+id/note"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="32dp"
+        android:layout_marginBottom="8dp"
+        android:ellipsize="end"
+        android:maxLines="3"
+        android:textSize="16sp"
+        android:visibility="gone" />
 
-  <View
-    android:id="@+id/divider"
-    android:layout_width="match_parent"
-    android:layout_height="1dp"
-    android:alpha="0.08" />
+    <TextView
+        android:id="@+id/excerpt"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="32dp"
+        android:layout_marginBottom="16dp"
+        android:ellipsize="end"
+        android:maxLines="4"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
+    <View
+        android:id="@+id/divider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:alpha="0.08" />
 </LinearLayout>

@@ -6,6 +6,7 @@ import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.TooltipCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.roy.android.reader.R
@@ -42,8 +43,13 @@ internal class TypographyPage(context: Context, attrs: AttributeSet?, style: Int
     )
   }
   private val swatches = views.run {
-    linkedMapOf(white to ReadingPaper.WHITE, warmWhite to ReadingPaper.WARM_WHITE, night to ReadingPaper.NIGHT,
-      sage to ReadingPaper.SAGE, oled to ReadingPaper.OLED)
+    linkedMapOf(
+      quickParchment to ReadingPaper.PARCHMENT,
+      white to ReadingPaper.WHITE,
+      night to ReadingPaper.NIGHT,
+      sage to ReadingPaper.SAGE,
+      oled to ReadingPaper.OLED
+    )
   }
   private val sizes = settings.getValue("size").values
 
@@ -65,6 +71,7 @@ internal class TypographyPage(context: Context, attrs: AttributeSet?, style: Int
       button.setClickAction { repo.configure(preset.applyTo(repo.options.value)) }
     }
     swatches.forEach { (button, preset) ->
+      TooltipCompat.setTooltipText(button, button.contentDescription)
       button.setClickAction { repo.configure(repo.options.value.withPaper(preset.ordinal)) }
     }
   }
@@ -107,7 +114,8 @@ internal class TypographyPage(context: Context, attrs: AttributeSet?, style: Int
     }
     val preset = SpacingPreset(o.setting("leading"), o.setting("paragraph"), o.setting("letter"))
     presets.forEach { (button, value) -> colors.paint(button, value == preset) }
-    val active = if (o.flag("readingNight")) null else o.paperPreset
+    views.quickParchment.isEnabled = !o.flag("eink")
+    val active = if (o.flag("readingNight") || o.flag("eink")) null else o.paperPreset
     swatches.forEach { (button, paper) ->
       colors.swatch(button, active == paper, paper.color)
     }

@@ -69,6 +69,10 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
         }
         eyebrow.showLabel(row.icon, palette.ink)
         headline.showLabel(row.title, palette.text)
+        author.let {
+          it.isVisible = null != book
+          it.showLabel(book?.displayAuthor(it.context).orEmpty(), palette.muted)
+        }
         chapter.let {
           it.isVisible = row.detail.isNotEmpty()
           it.showLabel(row.detail, palette.muted)

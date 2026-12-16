@@ -51,9 +51,10 @@ internal class CornerRenderer(private val density: Float) {
       // Each sheet edge is tangent to a quadratic arc. Split both arcs at their
       // midpoints so the reverse side shares the curved outline without seams.
       val edgeX = fold.startX
-      val tangentX = ox + 1.5f * (edgeX - ox)
-      val joinX = (edgeX + tx) * .5f
-      val joinY = (oy + ty) * .5f
+      val bend = fold.bend
+      val tangentX = ox + (1f + bend) * (edgeX - ox)
+      val joinX = edgeX + bend * (tx - edgeX)
+      val joinY = oy + bend * (ty - oy)
       exposed.moveTo(tangentX, oy)
       exposed.quadTo(edgeX, oy, joinX, joinY)
       exposed.lineTo(tx, ty)
@@ -62,7 +63,7 @@ internal class CornerRenderer(private val density: Float) {
       back.lineTo(tx, ty)
 
       val side = fold.sideControl
-      if (side + fold.lift > 2f * fold.height) {
+      if ((1f - bend) * side + bend * fold.lift > fold.height) {
         // For near-horizontal folds the other arc is offscreen. Intersect the
         // straight parts with the viewport before sending their coordinates to Canvas.
         val edgeAtBottom = tx + (ox - tx) * (fold.height - fold.lift) / (side - fold.lift)
@@ -72,12 +73,12 @@ internal class CornerRenderer(private val density: Float) {
         back.lineTo(creaseAtBottom, fold.farY)
       } else {
         val sideY = if (fold.corner.bottom) oy - side else side
-        val bendX = (ox + tx) * .5f
-        val bendY = (sideY + ty) * .5f
-        val finishX = ox + (tx - ox) * .125f
-        val finishY = sideY + (ty - oy) * .125f
+        val bendX = ox + bend * (tx - ox)
+        val bendY = sideY + bend * (ty - sideY)
+        val finishX = ox + (tx - ox) * bend * .25f
+        val finishY = sideY + (ty - oy) * bend * .25f
         exposed.lineTo(bendX, bendY)
-        exposed.quadTo(ox, sideY, ox, oy + 1.5f * (sideY - oy))
+        exposed.quadTo(ox, sideY, ox, oy + (1f + bend) * (sideY - oy))
         back.lineTo(bendX, bendY)
         back.quadTo((bendX + ox) * .5f, (bendY + sideY) * .5f, finishX, finishY)
       }
@@ -114,12 +115,12 @@ internal class CornerRenderer(private val density: Float) {
     canvas.drawPaint(paint)
   }
 
-  fun cover(canvas: Canvas, edge: Float, width: Float, height: Float, strength: Float = 1f) {
+  fun cover(canvas: Canvas, edge: Float, width: Float, height: Float, strength: Float = 1f, arc: Boolean = false) {
     val depth = shadowDepth(edge / width) * strength
     if (0f >= depth) {
       return
     }
-    val span = density * (4f + 14f * depth)
+    val span = if (arc) min(width * .13f, 60f * density) * (.6f + .4f * depth) else density * (4f + 14f * depth)
     canvas.save()
     canvas.translate(edge, 0f)
     // A glint on the top sheet keeps its edge visible against dark paper.
@@ -150,13 +151,14 @@ internal class CornerRenderer(private val density: Float) {
     canvas.restore()
   }
 
-  inline fun draw(canvas: Canvas, fold: CornerFold, paper: Int, drawPage: (Int) -> Unit) {
+  inline fun draw(canvas: Canvas, fold: CornerFold, paper: Int, drawPaper: () -> Unit, drawContent: (Int) -> Unit) {
     if (.4f > fold.distance) {
       return
     }
     val remaining = 2f * fold.width - fold.reach
     if (.4f > remaining) {
-      drawPage(fold.corner.direction)
+      drawPaper()
+      drawContent(fold.corner.direction)
       return
     }
     val depth = shadowDepth(fold.distance / (2f * fold.width))
@@ -167,18 +169,35 @@ internal class CornerRenderer(private val density: Float) {
     paint.alpha = (255f * depth).toInt()
     edgeShadow(canvas, fold, radius * .50f)
     canvas.save()
+    if (fold.spread) {
+      canvas.clipRect(fold.leafLeft, 0f, fold.leafLeft + fold.width, fold.height)
+    }
     canvas.clipPath(exposed)
-    drawPage(fold.corner.direction)
+    drawPaper()
+    drawContent(fold.corner.direction)
     gradient(canvas, cast, fold.creaseX, fold.creaseY, -dx, -dy)
     canvas.restore()
 
     canvas.save()
     canvas.clipPath(back)
+    // The curved back extends past the straight reflected sheet. Cover the entire arc
+    // before reflecting the ink, or the next page and its shadow bleed through the gap.
+    drawPaper()
     canvas.save()
     canvas.concat(reflection(fold))
-    drawPage(0)
+    canvas.clipRect(fold.leafLeft, 0f, fold.leafLeft + fold.width, fold.height)
+    if (fold.spread) {
+      // The verso of the right leaf becomes the next left page (and vice versa).
+      // At rest these two reflections cancel, leaving the destination text upright.
+      canvas.scale(-1f, 1f, fold.width, 0f)
+      drawContent(fold.corner.direction)
+    } else {
+      drawContent(0)
+    }
     canvas.restore()
-    canvas.drawColor((paper and 0x00ffffff) or 0xce000000.toInt())
+    if (!fold.spread) {
+      canvas.drawColor((paper and 0x00ffffff) or 0xce000000.toInt())
+    }
     val tint = if (.18f > Color.luminance(paper)) 0x00ffffff else 0
     canvas.drawColor(tint or ((18f * depth).toInt() shl 24))
     gradient(canvas, roll, fold.creaseX, fold.creaseY, dx, dy)

@@ -23,8 +23,8 @@ class CatalogDrawerLayout(context: Context, attrs: AttributeSet?, style: Int) : 
   internal var eink = false
 
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-    // The parent has already excluded the system bars, cutouts and keyboard.
-    panel.layoutParams.width = (MeasureSpec.getSize(widthMeasureSpec) - margin).coerceIn(1, maxWidth)
+    val inset = panel.paddingLeft + panel.paddingRight
+    panel.layoutParams.width = (MeasureSpec.getSize(widthMeasureSpec) - margin).coerceIn(1, maxWidth + inset)
     super.onMeasure(widthMeasureSpec, heightMeasureSpec)
   }
 

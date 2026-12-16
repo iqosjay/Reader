@@ -64,10 +64,20 @@ data class Setting(
 private fun range(@StringRes label: Int, default: Int, numbers: IntProgression, @StringRes unit: Int = R.string.unit_dp) =
   Setting(label, default, values = numbers.toList(), unit = unit)
 
+// Display order can change, but saved settings and backups use each mode's ordinal.
+internal val turnModes = linkedMapOf(
+  Mode.CURL to R.string.turn_curl,
+  Mode.COVER to R.string.turn_cover,
+  Mode.SLIDE to R.string.turn_slide,
+  Mode.ARC to R.string.turn_arc,
+  Mode.SCROLL to R.string.turn_scroll,
+  Mode.INSTANT to R.string.instant
+)
+
 val settings = linkedMapOf(
   "night" to Setting(R.string.appearance_mode, 0, listOf(R.string.follow_system, R.string.light, R.string.dark)),
   "sort" to Setting(R.string.shelf_sort, 0, listOf(R.string.widget_title, R.string.last_import, R.string.book_title, R.string.author, R.string.progress)),
-  "mode" to Setting(R.string.turn_effect, 1, listOf(R.string.turn_curl, R.string.turn_cover, R.string.turn_slide, R.string.turn_scroll, R.string.instant)),
+  "mode" to Setting(R.string.turn_effect, Mode.COVER.ordinal, turnModes.values.toList(), turnModes.keys.map { it.ordinal }),
   "speed" to range(R.string.animation_duration, 280, 0..600 step 40, R.string.unit_ms),
   "auto" to range(R.string.auto_interval, 20, 5..120 step 5, R.string.unit_seconds),
   "paper" to Setting(R.string.paper, ReadingPaper.WARM_WHITE.ordinal, ReadingPaper.entries.map { it.label }),
@@ -104,6 +114,9 @@ fun Options.setting(key: String): Int {
   val spec = settings.getValue(key)
   return number(key, spec.default).takeIf { it in spec.values } ?: spec.default
 }
+
+internal val Options.turnMode: Mode
+  get() = if (flag("eink")) Mode.INSTANT else Mode.entries[setting("mode")]
 
 fun Options.rows(context: Context, vararg keys: String): List<Row> = keys.map { key ->
   val spec = settings[key]
@@ -148,7 +161,7 @@ fun Repository.readingStyle(o: Options): ReadingStyle {
     else         -> Palette.readable(foreground, paper)
   }
   return ReadingStyle(
-    mode = if (eink) Mode.INSTANT else Mode.entries[o.setting("mode")],
+    mode = o.turnMode,
     eink = eink,
     font = font.takeIf { o.text("font").isNotBlank() },
     paper = paper,

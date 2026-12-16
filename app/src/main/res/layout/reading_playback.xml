@@ -1,15 +1,63 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
-  android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical">
-  <LinearLayout style="@style/ReadingRow">
-    <com.google.android.material.button.MaterialButton android:id="@+id/curl" style="@style/ReadingOption" android:text="@string/reader_curl" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/cover" style="@style/ReadingOption" android:text="@string/reader_cover" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/slide" style="@style/ReadingOption" android:text="@string/reader_slide" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/scroll" style="@style/ReadingOption" android:text="@string/reader_scroll" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/instant" style="@style/ReadingOption" android:text="@string/reader_none" />
-  </LinearLayout>
-  <LinearLayout style="@style/ReadingRow">
-    <com.google.android.material.button.MaterialButton android:id="@+id/automatic" style="@style/ReadingOption" android:text="@string/auto_turn" android:textSize="14sp" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/speech" style="@style/ReadingOption" android:text="@string/speak" android:textSize="14sp" />
-  </LinearLayout>
-  <com.google.android.material.button.MaterialButton android:id="@+id/more" style="@style/ReadingAction" android:text="@string/reader_more" android:layout_gravity="center_horizontal" android:paddingStart="24dp" android:paddingEnd="24dp" />
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center_vertical">
+
+    <LinearLayout style="@style/ReadingRow">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/curl"
+            style="@style/ReadingOption"
+            android:text="@string/reader_curl" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/cover"
+            style="@style/ReadingOption"
+            android:text="@string/reader_cover" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/slide"
+            style="@style/ReadingOption"
+            android:text="@string/reader_slide" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/ReadingRow">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/arc"
+            style="@style/ReadingOption"
+            android:text="@string/reader_arc" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/scroll"
+            style="@style/ReadingOption"
+            android:text="@string/reader_scroll" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/instant"
+            style="@style/ReadingOption"
+            android:text="@string/reader_none" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/ReadingRow">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/automatic"
+            style="@style/ReadingOption"
+            android:text="@string/auto_turn"
+            android:textSize="14sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/speech"
+            style="@style/ReadingOption"
+            android:text="@string/speak"
+            android:textSize="14sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/more"
+            style="@style/ReadingOption"
+            android:text="@string/reader_more"
+            android:textSize="14sp" />
+    </LinearLayout>
 </LinearLayout>

@@ -36,7 +36,8 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
-enum class Mode { CURL, COVER, SLIDE, SCROLL, INSTANT }
+// Ordinals are saved in reading preferences.
+enum class Mode { CURL, COVER, SLIDE, SCROLL, INSTANT, ARC }
 
 sealed interface PaperTexture {
   data class Imported(val file: File) : PaperTexture

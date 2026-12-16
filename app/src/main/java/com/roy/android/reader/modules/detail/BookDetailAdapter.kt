@@ -6,6 +6,7 @@ import com.roy.android.reader.R
 import com.roy.android.reader.databinding.RowBookDetailBinding
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.library.RowAdapter
+import com.roy.android.reader.modules.library.displayAuthor
 import kotlinx.coroutines.CoroutineScope
 
 class BookDetailAdapter(
@@ -30,7 +31,7 @@ class BookDetailAdapter(
       holder.cover = cover
       cover.bind(scope, book, placeholder(row), !palette.eink, ready)
       title.showLabel(book.title, palette.text)
-      author.showLabel(book.author.ifBlank { context.getString(R.string.unknown_author) }, palette.muted)
+      author.showLabel(book.displayAuthor(context), palette.muted)
       file.showLabel(row.detail, palette.muted)
       count.showLabel(context.getString(R.string.chapter_count, book.count), palette.muted)
       progress.showLabel(context.getString(R.string.progress_read, book.progress), palette.ink)

@@ -30,6 +30,8 @@ abstract class ReaderActivity<VM : BaseViewModel, Binding : ViewDataBinding> : B
 
   protected open fun windowSurface(colors: Palette) = colors.brand
 
+  protected open fun legacyNavigationColor(surface: Int, darkIcons: Boolean) = if (darkIcons) Color.BLACK else surface
+
   @Suppress("DEPRECATION")
   protected fun paintWindow(surface: Int) {
     binding.root.setBackgroundColor(surface)
@@ -42,7 +44,7 @@ abstract class ReaderActivity<VM : BaseViewModel, Binding : ViewDataBinding> : B
         it.isAppearanceLightNavigationBars = darkIcons
       } else {
         // These devices can draw only white navigation icons.
-        window.navigationBarColor = if (darkIcons) Color.BLACK else surface
+        window.navigationBarColor = legacyNavigationColor(surface, darkIcons)
       }
     }
   }
@@ -52,5 +54,5 @@ abstract class ReaderActivity<VM : BaseViewModel, Binding : ViewDataBinding> : B
 
 fun Actionbar.paint(colors: Palette) {
   animated = !colors.eink
-  this.colors(colors.brand, colors.onBrand)
+  this.colors(colors.brand, colors.onBrand, colors.action, colors.onAction)
 }

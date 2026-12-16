@@ -54,9 +54,11 @@ internal enum class PageCorner(val right: Boolean, val bottom: Boolean) {
  * The crease bisects the segment between the resting corner and the dragged tip.
  * Compute in distances from that corner, then mirror the result into view coordinates.
  */
-internal class CornerFold(val corner: PageCorner, val width: Float, val height: Float, val straight: Boolean = false) {
-  val originX = if (corner.right) width else 0f
+internal class CornerFold(val corner: PageCorner, val width: Float, val height: Float, val straight: Boolean = false, val spread: Boolean = false) {
+  // Width belongs to one leaf. The tip, crease and touch coordinates stay in window space.
+  val originX = if (corner.right) (if (spread) 2f * width else width) else 0f
   val originY = if (corner.bottom) height else 0f
+  val leafLeft = if (spread && corner.right) width else 0f
   private val signX = if (corner.right) -1f else 1f
   private val signY = if (corner.bottom) -1f else 1f
   var reach = 0f
@@ -81,21 +83,31 @@ internal class CornerFold(val corner: PageCorner, val width: Float, val height: 
   val tipY get() = originY + signY * lift
   val farY get() = height - originY
 
-  // A round bend lies a further eighth of the pull past the flat reflection plane.
-  val creaseX get() = startX + signX * reach * .125f
-  val creaseY get() = originY + signY * lift * .125f
+  // Flatten the rounded tangent as it approaches the spine or it would cross the binding.
+  val bend: Float
+    get() {
+      val span = abs(startX - originX)
+      return if (spread && 0f < span) ((width - span) / span).coerceIn(0f, .5f) else .5f
+    }
+  val creaseX get() = startX + signX * reach * bend * .25f
+  val creaseY get() = originY + signY * lift * bend * .25f
   val sideControl get() = if (0f == lift) Float.POSITIVE_INFINITY else distance * distance / (2f * lift)
 
   fun follow(gripX: Float, x: Float, y: Float, density: Float) {
     val travel = corner.inward(x - gripX).coerceAtLeast(0f)
-    val offset = abs(gripX - originX)
+    val gap = abs(gripX - originX)
+    val offset = if (spread) min(gap, width * .3f) else gap
     val grip = min(1f, travel / maxOf(24f * density, min(offset, width * .22f)))
     val horizontal = travel + offset * grip
     val vertical = if (corner.bottom) height - y else y
     val rise = if (straight) 0f else vertical.coerceIn(0f, height) * grip
     // Keep the outer tangent on the page during a steep pull. Preserve the finger's angle.
     val squared = horizontal * horizontal + rise * rise
-    val scale = if (0f == squared) 0f else min(1f, width * horizontal * (4f / 3f) / squared)
+    val scale = when {
+      0f == squared -> 0f
+      spread        -> 1f
+      else          -> min(1f, width * horizontal * (4f / 3f) / squared)
+    }
     pull(horizontal * scale, rise * scale)
   }
 

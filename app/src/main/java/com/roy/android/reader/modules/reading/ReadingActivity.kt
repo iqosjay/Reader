@@ -5,11 +5,13 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.Color
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.View
 import android.widget.SeekBar
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
@@ -98,20 +100,33 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
 
   override fun windowSurface(colors: Palette) = repo.readingStyle(options).paper
 
+  override fun legacyNavigationColor(surface: Int, darkIcons: Boolean): Int {
+    // White navigation icons on Android 7 need a darker backing over light paper.
+    return if (darkIcons) 0x80000000.toInt() else Color.TRANSPARENT
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    allowPaperBehindNavigation()
     val state = savedInstanceState ?: intent.extras
     if (null == viewModel.position && null != state && state.containsKey("chapter")) {
       viewModel.position = Position(state.getInt("chapter"), state.getInt("offset"))
     }
-    // Keep the same text area while the system bars slide in and out over the paper.
-    ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+    panels = ReadingPanels(this, binding, viewModel, ::speech, ::closeBook)
+    // The sheet turns across the whole window. Only the text and controls need safe margins.
+    ViewCompat.setOnApplyWindowInsetsListener(binding.root) { root, insets ->
       val edges = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
       val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
-      view.setPadding(edges.left, edges.top, edges.right, maxOf(edges.bottom, keyboard.bottom))
+      val bottom = maxOf(edges.bottom, keyboard.bottom)
+      binding.let {
+        it.reader.setPadding(edges.left, edges.top, edges.right, bottom)
+        it.selectionArea.setPadding(edges.left, edges.top, edges.right, bottom)
+        val rtl = View.LAYOUT_DIRECTION_RTL == root.layoutDirection
+        it.catalogPanel.setPadding(if (rtl) 0 else edges.left, edges.top, if (rtl) edges.right else 0, bottom)
+      }
+      panels.applyInsets(edges.left, edges.top, edges.right, bottom)
       insets
     }
-    panels = ReadingPanels(this, binding, viewModel, ::speech, ::closeBook)
     if (returnToCover) {
       // Register first so the drawer, reading panels and automatic reading keep priority.
       onBackPressedDispatcher.addCallback(this) { closeBook() }
@@ -408,6 +423,16 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
     panels.release()
     binding.reader.close()
     super.onDestroy()
+  }
+
+  @Suppress("DEPRECATION")
+  private fun allowPaperBehindNavigation() {
+    // ReaderActivity already selects contrasting icons on Android 8 and newer.
+    if (Build.VERSION_CODES.Q <= Build.VERSION.SDK_INT) {
+      window.isNavigationBarContrastEnforced = false
+    } else if (Build.VERSION_CODES.O <= Build.VERSION.SDK_INT) {
+      window.navigationBarColor = Color.TRANSPARENT
+    }
   }
 
   private fun bars() {

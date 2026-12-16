@@ -111,11 +111,13 @@
   <string name="shelf_sort">书架排序</string>
   <string name="last_import">最近导入</string>
   <string name="book_title">书名</string>
+  <string name="book_title_required">请输入书名</string>
   <string name="author">作者</string>
   <string name="turn_effect">翻页效果</string>
   <string name="turn_curl">仿真翻页</string>
   <string name="turn_cover">覆盖翻页</string>
   <string name="turn_slide">平移翻页</string>
+  <string name="turn_arc">弧面翻页</string>
   <string name="turn_scroll">上下滚动</string>
   <string name="instant">无动画</string>
   <string name="animation_duration">翻页动画时长</string>
@@ -307,6 +309,7 @@
   <string name="speech_channel">小说朗读</string>
   <string name="speech_active">正在离线朗读</string>
   <string name="speech_stop">停止朗读</string>
+  <string name="reader_stop_speech">@string/speech_stop</string>
   <string name="no_voice_engine">设备没有可用的语音引擎</string>
   <string name="install_voice">请先在系统设置中安装%1$s离线语音包</string>
   <string name="speech_start_failed">无法启动朗读</string>
@@ -415,6 +418,7 @@
   <string name="reader_night">夜间</string>
   <string name="reader_spacing">更多间距</string>
   <string name="reader_backgrounds">更多背景</string>
+  <string name="reader_backgrounds_short">@string/reader_backgrounds</string>
   <string name="reader_theme">主题设置</string>
   <string name="reader_ink">字体颜色</string>
   <string name="reader_paper">背景颜色</string>
@@ -431,6 +435,7 @@
   <string name="reader_cover">覆盖</string>
   <string name="reader_curl">仿真</string>
   <string name="reader_slide">滑动</string>
+  <string name="reader_arc">弧面</string>
   <string name="reader_none">无</string>
   <string name="reader_tighter">紧凑</string>
   <string name="reader_normal">标准</string>

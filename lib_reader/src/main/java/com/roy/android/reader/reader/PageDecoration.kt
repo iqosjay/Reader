@@ -3,6 +3,7 @@ package com.roy.android.reader.reader
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.TypedValue
@@ -45,14 +46,14 @@ internal class PageDecoration(private val context: Context) {
     time = context.getString(R.string.reader_clock, now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE))
   }
 
-  fun draw(canvas: Canvas, left: Float, right: Float, top: Float, bottom: Float, height: Int, charge: Int) {
-    if (lineHeight <= top) {
-      canvas.drawText(heading, left, top / 2 + baseline, text)
+  fun draw(canvas: Canvas, left: Float, right: Float, top: Float, bottom: Float, viewport: Rect, charge: Int) {
+    if (lineHeight <= top - viewport.top) {
+      canvas.drawText(heading, left, (viewport.top + top) / 2 + baseline, text)
     }
-    if (lineHeight > height - bottom) {
+    if (lineHeight > viewport.bottom - bottom) {
       return
     }
-    val center = (height + bottom) / 2f
+    val center = (viewport.bottom + bottom) / 2f
     val y = center + baseline
     val progressEnd = left + text.measureText(progress)
     if (progressEnd <= right) {

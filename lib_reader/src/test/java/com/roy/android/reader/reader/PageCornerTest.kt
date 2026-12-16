@@ -58,7 +58,7 @@ class PageCornerTest {
 
   @Test
   fun allAnimatedPageModesHitFourInclusive48DpSquares() {
-    for (mode in listOf(Mode.CURL, Mode.COVER, Mode.SLIDE)) {
+    for (mode in listOf(Mode.CURL, Mode.COVER, Mode.SLIDE, Mode.ARC)) {
       assertEquals(PageCorner.TOP_LEFT, hit(96f, 96f, mode))
       assertEquals(PageCorner.TOP_RIGHT, hit(304f, 96f, mode))
       assertEquals(PageCorner.BOTTOM_LEFT, hit(96f, 544f, mode))
@@ -320,6 +320,35 @@ class PageCornerTest {
         near(originX, tipX)
         near(originY, tipY)
         assertReflection()
+      }
+    }
+  }
+
+  @Test
+  fun spreadFoldLandsOnTheOppositeLeafWithUprightText() {
+    val leaf = 600.5f
+    for (corner in PageCorner.entries) {
+      val fold = CornerFold(corner, leaf, 720f, spread = true)
+      fold.run {
+        val outer = if (corner.right) 2f * leaf else 0f
+        near(outer, originX)
+        for (step in 0..100) {
+          pull(2f * leaf * step / 100f, 120f)
+          val tangent = originX + (1f + bend) * (startX - originX)
+          assertTrue(tangent in (leafLeft - .001f)..(leafLeft + leaf + .001f))
+          assertTrue(creaseX in (leafLeft - .001f)..(leafLeft + leaf + .001f))
+        }
+        near(leaf, creaseX)
+        near(0f, bend)
+        near(2f * leaf - outer, tipX)
+        for (x in listOf(0f, 188f, leaf, 910f, 2f * leaf)) {
+          near(x, reflectX(2f * leaf - x, 300f))
+          near(300f, reflectY(2f * leaf - x, 300f))
+        }
+        follow(outer, 2f * leaf - outer, originY, density)
+        near(2f * leaf, reach)
+        follow(outer, outer, originY, density)
+        near(0f, reach)
       }
     }
   }

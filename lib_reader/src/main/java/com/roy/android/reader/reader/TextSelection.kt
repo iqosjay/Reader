@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import androidx.core.graphics.ColorUtils
 import kotlin.math.max
@@ -129,7 +130,7 @@ internal class TextSelection private constructor(
     handle = null
   }
 
-  fun draw(canvas: Canvas, width: Int, height: Int, drawText: (Canvas) -> Unit) {
+  fun draw(canvas: Canvas, viewport: Rect, drawText: (Canvas) -> Unit) {
     paint.let {
       it.style = Paint.Style.FILL
       it.color = handleColor
@@ -145,15 +146,17 @@ internal class TextSelection private constructor(
 
     // Redraw the laid-out page into a clipped lens. No screenshots or bitmap copies per motion event.
     val margin = 8 * dp
-    val w = min(128 * dp, width - 2 * margin)
-    val h = min(64 * dp, height * .3f)
+    val w = min(128 * dp, viewport.width() - 2 * margin)
+    val h = min(64 * dp, viewport.height() * .3f)
     if (0f >= w || 0f >= h) {
       return
     }
-    val left = (focusX - w / 2).coerceIn(margin, max(margin, width - w - margin))
+    val start = viewport.left + margin
+    val left = (focusX - w / 2).coerceIn(start, max(start, viewport.right - w - margin))
     val gap = 52 * dp
     val above = focusY - gap - h
-    val top = if (margin <= above) above else min(height - margin - h, focusY + gap)
+    val below = min(viewport.bottom - margin - h, focusY + gap)
+    val top = if (viewport.top + margin <= above) above else below.coerceAtLeast(viewport.top.toFloat())
     lens.set(left, top, left + w, top + h)
     clip.rewind()
     clip.addRoundRect(lens, radius, radius, Path.Direction.CW)

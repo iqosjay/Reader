@@ -1,5 +1,6 @@
 package com.roy.android.reader
 
+import android.graphics.drawable.ColorDrawable
 import android.os.SystemClock
 import android.view.View
 import androidx.test.core.app.ActivityScenario
@@ -24,6 +25,7 @@ import com.roy.android.reader.common.R as CommonR
 import com.roy.android.reader.common.util.ViewUtils
 import com.roy.android.reader.modules.main.MainActivity
 import com.roy.android.reader.modules.settings.SettingsActivity
+import com.roy.android.reader.modules.settings.palette
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -73,9 +75,11 @@ class ActivityNavigationTest {
     ActivityScenario.launch(MainActivity::class.java).use { scenario ->
       onView(withId(R.id.search)).perform(click())
       onView(withId(CommonR.id.clear)).perform(awaitVisibility(true))
+      onView(withId(CommonR.id.search_layer)).perform(awaitSearchPrimary())
       onView(withId(CommonR.id.query)).perform(replaceText("Reader"))
       closeSoftKeyboard()
       scenario.recreate()
+      onView(withId(CommonR.id.search_layer)).perform(awaitSearchPrimary())
       onView(withId(CommonR.id.query)).check(matches(withText("Reader")))
       onView(withId(CommonR.id.clear)).perform(click())
       onView(withId(CommonR.id.query)).check(matches(withText(""))).check(matches(isDisplayed()))
@@ -96,6 +100,23 @@ class ActivityNavigationTest {
       onView(withText(R.string.import_books)).check(matches(isDisplayed()))
       pressBack()
       onView(withText(R.string.shelf)).check(matches(isDisplayed()))
+    }
+  }
+
+  private fun awaitSearchPrimary() = object : ViewAction {
+    override fun getConstraints() = isDisplayed()
+    override fun getDescription() = "Wait for the search background to return to the primary color"
+
+    override fun perform(controller: UiController, view: View) {
+      val context = view.context
+      val primary = context.repo.options.value.palette(context).brand
+      val deadline = SystemClock.uptimeMillis() + 5000L
+      while ((view.background as? ColorDrawable)?.color != primary) {
+        if (SystemClock.uptimeMillis() >= deadline) {
+          throw AssertionError("Search background did not return to the primary color")
+        }
+        controller.loopMainThreadForAtLeast(16L)
+      }
     }
   }
 

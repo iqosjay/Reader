@@ -48,8 +48,7 @@ abstract class BookListViewModel : ListViewModel() {
         }
         val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
         for (book in sorted) {
-          val author = book.author.ifBlank { context.getString(R.string.unknown_author) }
-          val summary = if (history) date.format(Date(book.updated)) else author
+          val summary = if (history) date.format(Date(book.updated)) else book.displayAuthor(context)
           add(Row("book:" + book.id, book.title, context.getString(R.string.book_byline, summary, book.formatName(context)),
             book = book, color = book.coverColor(context), checked = if (ids.isEmpty()) null else book.id in ids))
         }
@@ -58,6 +57,8 @@ abstract class BookListViewModel : ListViewModel() {
 
   protected open fun header(repo: Repository, books: List<Book>, options: Options): List<Row> = emptyList()
 }
+
+fun Book.displayAuthor(context: Context) = author.ifBlank { context.getString(R.string.unknown_author) }
 
 fun Book.formatName(context: Context) = context.getString(if ("EPUB" == encoding) R.string.format_epub else R.string.format_txt)
 

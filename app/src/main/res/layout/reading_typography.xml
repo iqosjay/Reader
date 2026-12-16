@@ -1,35 +1,119 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
-  android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center_vertical">
-  <LinearLayout style="@style/ReadingRow" android:baselineAligned="false">
-    <com.google.android.material.button.MaterialButton android:id="@+id/smaller" style="@style/ReadingSizeButton" android:text="@string/reader_reduce"
-      android:contentDescription="@string/reader_smaller" />
-    <TextView android:id="@+id/size" android:layout_width="40dp" android:layout_height="wrap_content" android:gravity="center" android:textSize="14sp" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/larger" style="@style/ReadingSizeButton" android:text="@string/reader_enlarge"
-      android:contentDescription="@string/reader_larger" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/font" style="@style/ReadingOption" android:text="@string/reader_font" android:textSize="14sp" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/conversion" style="@style/ReadingOption" android:text="@string/reader_conversion" android:textSize="14sp" />
-  </LinearLayout>
-  <LinearLayout style="@style/ReadingRow">
-    <com.google.android.material.button.MaterialButton android:id="@+id/tighter" style="@style/ReadingOption"
-      app:icon="@drawable/spacing_tighter" android:contentDescription="@string/reader_tighter" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/normal" style="@style/ReadingOption"
-      app:icon="@drawable/spacing_normal" android:contentDescription="@string/reader_normal" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/loose" style="@style/ReadingOption"
-      app:icon="@drawable/spacing_loose" android:contentDescription="@string/reader_loose" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/wider" style="@style/ReadingOption"
-      app:icon="@drawable/spacing_wider" android:contentDescription="@string/reader_wider" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/spread" style="@style/ReadingOption"
-      app:icon="@drawable/spacing_spread" android:contentDescription="@string/reader_spread" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/more_spacing" style="@style/ReadingOption"
-      android:layout_weight="2" android:text="@string/reader_spacing" />
-  </LinearLayout>
-  <LinearLayout style="@style/ReadingRow">
-    <com.google.android.material.button.MaterialButton android:id="@+id/white" style="@style/ReadingOption" android:contentDescription="@string/white" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/warm_white" style="@style/ReadingOption" android:contentDescription="@string/warm_white" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/night" style="@style/ReadingOption" android:contentDescription="@string/night" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/sage" style="@style/ReadingOption" android:contentDescription="@string/sage" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/oled" style="@style/ReadingOption" android:contentDescription="@string/oled" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/more_papers" style="@style/ReadingOption"
-      android:layout_weight="2" android:text="@string/reader_backgrounds" />
-  </LinearLayout>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center_vertical">
+
+    <LinearLayout
+        style="@style/ReadingRow"
+        android:baselineAligned="false">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/smaller"
+            style="@style/ReadingSizeButton"
+            android:text="@string/reader_reduce"
+            android:contentDescription="@string/reader_smaller" />
+
+        <TextView
+            android:id="@+id/size"
+            android:layout_width="40dp"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textSize="14sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/larger"
+            style="@style/ReadingSizeButton"
+            android:text="@string/reader_enlarge"
+            android:contentDescription="@string/reader_larger" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/font"
+            style="@style/ReadingOption"
+            android:text="@string/reader_font"
+            android:textSize="14sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/conversion"
+            style="@style/ReadingOption"
+            android:text="@string/reader_conversion"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/ReadingRow">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tighter"
+            style="@style/ReadingOption"
+            app:icon="@drawable/spacing_tighter"
+            android:contentDescription="@string/reader_tighter" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/normal"
+            style="@style/ReadingOption"
+            app:icon="@drawable/spacing_normal"
+            android:contentDescription="@string/reader_normal" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/loose"
+            style="@style/ReadingOption"
+            app:icon="@drawable/spacing_loose"
+            android:contentDescription="@string/reader_loose" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/wider"
+            style="@style/ReadingOption"
+            app:icon="@drawable/spacing_wider"
+            android:contentDescription="@string/reader_wider" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/spread"
+            style="@style/ReadingOption"
+            app:icon="@drawable/spacing_spread"
+            android:contentDescription="@string/reader_spread" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/more_spacing"
+            style="@style/ReadingOption"
+            android:layout_weight="2"
+            android:text="@string/reader_spacing" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/ReadingRow">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/quick_parchment"
+            style="@style/ReadingOption"
+            android:contentDescription="@string/parchment" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/white"
+            style="@style/ReadingOption"
+            android:contentDescription="@string/white" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/night"
+            style="@style/ReadingOption"
+            android:contentDescription="@string/night" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/sage"
+            style="@style/ReadingOption"
+            android:contentDescription="@string/sage" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/oled"
+            style="@style/ReadingOption"
+            android:contentDescription="@string/oled" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/more_papers"
+            style="@style/ReadingOption"
+            android:layout_weight="2"
+            android:text="@string/reader_backgrounds_short"
+            android:contentDescription="@string/reader_backgrounds"
+            android:maxLines="1"
+            android:ellipsize="end" />
+    </LinearLayout>
 </LinearLayout>

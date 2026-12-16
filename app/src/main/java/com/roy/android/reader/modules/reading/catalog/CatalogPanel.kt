@@ -197,9 +197,9 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
     val direction = if (0f < dx) -1 else 1
     return views.run {
       when {
-        y >= pager.top -> pager.canScrollHorizontally(direction)
-        y >= tabs.top  -> tabs.canScrollHorizontally(direction)
-        else           -> false
+        y >= root.top + pager.top -> pager.canScrollHorizontally(direction)
+        y >= root.top + tabs.top  -> tabs.canScrollHorizontally(direction)
+        else                      -> false
       }
     }
   }

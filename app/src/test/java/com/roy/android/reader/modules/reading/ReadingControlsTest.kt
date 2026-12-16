@@ -1,7 +1,10 @@
 package com.roy.android.reader.modules.reading
 
 import com.roy.android.reader.database.Options
+import com.roy.android.reader.modules.settings.settings
+import com.roy.android.reader.modules.settings.turnMode
 import com.roy.android.reader.reader.AutoMode
+import com.roy.android.reader.reader.Mode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,6 +58,19 @@ class ReadingControlsTest {
     assertEquals(ReadingPanel.MENU, ReadingControls().rest().panel)
     for (panel in listOf(ReadingPanel.CATALOG, ReadingPanel.THEME, ReadingPanel.SETTINGS, ReadingPanel.SPACING)) {
       assertEquals(panel, ReadingControls(panel).rest().panel)
+    }
+  }
+
+  @Test
+  fun arcKeepsSavedTurnModesAndHonorsElectronicInk() {
+    val defaults = Options()
+    val saved = listOf(Mode.CURL, Mode.COVER, Mode.SLIDE, Mode.SCROLL, Mode.INSTANT, Mode.ARC)
+    assertEquals(Mode.COVER, defaults.turnMode)
+    assertEquals(saved.indices.toList(), settings.getValue("mode").values.sorted())
+    saved.forEachIndexed { value, mode ->
+      val options = defaults.change("mode", value)
+      assertEquals(mode, options.turnMode)
+      assertEquals(Mode.INSTANT, options.change("eink", true).turnMode)
     }
   }
 

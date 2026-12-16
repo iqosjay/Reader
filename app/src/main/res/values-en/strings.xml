@@ -100,7 +100,7 @@
   <string name="progress">Reading progress</string>
   <string name="next_chapter">Next chapter</string>
   <string name="speak">Read aloud</string>
-  <string name="auto_turn">Auto page turn</string>
+  <string name="auto_turn">Auto-turn</string>
   <string name="night_paper">Toggle night paper</string>
   <string name="appearance_mode">Appearance</string>
   <string name="follow_system">System default</string>
@@ -109,11 +109,13 @@
   <string name="shelf_sort">Sort library</string>
   <string name="last_import">Recently imported</string>
   <string name="book_title">Title</string>
+  <string name="book_title_required">Enter a book title</string>
   <string name="author">Author</string>
   <string name="turn_effect">Page turn effect</string>
   <string name="turn_curl">Page curl</string>
   <string name="turn_cover">Cover</string>
   <string name="turn_slide">Slide</string>
+  <string name="turn_arc">Curved page</string>
   <string name="turn_scroll">Vertical scroll</string>
   <string name="instant">No animation</string>
   <string name="animation_duration">Animation duration</string>
@@ -305,6 +307,7 @@
   <string name="speech_channel">Read aloud</string>
   <string name="speech_active">Reading aloud offline</string>
   <string name="speech_stop">Stop reading aloud</string>
+  <string name="reader_stop_speech">Stop</string>
   <string name="no_voice_engine">No speech engine is available on this device</string>
   <string name="install_voice">Install the offline voice for %1$s in system settings</string>
   <string name="speech_start_failed">Could not start reading aloud</string>
@@ -370,11 +373,12 @@
   <string name="reader_night">Night</string>
   <string name="reader_spacing">Spacing</string>
   <string name="reader_backgrounds">More backgrounds</string>
+  <string name="reader_backgrounds_short">@string/reader_more</string>
   <string name="reader_theme">Reading theme</string>
   <string name="reader_ink">Text color</string>
   <string name="reader_paper">Background color</string>
   <string name="reader_restore">Restore previous</string>
-  <string name="reader_more">More settings</string>
+  <string name="reader_more">More</string>
   <string name="reader_conversion">Trad.</string>
   <string name="reader_simplified">Simp.</string>
   <string name="reader_slower">Slower −</string>
@@ -386,6 +390,7 @@
   <string name="reader_cover">Cover</string>
   <string name="reader_curl">Curl</string>
   <string name="reader_slide">Slide</string>
+  <string name="reader_arc">Curve</string>
   <string name="reader_none">None</string>
   <string name="reader_tighter">Tight</string>
   <string name="reader_normal">Normal</string>

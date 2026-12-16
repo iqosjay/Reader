@@ -100,7 +100,7 @@
   <string name="progress">読書の進み具合</string>
   <string name="next_chapter">次の章</string>
   <string name="speak">読み上げ</string>
-  <string name="auto_turn">自動ページめくり</string>
+  <string name="auto_turn">自動めくり</string>
   <string name="night_paper">夜間の背景に切り替え</string>
   <string name="appearance_mode">表示モード</string>
   <string name="follow_system">システムに従う</string>
@@ -109,11 +109,13 @@
   <string name="shelf_sort">本棚の並べ替え</string>
   <string name="last_import">最近取り込んだ本</string>
   <string name="book_title">書名</string>
+  <string name="book_title_required">書名を入力してください</string>
   <string name="author">著者</string>
   <string name="turn_effect">ページめくりの効果</string>
   <string name="turn_curl">紙をめくる</string>
   <string name="turn_cover">重ねる</string>
   <string name="turn_slide">スライド</string>
+  <string name="turn_arc">しなる紙</string>
   <string name="turn_scroll">縦スクロール</string>
   <string name="instant">アニメーションなし</string>
   <string name="animation_duration">アニメーションの長さ</string>
@@ -305,6 +307,7 @@
   <string name="speech_channel">読み上げ</string>
   <string name="speech_active">オフラインで読み上げ中</string>
   <string name="speech_stop">読み上げを停止</string>
+  <string name="reader_stop_speech">停止</string>
   <string name="no_voice_engine">音声合成エンジンが見つかりません</string>
   <string name="install_voice">システム設定で %1$s のオフライン音声をインストールしてください</string>
   <string name="speech_start_failed">読み上げを開始できません</string>
@@ -370,6 +373,7 @@
   <string name="reader_night">夜間</string>
   <string name="reader_spacing">間隔調整</string>
   <string name="reader_backgrounds">背景設定</string>
+  <string name="reader_backgrounds_short">@string/reader_backgrounds</string>
   <string name="reader_theme">テーマ設定</string>
   <string name="reader_ink">文字の色</string>
   <string name="reader_paper">背景色</string>
@@ -386,6 +390,7 @@
   <string name="reader_cover">上書き</string>
   <string name="reader_curl">めくり</string>
   <string name="reader_slide">スライド</string>
+  <string name="reader_arc">しなり</string>
   <string name="reader_none">なし</string>
   <string name="reader_tighter">狭い</string>
   <string name="reader_normal">標準</string>

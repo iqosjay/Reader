@@ -2,6 +2,8 @@ package com.roy.android.reader.modules.reading
 
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Rect
+import android.graphics.drawable.ColorDrawable
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
@@ -18,6 +20,7 @@ import com.roy.android.reader.database.Options
 import com.roy.android.reader.databinding.ActivityReadingBinding
 import com.roy.android.reader.modules.library.round
 import com.roy.android.reader.modules.settings.EYE_CARE_TINT
+import com.roy.android.reader.modules.settings.ReadingPaper
 import com.roy.android.reader.modules.settings.palette
 import com.roy.android.reader.modules.settings.setting
 import com.roy.android.reader.modules.speech.SpeechService
@@ -41,7 +44,15 @@ internal class ReadingPanels(
   private val settings = ReadingSettingsAdapter(host, ::openPanel, ::startAuto, speech)
   private val spacing = ReadingSpacingPanel(host, views)
   private val theme = ReadingThemePanel(host, views, model)
+  private val sheetPadding = views.run {
+    listOf(bottom, brightnessPanel, settingsPanel, themePanel, spacingPanel, speedPanel).associateWith {
+      Rect(it.paddingLeft, it.paddingTop, it.paddingRight, it.paddingBottom)
+    }
+  }
+  private val surfaces = listOf<View>(views.top) + sheetPadding.keys
   private var colors: SheetColors? = null
+  private var useParchment = false
+  private var warmPaper = false
   private var speaking = null != SpeechService.spoken.value
   private val selection = object : ViewPager2.OnPageChangeCallback() {
     override fun onPageSelected(position: Int) {
@@ -54,6 +65,9 @@ internal class ReadingPanels(
     views.run {
       reader.setClickAction { model.controls.value = state.tap() }
       reader.onAutoEnd = { stopAuto() }
+      reader.onPaperChanged = {
+        surfaces.forEach { (it.background as? PanelPaperDrawable)?.invalidateSelf() }
+      }
       outside.setClickAction { model.controls.value = state.tap() }
       back.setClickAction { closeBook() }
       catalog.setClickAction { openPanel(ReadingPanel.CATALOG) }
@@ -68,10 +82,10 @@ internal class ReadingPanels(
         it.adapter = this@ReadingPanels.settings
         it.registerOnPageChangeCallback(selection)
       }
-      root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-        val height = reader.height
+      reader.addOnLayoutChangeListener { area, _, _, _, _, _, _, _, _ ->
+        val height = area.height - area.paddingTop - area.paddingBottom
         if (0 < height) {
-          val half = (height * .54f).roundToInt()
+          val half = (height * .54f).roundToInt() + area.paddingBottom
           if (spacingPanel.layoutParams.height != half) {
             spacingPanel.updateLayoutParams<ViewGroup.LayoutParams> { this.height = half }
           }
@@ -95,6 +109,17 @@ internal class ReadingPanels(
       slower.setClickAction { speed(false) }
       faster.setClickAction { speed(true) }
       stopAuto.setClickAction { stopAuto() }
+    }
+  }
+
+  fun applyInsets(left: Int, top: Int, right: Int, bottom: Int) {
+    views.let {
+      it.top.setPadding(left, top, right, 0)
+      it.bottomArea.setPadding(0, top, 0, 0)
+    }
+    // Always start from XML padding. The system may dispatch the same insets repeatedly.
+    sheetPadding.forEach { (sheet, base) ->
+      sheet.setPadding(base.left + left, base.top, base.right + right, base.bottom + bottom)
     }
   }
 
@@ -175,8 +200,12 @@ internal class ReadingPanels(
     val accent = Palette.readable(o.palette(host).action, style.paper)
     val scheme = SheetColors(style.paper, style.ink, accent)
     val initialPage = if (null == colors) model.settingsPage else null
-    if (colors != scheme) {
+    val textured = null != style.texture && style.texture == ReadingPaper.PARCHMENT.texture
+    val tinted = textured && o.flag("eyeCare")
+    if (colors != scheme || useParchment != textured || warmPaper != tinted) {
       colors = scheme
+      useParchment = textured
+      warmPaper = tinted
       paint(scheme)
       dots()
     }
@@ -223,8 +252,8 @@ internal class ReadingPanels(
       }
     }
     views.run {
-      listOf(top, bottom, brightnessPanel, settingsPanel, themePanel, spacingPanel, speedPanel).forEach {
-        it.setBackgroundColor(scheme.paper)
+      surfaces.forEach {
+        it.background = if (useParchment) PanelPaperDrawable(reader, it, scheme.paper, warmPaper) else ColorDrawable(scheme.paper)
         tint(it)
       }
       val active = ColorStateList.valueOf(scheme.accent)
@@ -245,6 +274,7 @@ internal class ReadingPanels(
   }
 
   fun release() {
+    views.reader.onPaperChanged = null
     views.pages.let {
       it.unregisterOnPageChangeCallback(selection)
       it.adapter = null

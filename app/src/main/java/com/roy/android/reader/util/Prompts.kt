@@ -3,6 +3,7 @@ package com.roy.android.reader.util
 import android.content.DialogInterface
 import android.widget.EditText
 import android.widget.FrameLayout
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -22,7 +23,13 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 const val ACCEPT = DialogInterface.BUTTON_POSITIVE
 const val CANCEL = DialogInterface.BUTTON_NEGATIVE
 
-private suspend fun androidx.appcompat.app.AlertDialog.Builder.await(host: AppCompatActivity, list: RecyclerListView? = null, entries: List<Row> = emptyList(), owner: LifecycleOwner? = null): Int {
+internal suspend fun AlertDialog.Builder.await(
+  host: AppCompatActivity,
+  list: RecyclerListView? = null,
+  entries: List<Row> = emptyList(),
+  owner: LifecycleOwner? = null,
+  validate: () -> Boolean = { true }
+): Int {
   if (host.isFinishing || host.isDestroyed || !host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
     return CANCEL
   }
@@ -57,6 +64,9 @@ private suspend fun androidx.appcompat.app.AlertDialog.Builder.await(host: AppCo
         dialog.getButton(choice)?.let { button ->
           button.setTextColor(palette.ink)
           button.setClickAction {
+            if (ACCEPT == choice && !validate()) {
+              return@setClickAction
+            }
             result = choice
             dialog.dismiss()
           }

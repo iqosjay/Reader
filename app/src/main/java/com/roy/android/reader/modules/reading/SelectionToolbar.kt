@@ -86,19 +86,21 @@ class SelectionToolbar(context: Context, attrs: AttributeSet?, style: Int, res: 
     super.onLayout(changed, left, top, right, bottom)
     val viewport = parent as? View ?: return
     val anchor = (first.left + last.right) * .5f
-    val margin = minOf(radius, (viewport.width - width).coerceAtLeast(0) * .5f)
-    x = (anchor - width * .5f).coerceIn(margin, (viewport.width - width - margin).coerceAtLeast(margin))
+    val space = (viewport.width - viewport.paddingLeft - viewport.paddingRight - width).coerceAtLeast(0)
+    val margin = minOf(radius, space * .5f)
+    x = viewport.paddingLeft + (anchor - viewport.paddingLeft - width * .5f).coerceIn(margin, space - margin)
     // A spread can end higher than it starts. Avoid the opposite handle in either column.
     val above = minOf(first.top, last.bottom) - tip - height
     val below = maxOf(first.top, last.bottom) + tip
-    val limit = (viewport.height - height).coerceAtLeast(0).toFloat()
-    val placeAbove = 0f <= above
+    val start = viewport.paddingTop.toFloat()
+    val limit = (viewport.height - viewport.paddingBottom - height).toFloat().coerceAtLeast(start)
+    val placeAbove = start <= above
     val position = when {
       placeAbove     -> above
       below <= limit -> below
       else           -> (first.top + last.bottom - height) * .5f
     }
-    y = position.coerceIn(0f, limit)
+    y = position.coerceIn(start, limit)
 
     val inset = minOf(radius + tip, width * .5f)
     val center = (anchor - x).coerceIn(inset, width - inset)
