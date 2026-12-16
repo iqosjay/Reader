@@ -14,6 +14,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
 import com.roy.android.reader.common.BaseListAdapter
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.databinding.ItemThemeSwatchBinding
 import com.roy.android.reader.theme.Palette
 import kotlin.math.roundToInt
@@ -111,7 +112,7 @@ internal class ReadingColorAdapter(
       it.isSelected = checked
       it.contentDescription = label
       TooltipCompat.setTooltipText(it, label)
-      it.setOnClickListener { choose(kind, preset) }
+      it.setClickAction(key(preset)) { choose(kind, preset) }
     }
   }
 }

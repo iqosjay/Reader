@@ -57,7 +57,6 @@ class SettingsActivity : RowsActivity<SettingsViewModel>() {
       "restore"    -> if (confirm(getString(R.string.restore_title), getString(R.string.restore_confirm))) {
         restore.launch(arrayOf("*/*"))
       }
-      "licenses"   -> startActivity(Intent(this, LicensesActivity::class.java))
       else         -> chooseSetting(row.key)
     }
   }

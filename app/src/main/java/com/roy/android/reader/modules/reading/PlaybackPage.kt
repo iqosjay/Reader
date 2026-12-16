@@ -6,6 +6,7 @@ import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.widget.FrameLayout
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.databinding.ReadingPlaybackBinding
 import com.roy.android.reader.modules.settings.ReadingSettingsActivity
 import com.roy.android.reader.modules.settings.setting
@@ -21,12 +22,12 @@ internal class PlaybackPage(context: Context, attrs: AttributeSet?, style: Int, 
 
   fun connect(startAuto: () -> Unit, toggleSpeech: () -> Unit) {
     modes.forEachIndexed { index, button ->
-      button.setOnClickListener { context.repo.configure("mode", index) }
+      button.setClickAction { context.repo.configure("mode", index) }
     }
     views.run {
-      automatic.setOnClickListener { startAuto() }
-      speech.setOnClickListener { toggleSpeech() }
-      more.setOnClickListener { context.startActivity(Intent(context, ReadingSettingsActivity::class.java)) }
+      automatic.setClickAction { startAuto() }
+      speech.setClickAction { toggleSpeech() }
+      more.setClickAction { context.startActivity(Intent(context, ReadingSettingsActivity::class.java)) }
     }
   }
 

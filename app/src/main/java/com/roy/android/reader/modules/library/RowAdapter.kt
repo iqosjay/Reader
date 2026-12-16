@@ -17,6 +17,8 @@ import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewbinding.ViewBinding
 import com.roy.android.reader.common.BaseListAdapter
+import com.roy.android.reader.common.util.ViewUtils.clearClickAction
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Book
 import com.roy.android.reader.databinding.RowBookBinding
 import com.roy.android.reader.databinding.RowItemBinding
@@ -119,7 +121,11 @@ open class RowAdapter(
     val row = item(position)
     holder.itemView.let { view ->
       val interactive = !row.key.startsWith("#") && "quick" != row.key
-      view.setOnClickListener(if (interactive) View.OnClickListener { click(row, false) } else null)
+      if (interactive) {
+        view.setClickAction(row.key) { click(row, false) }
+      } else {
+        view.clearClickAction()
+      }
       view.isClickable = interactive
       view.isFocusable = interactive
       view.isSelected = row.selected

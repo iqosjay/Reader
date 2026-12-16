@@ -1,5 +1,9 @@
 package com.roy.android.reader.modules.reading
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.BatteryManager
 import android.os.Build
@@ -8,6 +12,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.widget.SeekBar
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.TooltipCompat
@@ -18,6 +23,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
+import com.roy.android.reader.common.util.ViewUtils.setMenuClickAction
 import com.roy.android.reader.database.Mark
 import com.roy.android.reader.databinding.ActivityReadingBinding
 import com.roy.android.reader.modules.ReaderActivity
@@ -35,6 +42,7 @@ import com.roy.android.reader.theme.Palette
 import com.roy.android.reader.util.choose
 import com.roy.android.reader.util.input
 import java.util.UUID
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -50,6 +58,8 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
   override val model = ReadingViewModel::class.java
 
   private val id by lazy { intent.getStringExtra("book").orEmpty() }
+  private val returnToCover by lazy { intent.getBooleanExtra(BookOpening.EXTRA_RETURN_TO_COVER, false) }
+  private val opening = BookTransition(this)
   private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
   private val texture = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     uri?.let { repo.asset(it, "texture", viewModel.previousTheme?.text("texture").orEmpty()) }
@@ -65,6 +75,12 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
       viewModel.controls.value = controls.back()
     }
   }
+  private val backSelection = object : OnBackPressedCallback(false) {
+    override fun handleOnBackPressed() {
+      binding.reader.clearTextSelection()
+    }
+  }
+  private var bookmarks = emptyList<Mark>()
   private val options get() = repo.options.value
   private val controls get() = viewModel.controls.value
   private lateinit var panels: ReadingPanels
@@ -95,13 +111,23 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
       view.setPadding(edges.left, edges.top, edges.right, maxOf(edges.bottom, keyboard.bottom))
       insets
     }
-    panels = ReadingPanels(this, binding, viewModel, ::speech)
+    panels = ReadingPanels(this, binding, viewModel, ::speech, ::closeBook)
+    if (returnToCover) {
+      // Register first so the drawer, reading panels and automatic reading keep priority.
+      onBackPressedDispatcher.addCallback(this) { closeBook() }
+    }
     onBackPressedDispatcher.addCallback(this, backPanel)
+    onBackPressedDispatcher.addCallback(this, backSelection)
     binding.run {
       vm = viewModel
+      selectionToolbar.onAction = ::actOnSelection
       catalogPanel.bind(this@ReadingActivity, id, ::readAt) { viewModel.controls.value = ReadingControls() }
       reader.let { view ->
         view.percentAt = viewModel::percentAt
+        view.onBookmarkChanged = { present ->
+          viewModel.bookmarked.value = present
+          TooltipCompat.setTooltipText(bookmark, getString(if (present) R.string.remove_bookmark else R.string.add_bookmark))
+        }
         view.onLocation = { point ->
           viewModel.novel.value?.let { viewModel.locate(point, it, true) }
           viewModel.finished = view.atEnd
@@ -115,8 +141,18 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
           updateAwake()
         }
         view.onLight = ::changeLight
-        view.onSelection = { annotate(it) }
-        view.onError = { repo.notice(it) }
+        view.onTextSelectionChanged = { selection, first, last ->
+          backSelection.isEnabled = null != selection
+          if (null == first || null == last) {
+            selectionToolbar.hide()
+          } else {
+            selectionToolbar.show(first, last, options.flag("eink"))
+          }
+        }
+        view.onError = {
+          opening.cancel()
+          repo.notice(it)
+        }
       }
       position.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
         private var dragging = false
@@ -138,17 +174,68 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
           }
         }
       })
-      listOf(back, bookmark, more, previous, next, importPaper, dimmer, brighter).forEach {
+      listOf(back, more, previous, next, importPaper, dimmer, brighter).forEach {
         TooltipCompat.setTooltipText(it, it.contentDescription)
       }
-      bookmark.setOnClickListener { reader.excerpt()?.let { annotate(it, true) } }
-      more.setOnClickListener { overflow() }
-      previous.setOnClickListener { chapter(-1) }
-      next.setOnClickListener { chapter(1) }
-      importPaper.setOnClickListener { texture.launch(arrayOf("image/*")) }
+      bookmark.setClickAction { toggleBookmark() }
+      more.setClickAction { overflow() }
+      previous.setClickAction { chapter(-1) }
+      next.setClickAction { chapter(1) }
+      importPaper.setClickAction { texture.launch(arrayOf("image/*")) }
+    }
+    if (null == savedInstanceState && returnToCover) {
+      prepareOpening()
     }
     viewModel.open(repo, id)
     observeReader()
+  }
+
+  private fun prepareOpening() {
+    val shelf = BookFrames.take(intent) as? BookFrames.Shelf ?: return
+    opening.play(shelf, ::bars) { overlay ->
+      if (shelf.width != overlay.width || shelf.height != overlay.height) {
+        opening.cancel()
+        return@play false
+      }
+      // Wait for the same layout used for the first live frame, including the saved source offset.
+      if (!binding.reader.pageReady) {
+        return@play false
+      }
+      val color = paperColor ?: return@play false
+      val page = BookFrames.page(binding, color)
+      if (null == page) {
+        opening.cancel()
+        return@play false
+      }
+      overlay.prepare(shelf.cover, shelf.bounds, color, page.image)
+      true
+    }
+  }
+
+  @Suppress("DEPRECATION")
+  private fun closeBook() {
+    if (isFinishing || isDestroyed) {
+      return
+    }
+    if (!returnToCover) {
+      finish()
+      return
+    }
+    val style = repo.readingStyle(options)
+    if (!opening.active && !viewModel.failed.value && BookOpening.canAnimate(this, style)) {
+      BookFrames.page(binding, style.paper)?.let { page ->
+        val result = Intent().putExtra("book", id)
+        BookFrames.put(result, page)
+        setResult(RESULT_OK, result)
+      }
+    }
+    if (Build.VERSION_CODES.UPSIDE_DOWN_CAKE <= Build.VERSION.SDK_INT) {
+      overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
+    }
+    finish()
+    if (Build.VERSION_CODES.UPSIDE_DOWN_CAKE > Build.VERSION.SDK_INT) {
+      overridePendingTransition(0, 0)
+    }
   }
 
   private fun observeReader() {
@@ -176,6 +263,9 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
       launch {
         viewModel.controls.collect { state ->
           backPanel.isEnabled = state.interceptBack
+          if (state.interceptBack) {
+            binding.reader.clearTextSelection()
+          }
           if (ReadingPanel.MENU != state.panel) {
             popup?.dismiss()
           }
@@ -190,6 +280,8 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
           PageConfig(repo.readingStyle(it), it.text("font"), it.text("texture"))
         }.distinctUntilChanged()
         val highlights = repo.db.marks(id).map { marks ->
+          bookmarks = marks.filter { 0 == it.color }
+          binding.reader.setBookmarks(bookmarks.map { Position(it.chapter, it.start) })
           marks.filter { 0 != it.color }.map { Highlight(it.chapter, it.start, it.end, it.color) }
         }.distinctUntilChanged()
         combine(viewModel.novel.filterNotNull(), pages, highlights) { novel, page, marks ->
@@ -212,7 +304,7 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
         }
       }
       while (true) {
-        delay(1000)
+        delay(1.seconds)
         if (resumed) {
           tick()
         }
@@ -224,12 +316,15 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
     popup?.dismiss()
     popup = PopupMenu(this, binding.more).also { menu ->
       menu.inflate(R.menu.reading)
+      if (null != binding.reader.visibleBookmark) {
+        menu.menu.findItem(R.id.add_bookmark).setTitle(R.string.remove_bookmark)
+      }
       menu.setOnDismissListener { popup = null }
-      menu.setOnMenuItemClickListener {
+      menu.setMenuClickAction {
         when (it.itemId) {
           R.id.full_search  -> browse(SearchActivity::class.java)
-          R.id.add_bookmark -> binding.reader.excerpt()?.let { selection -> annotate(selection, true) }
-          else              -> return@setOnMenuItemClickListener false
+          R.id.add_bookmark -> toggleBookmark()
+          else              -> return@setMenuClickAction false
         }
         true
       }
@@ -300,6 +395,7 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
 
   override fun onPause() {
     resumed = false
+    binding.reader.clearTextSelection()
     syncAuto()
     save(SystemClock.elapsedRealtime())
     brightness(-1f)
@@ -307,6 +403,7 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
   }
 
   override fun onDestroy() {
+    opening.cancel()
     popup?.dismiss()
     panels.release()
     binding.reader.close()
@@ -319,7 +416,7 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
     }
     WindowCompat.getInsetsController(window, binding.root).run {
       systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-      if (controls.paused || !options.flag("immersive", true)) {
+      if (opening.active || controls.paused || !options.flag("immersive", true)) {
         show(WindowInsetsCompat.Type.systemBars())
       } else {
         hide(WindowInsetsCompat.Type.systemBars())
@@ -399,24 +496,76 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
     super.onSaveInstanceState(outState)
   }
 
-  private fun annotate(selection: Selection, bookmark: Boolean = false) {
+  private fun toggleBookmark() {
+    val reader = binding.reader
+    if (!reader.pageReady) {
+      return
+    }
+    val position = reader.visibleBookmark
+    if (null == position) {
+      reader.excerpt()?.let { annotate(it, SelectionAction.BOOKMARK) }
+      return
+    }
+    // Reflow can bring multiple bookmarks into view. Remove only the first one in reading order.
+    val bookmark = bookmarks.firstOrNull { it.chapter == position.chapter && it.start == position.offset } ?: return
+    lifecycleScope.launch {
+      repo.db.deleteMark(bookmark.id)
+      repo.notice(getString(R.string.bookmark_removed))
+    }
+  }
+
+  private fun actOnSelection(action: SelectionAction) {
+    val selection = binding.reader.textSelection ?: return
+    binding.reader.clearTextSelection()
+    when (action) {
+      SelectionAction.COPY  -> copyText(selection.text)
+      SelectionAction.SHARE -> shareText(selection.text)
+      else                  -> annotate(selection, action)
+    }
+  }
+
+  private fun copyText(text: String) {
+    try {
+      val clipboard = requireNotNull(getSystemService(ClipboardManager::class.java))
+      clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), text))
+      if (Build.VERSION_CODES.TIRAMISU > Build.VERSION.SDK_INT) {
+        repo.notice(getString(R.string.selection_copied))
+      }
+    } catch (x: Throwable) {
+      if (x !is RuntimeException) {
+        throw x
+      }
+      repo.notice(getString(R.string.selection_copy_failed))
+    }
+  }
+
+  private fun shareText(text: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+      this.type = "text/plain"
+      putExtra(Intent.EXTRA_TEXT, text)
+    }
+    try {
+      startActivity(Intent.createChooser(send, getString(R.string.selection_share)))
+    } catch (x: Throwable) {
+      if (x !is ActivityNotFoundException && x !is SecurityException) {
+        throw x
+      }
+      repo.notice(getString(R.string.selection_share_unavailable))
+    }
+  }
+
+  private fun annotate(selection: Selection, action: SelectionAction) {
     if (selection.text.isBlank()) {
       return
     }
     lifecycleScope.launch {
       var color = 0
       var content = ""
-      if (!bookmark) {
-        val action = choose(this@ReadingActivity, selection.text.take(48), listOf(getString(R.string.highlight), getString(R.string.write_note), getString(R.string.add_bookmark)))
-        if (0 > action) {
-          return@launch
-        }
-        if (2 > action) {
-          val index = choose(this@ReadingActivity, getString(R.string.annotation_color), resources.getStringArray(R.array.marker_names).toList(), colors = markerColors)
-          color = markerColors.getOrNull(index) ?: return@launch
-          if (1 == action) {
-            content = input(getString(R.string.notes), "", 6) ?: return@launch
-          }
+      if (SelectionAction.BOOKMARK != action) {
+        val index = choose(this@ReadingActivity, getString(R.string.annotation_color), resources.getStringArray(R.array.marker_names).toList(), colors = markerColors)
+        color = markerColors.getOrNull(index) ?: return@launch
+        if (SelectionAction.NOTE == action) {
+          content = input(getString(R.string.notes), "", 6) ?: return@launch
         }
       }
       val start = selection.start

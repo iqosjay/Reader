@@ -12,6 +12,7 @@ import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.databinding.ReadingCatalogPageBinding
 
 internal abstract class CatalogPage(context: Context, attrs: AttributeSet?, style: Int, res: Int) : FrameLayout(context, attrs, style, res) {
@@ -30,7 +31,7 @@ internal abstract class CatalogPage(context: Context, attrs: AttributeSet?, styl
       it.layoutManager = manager
       it.adapter = rows
     }
-    views.handle.setOnClickListener { scrollToAnchor() }
+    views.handle.setClickAction { scrollToAnchor() }
   }
 
   fun colors(colors: CatalogColors) {

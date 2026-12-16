@@ -13,6 +13,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.lifecycle.LifecycleOwner
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.databinding.ActivityMainBinding
 import com.roy.android.reader.R
 import com.roy.android.reader.repo
@@ -40,8 +41,8 @@ internal class FloatingMenu(private val binding: ActivityMainBinding, owner: Lif
     back.addCallback(owner, closeOnBack)
     binding.let { views ->
       views.root.addOnLayoutChangeListener(layoutListener)
-      views.menuFab.setOnClickListener { setExpanded(!expanded) }
-      views.menuScrim.setOnClickListener { collapse() }
+      views.menuFab.setClickAction { setExpanded(!expanded) }
+      views.menuScrim.setClickAction { collapse() }
     }
   }
 
@@ -52,7 +53,7 @@ internal class FloatingMenu(private val binding: ActivityMainBinding, owner: Lif
         info.className = Button::class.java.name
       }
     }
-    button.setOnClickListener {
+    button.setClickAction {
       if (expanded && button.isEnabled) {
         collapse()
         execute()

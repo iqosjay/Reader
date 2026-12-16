@@ -1,0 +1,107 @@
+package com.roy.android.reader.modules.reading
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.view.View
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class BookOpeningViewTest {
+  @Test
+  fun handoffIsBoundToTheBookAndConsumedOnce() {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    instrumentation.runOnMainSync {
+      val page = BookFrames.Page(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888))
+      val result = Intent().putExtra("book", "a")
+      BookFrames.put(result, page)
+      assertNull(BookFrames.take(Intent(result).putExtra("book", "b")))
+      assertNull(BookFrames.take(Intent().putExtra("book", "a")))
+      assertSame(page, BookFrames.take(Intent(result)))
+      assertNull(BookFrames.take(result))
+    }
+  }
+
+  @Test
+  fun closingMatchesOpeningFrameForFrameInReverse() {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    instrumentation.runOnMainSync {
+      val opening = openingView(instrumentation.targetContext)
+      val closing = openingView(instrumentation.targetContext)
+      val expected = Bitmap.createBitmap(opening.width, opening.height, Bitmap.Config.ARGB_8888)
+      val actual = Bitmap.createBitmap(closing.width, closing.height, Bitmap.Config.ARGB_8888)
+      // Eighths keep complementary times exact on both sides of the spine.
+      for (step in 0..8) {
+        val elapsed = step / 8f
+        expected.eraseColor(Color.TRANSPARENT)
+        actual.eraseColor(Color.TRANSPARENT)
+        opening.render(1f - elapsed)
+        closing.render(elapsed, closing = true)
+        opening.draw(Canvas(expected))
+        closing.draw(Canvas(actual))
+        assertTrue("Closing at $elapsed must match opening at ${1f - elapsed}", expected.sameAs(actual))
+      }
+    }
+  }
+
+  @Test
+  fun coverExposesPaperBeforeItPassesTheSpine() {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    instrumentation.runOnMainSync {
+      val overlay = openingView(instrumentation.targetContext)
+      val frame = Bitmap.createBitmap(overlay.width, overlay.height, Bitmap.Config.ARGB_8888)
+      val canvas = Canvas(frame)
+      fun draw(fraction: Float) {
+        frame.eraseColor(Color.TRANSPARENT)
+        overlay.render(fraction)
+        overlay.draw(canvas)
+      }
+
+      draw(0f)
+      assertEquals(Color.GREEN, frame.getPixel(90, 215))
+      draw(.4f)
+      // The old camera projection filled the entire page with the enlarged cover here.
+      assertTrue(128 < Color.green(frame.getPixel(60, 260)))
+      assertEquals(0, Color.red(frame.getPixel(60, 260)))
+      assertEquals(Color.WHITE, frame.getPixel(210, 225))
+      assertEquals(Color.BLACK, frame.getPixel(210, 260))
+      draw(.6f)
+      val inside = frame.getPixel(8, 260)
+      assertEquals(255, Color.alpha(inside))
+      assertEquals(Color.red(inside), Color.green(inside))
+      draw(1f)
+      assertEquals(Color.WHITE, frame.getPixel(0, 0))
+      assertEquals(Color.BLACK, frame.getPixel(200, 370))
+      assertEquals(Color.WHITE, frame.getPixel(399, 799))
+    }
+  }
+
+  private fun openingView(context: Context): BookOpeningView {
+    val cover = Bitmap.createBitmap(100, 150, Bitmap.Config.ARGB_8888)
+    cover.eraseColor(Color.GREEN)
+    val content = Bitmap.createBitmap(400, 800, Bitmap.Config.ARGB_8888)
+    content.eraseColor(Color.WHITE)
+    // A dark line on the page must already be visible while the green cover is still turning.
+    Canvas(content).drawRect(0f, 350f, 400f, 390f, Paint())
+    return BookOpeningView(context).apply {
+      prepare(cover, Rect(40, 140, 140, 290), Color.WHITE, content)
+      sizeTo(400, 800)
+    }
+  }
+
+  private fun View.sizeTo(width: Int, height: Int) {
+    measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+    layout(0, 0, width, height)
+  }
+}

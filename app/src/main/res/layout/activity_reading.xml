@@ -19,7 +19,8 @@
           <TextView android:id="@+id/back" style="@style/Icon" android:text="@string/icon_back" android:contentDescription="@string/back" />
           <TextView android:id="@+id/title" style="@style/ReadingLabel" android:layout_marginStart="12dp"
             android:text="@{vm.heading}" android:maxLines="1" />
-          <TextView android:id="@+id/bookmark" style="@style/Icon" android:text="@string/icon_bookmark" android:contentDescription="@string/add_bookmark" />
+          <TextView android:id="@+id/bookmark" style="@style/Icon" android:contentDescription="@{vm.bookmarked ? @string/remove_bookmark : @string/add_bookmark}"
+            android:selected="@{vm.bookmarked}" android:text="@{vm.bookmarked ? @string/icon_bookmark_filled : @string/icon_bookmark}" />
           <TextView android:id="@+id/more" style="@style/Icon" android:text="@string/icon_more" android:contentDescription="@string/book_options" />
         </LinearLayout>
         <LinearLayout android:id="@+id/bottom" style="@style/ReadingSheet">
@@ -112,6 +113,9 @@
             <TextView style="@style/ReadingToolText" android:layout_marginStart="8dp" android:textSize="14sp" android:text="@string/reader_exit_auto" />
           </LinearLayout>
         </LinearLayout>
+        <com.roy.android.reader.modules.reading.SelectionToolbar
+          android:id="@+id/selection_toolbar" android:layout_width="wrap_content" android:layout_height="wrap_content"
+          android:visibility="gone" android:elevation="6dp" />
       </FrameLayout>
       <com.roy.android.reader.modules.reading.catalog.CatalogPanel
         android:id="@+id/catalog_panel"

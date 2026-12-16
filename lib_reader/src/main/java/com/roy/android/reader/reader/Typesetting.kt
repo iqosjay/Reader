@@ -4,26 +4,34 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
+import android.icu.text.BreakIterator
 import android.os.Build
 import android.text.Layout
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.text.style.AlignmentSpan
 import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
 import android.text.style.ImageSpan
 import android.text.style.LeadingMarginSpan
 import android.text.style.LineHeightSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
+import android.util.TypedValue
+import androidx.core.graphics.ColorUtils
 import com.roy.android.reader.parser.Novel
 import com.roy.android.reader.parser.Position
 import com.roy.android.reader.parser.Section
+import com.roy.android.reader.theme.Palette
 import com.roy.android.reader.theme.Typography
 import java.io.File
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
@@ -36,7 +44,7 @@ data class ReadingStyle(
   val ink: Int = 0xff302f29.toInt(),
   val texture: File? = null,
   val size: Int = 20,
-  val titleSize: Int = 26,
+  val titleSize: Int = DEFAULT_TITLE_SIZE,
   val letter: Int = 0,
   val leading: Int = 8,
   val paragraph: Int = 8,
@@ -52,7 +60,11 @@ data class ReadingStyle(
   val rules: String = "",
   val highlights: List<Highlight> = emptyList(),
   val eink: Boolean = false
-)
+) {
+  companion object {
+    const val DEFAULT_TITLE_SIZE = 30
+  }
+}
 
 data class Highlight(val chapter: Int, val start: Int, val end: Int, val color: Int)
 data class Selection(val start: Position, val end: Int, val text: String)
@@ -128,6 +140,20 @@ internal class ParagraphGap(private val extra: Int) : LineHeightSpan {
   }
 }
 
+private class HeadingGap(private val lines: IntRange, private val before: Int, private val after: Int) : LineHeightSpan {
+  override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, v: Int, fm: Paint.FontMetricsInt) {
+    // Only the outer lines get padding when a long title wraps.
+    if (lines.first == start) {
+      fm.ascent -= before
+      fm.top -= before
+    }
+    if (lines.last + 1 == end && end < text.length) {
+      fm.descent += after
+      fm.bottom += after
+    }
+  }
+}
+
 internal class Typesetting(
   private val context: Context,
   private val book: Novel,
@@ -137,12 +163,21 @@ internal class Typesetting(
 ) {
   private val dp = context.resources.displayMetrics.density
   private val transform = TextTransform(context, style.conversion, style.rules)
+  private fun sp(size: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size.toFloat(), context.resources.displayMetrics)
+
   private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).also { paint ->
-    paint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, style.size.toFloat(), context.resources.displayMetrics)
+    paint.textSize = sp(style.size)
     paint.typeface = style.font?.takeIf { it.isFile }?.let { Typeface.createFromFile(it) } ?: Typography.regular(context)
     paint.color = style.ink
     paint.letterSpacing = style.letter / 100f
   }
+  // Font scaling can be nonlinear, so convert the two sp values independently.
+  private val headingScale = sp(style.titleSize) / paint.textSize
+  private val headingInk = ColorUtils.blendARGB(style.ink, Palette.contrast(style.paper), .24f)
+  private val headingTop = min((32 * dp).toInt(), height / 12)
+  private val paragraphGap = (style.paragraph * dp).toInt()
+  private val headingBottom = max(paragraphGap, min((24 * dp).toInt(), height / 14))
+  private val indent = min((style.indent * paint.textSize).toInt(), width / 3)
   private val cache = object : LinkedHashMap<Int, List<Sheet>>(5, .75f, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, List<Sheet>>?) = 4 < size
   }
@@ -177,25 +212,34 @@ internal class Typesetting(
 
   private fun pages(index: Int) = cache.getOrPut(index) {
     val source = book.read(index)
-    val (content, offsets) = transform.apply(source.text)
+    val (transformed, offsets) = transform.apply(source.text)
+    val (content, headings) = source.typesetHeadings(book.chapters[index].title, transformed, offsets)
     val text = SpannableStringBuilder(content.ifEmpty { " " })
     fun span(item: Any, start: Int = 0, end: Int = text.length) {
       if (start < end && 0 <= start && end <= text.length) {
         text.setSpan(item, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
       }
     }
-    if (0 < style.indent) {
-      span(LeadingMarginSpan.Standard(minOf((style.indent * paint.textSize).toInt(), width / 3), 0))
+    fun body(start: Int, end: Int) {
+      if (0 < indent) {
+        span(LeadingMarginSpan.Standard(indent, 0), start, end)
+      }
+      span(ParagraphGap(paragraphGap), start, end)
     }
-    span(ParagraphGap((style.paragraph * dp).toInt()))
-    val title = book.chapters[index].title
-    fun heading(start: Int, end: Int) {
+    // A leading margin on the title would shift its visual center by half the indent.
+    var bodyStart = 0
+    for (range in headings) {
+      val start = range.first
+      val end = range.last + 1
+      body(bodyStart, start)
+      span(AlignmentSpan.Standard(Layout.Alignment.ALIGN_CENTER), start, end)
+      span(HeadingGap(range, headingTop, headingBottom), start, end)
+      span(ForegroundColorSpan(headingInk), start, end)
       span(StyleSpan(Typeface.BOLD), start, end)
-      span(RelativeSizeSpan(style.titleSize.toFloat() / style.size), start, end)
+      span(RelativeSizeSpan(headingScale), start, end)
+      bodyStart = end
     }
-    if (source.styles.none { "heading" == it.type } && source.text.startsWith(title)) {
-      heading(0, offsets[title.length])
-    }
+    body(bodyStart, text.length)
     var imageBudget = 2_000_000
     for (styleRange in source.styles) {
       val start = offsets[styleRange.start]
@@ -204,7 +248,6 @@ internal class Typesetting(
         "bold"              -> span(StyleSpan(Typeface.BOLD), start, end)
         "italic"            -> span(StyleSpan(Typeface.ITALIC), start, end)
         "underline", "link" -> span(UnderlineSpan(), start, end)
-        "heading"           -> heading(start, end)
         "image"             -> {
           val file = book.image(styleRange.value) ?: continue
           if (0 < imageBudget) {
@@ -277,21 +320,62 @@ internal class Sheet(
   private val top: Int,
   val height: Int
 ) {
+  private val selectionLayout by lazy(LazyThreadSafetyMode.NONE) { SelectionLayout(layout, top, height) }
+  private val characters by lazy(LazyThreadSafetyMode.NONE) {
+    BreakIterator.getCharacterInstance().also { it.setText(source.text) }
+  }
+
   val lastLine get() = top + height >= layout.height ||
     layout.getLineStart(layout.getLineForVertical(top + height)) == layout.text.length
 
-  fun draw(canvas: Canvas, left: Float, y: Float, selection: Selection?) {
+  fun draw(canvas: Canvas, left: Float, y: Float, selection: Selection?, selectionColor: Int = 0x6081baff) {
     canvas.save()
     canvas.translate(left, y)
     canvas.clipRect(0, 0, layout.width, height)
     canvas.translate(0f, -top.toFloat())
-    if (null != selection && selection.start.chapter == start.chapter) {
-      val path = android.graphics.Path()
-      layout.getSelectionPath(offsets[selection.start.offset], offsets[selection.end], path)
-      canvas.drawPath(path, Paint().apply { this.color = 0x6081baff })
-    }
     layout.draw(canvas)
+    // A saved highlight is itself drawn by the layout. Keep the active tint visible above it.
+    if (null != selection && prepareSelection(selection)) {
+      canvas.translate(0f, top.toFloat())
+      selectionLayout.draw(canvas, selectionColor)
+    }
     canvas.restore()
+  }
+
+  fun characterAt(x: Float, y: Float): IntRange? {
+    val display = selectionLayout.characterAt(x, y) ?: return null
+    val index = original(offsets, display)
+    if (index >= source.text.length) {
+      return null
+    }
+    // A hit on the right half of an emoji may address its trailing surrogate.
+    val end = characters.following(index)
+    return characters.previous() until end
+  }
+
+  fun selectionEndAt(x: Float, y: Float, start: Boolean): Int {
+    val display = selectionLayout.caretAt(x, y)
+    val index = original(offsets, display)
+    if (index == source.text.length || (characters.isBoundary(index) && (start || offsets[index] == display))) {
+      return index
+    }
+    return if (start) characters.preceding(index) else characters.following(index)
+  }
+
+  private fun prepareSelection(selection: Selection): Boolean {
+    if (selection.start.chapter != start.chapter || selection.start.offset !in offsets.indices || selection.end !in offsets.indices) {
+      return false
+    }
+    return selectionLayout.prepare(offsets[selection.start.offset], offsets[selection.end])
+  }
+
+  fun selectionBounds(selection: Selection, first: RectF, last: RectF): Boolean {
+    if (!prepareSelection(selection)) {
+      return false
+    }
+    first.set(selectionLayout.first)
+    last.set(selectionLayout.last)
+    return true
   }
 
   fun y(offset: Int): Int = layout.getLineTop(layout.getLineForOffset(offsets[offset.coerceIn(offsets.indices)])) - top
@@ -299,6 +383,13 @@ internal class Sheet(
   fun lineStart(y: Float): Int {
     val line = layout.getLineForVertical(top + y.toInt())
     return original(offsets, layout.getLineStart(line))
+  }
+
+  fun lineEnd(bottom: Float): Int {
+    // At an exact line boundary the next line is still outside the viewport.
+    val line = layout.getLineForVertical(top + ceil(bottom).toInt() - 1)
+    val end = layout.getLineEnd(line)
+    return if (layout.text.length == end) source.text.length else original(offsets, end)
   }
 
   fun at(x: Float, y: Float): Int {

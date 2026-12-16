@@ -1,22 +1,28 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-  android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
-  android:padding="20dp" android:gravity="center_vertical">
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="20dp">
   <com.roy.android.reader.widgets.BookCover android:id="@+id/cover" android:layout_width="104dp"
-    android:layout_height="156dp" android:elevation="4dp" android:layout_marginEnd="20dp"
-    android:importantForAccessibility="no" />
-  <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-    android:orientation="vertical">
+    android:layout_height="156dp" android:elevation="4dp" android:importantForAccessibility="no"
+    app:layout_constraintStart_toStartOf="parent" app:layout_constraintTop_toTopOf="parent" />
+  <LinearLayout android:id="@+id/book_summary" android:layout_width="0dp" android:layout_height="wrap_content"
+    android:layout_marginStart="20dp" android:minHeight="156dp" android:orientation="vertical"
+    app:layout_constraintStart_toEndOf="@id/cover" app:layout_constraintEnd_toEndOf="parent"
+    app:layout_constraintTop_toTopOf="parent" app:layout_constraintBottom_toBottomOf="parent">
     <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
-      android:textSize="20sp" android:textStyle="bold" />
+      android:textSize="20sp" android:textStyle="bold" android:includeFontPadding="false"
+      android:maxLines="1" android:ellipsize="end" />
     <TextView android:id="@+id/author" android:layout_width="match_parent" android:layout_height="wrap_content"
-      android:textSize="16sp" android:layout_marginTop="4dp" />
+      android:textSize="16sp" android:layout_marginTop="2dp" android:includeFontPadding="false"
+      android:maxLines="1" android:ellipsize="end" />
+    <Space android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
     <TextView android:id="@+id/file" android:layout_width="match_parent" android:layout_height="wrap_content"
-      android:textSize="14sp" android:layout_marginTop="12dp" />
+      android:textSize="14sp" android:layout_marginTop="4dp" android:includeFontPadding="false" />
     <TextView android:id="@+id/count" android:layout_width="match_parent" android:layout_height="wrap_content"
-      android:textSize="14sp" android:layout_marginTop="4dp" />
+      android:textSize="14sp" android:layout_marginTop="2dp" android:includeFontPadding="false" />
+    <Space android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
     <ProgressBar android:id="@+id/meter" style="?android:attr/progressBarStyleHorizontal"
-      android:layout_width="match_parent" android:layout_height="4dp" android:max="100" android:layout_marginTop="16dp" />
+      android:layout_width="match_parent" android:layout_height="4dp" android:max="100" android:layout_marginTop="4dp" />
     <TextView android:id="@+id/progress" android:layout_width="match_parent" android:layout_height="wrap_content"
-      android:textSize="12sp" android:layout_marginTop="4dp" />
+      android:textSize="12sp" android:layout_marginTop="4dp" android:includeFontPadding="false" />
   </LinearLayout>
-</LinearLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>

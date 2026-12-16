@@ -16,12 +16,13 @@ import com.roy.android.reader.modules.library.archiveBooks
 import com.roy.android.reader.modules.library.changeGroup
 import com.roy.android.reader.modules.library.deleteBooks
 import com.roy.android.reader.modules.notes.NotesActivity
+import com.roy.android.reader.modules.reading.BookOpening
 import com.roy.android.reader.modules.reading.ContentsActivity
-import com.roy.android.reader.modules.reading.ReadingActivity
 import com.roy.android.reader.modules.reading.SearchActivity
 import com.roy.android.reader.repo
 import com.roy.android.reader.util.confirm
 import com.roy.android.reader.util.input
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -30,6 +31,7 @@ class BookDetailActivity : RowsActivity<BookDetailViewModel>() {
   override val model = BookDetailViewModel::class.java
   override val heading = R.string.book_details
   private var current: Book? = null
+  private val opening = BookOpening(this) { panel.list }
   private var timeout: Job? = null
   private val cover = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     uri?.let { repo.asset(it, bookId) }
@@ -51,7 +53,7 @@ class BookDetailActivity : RowsActivity<BookDetailViewModel>() {
     if (null == savedInstanceState) {
       postponeEnterTransition()
       timeout = lifecycleScope.launch {
-        delay(600)
+        delay(600.milliseconds)
         releaseTransition()
       }
     }
@@ -83,7 +85,7 @@ class BookDetailActivity : RowsActivity<BookDetailViewModel>() {
   override suspend fun perform(row: Row, long: Boolean) {
     val book = current ?: return
     when (row.key) {
-      "read"     -> startActivity(Intent(this, ReadingActivity::class.java).putExtra("book", bookId))
+      "read"     -> opening.open(bookId)
       "toc"      -> startActivity(Intent(this, ContentsActivity::class.java).putExtra("book", bookId).putExtra("chapter", book.chapter))
       "search"   -> startActivity(Intent(this, SearchActivity::class.java).putExtra("book", bookId))
       "notes"    -> startActivity(Intent(this, NotesActivity::class.java).putExtra("book", bookId))

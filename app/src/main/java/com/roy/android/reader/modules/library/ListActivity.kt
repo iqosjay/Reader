@@ -10,6 +10,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.databinding.ActivityLibraryBinding
 import com.roy.android.reader.modules.ReaderActivity
 import com.roy.android.reader.modules.paint
@@ -60,7 +61,7 @@ abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : Rea
         it.layoutManager = manager
         it.adapter = adapter
       }
-      views.cancel.setOnClickListener { repo.cancel() }
+      views.cancel.setClickAction { repo.cancel() }
       if (!home) {
         views.bar.navigation(R.drawable.ic_scanner_back, getString(R.string.back)) { onBackPressedDispatcher.onBackPressed() }
       }

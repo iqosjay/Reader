@@ -11,6 +11,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
+import com.roy.android.reader.common.util.ViewUtils.setSingleChoiceAction
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.library.RowAdapter
 import com.roy.android.reader.modules.settings.palette
@@ -46,11 +48,14 @@ private suspend fun androidx.appcompat.app.AlertDialog.Builder.await(host: AppCo
       }
       it.show()
       val palette = host.repo.options.value.palette(host)
-      it.getButton(CANCEL)?.setTextColor(palette.ink)
-      it.getButton(ACCEPT)?.setTextColor(palette.ink)
-      it.getButton(ACCEPT)?.setOnClickListener {
-        result = ACCEPT
-        dialog.dismiss()
+      for (choice in listOf(CANCEL, ACCEPT)) {
+        dialog.getButton(choice)?.let { button ->
+          button.setTextColor(palette.ink)
+          button.setClickAction {
+            result = choice
+            dialog.dismiss()
+          }
+        }
       }
     }
     continuation.invokeOnCancellation { dialog.dismiss() }
@@ -89,14 +94,10 @@ suspend fun AppCompatActivity.confirm(title: String, detail: String): Boolean {
   return ACCEPT == answer
 }
 
-suspend fun AppCompatActivity.info(title: String, detail: String) {
-  MaterialAlertDialogBuilder(this).setTitle(title).setMessage(detail).setPositiveButton(getString(R.string.close), null).await(this)
-}
-
 suspend fun AppCompatActivity.chooseSingle(title: String, items: List<String>, selected: Int): Int {
   var result = CANCEL
   MaterialAlertDialogBuilder(this).setTitle(title)
-    .setSingleChoiceItems(items.toTypedArray(), selected) { dialog, index ->
+    .setSingleChoiceAction(items.toTypedArray(), selected) { dialog, index ->
       result = index
       dialog.dismiss()
     }

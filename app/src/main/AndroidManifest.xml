@@ -64,7 +64,9 @@
     <activity android:name=".modules.settings.SettingsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     <activity android:name=".modules.settings.ReadingSettingsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     <activity android:name=".modules.settings.FontActivity" android:exported="false" />
-    <activity android:name=".modules.settings.LicensesActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.about.AboutActivity" android:exported="false" />
+    <activity android:name=".modules.about.LicensesActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.about.LicenseDetailActivity" android:exported="false" />
     <activity android:name=".modules.theme.ThemeActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     <activity android:name=".modules.importing.ImportActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     <activity android:name=".modules.transfer.TransferActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />

@@ -33,7 +33,7 @@ internal class PageDecoration(private val context: Context) {
       it.color = ink
       it.alpha = text.alpha
     }
-    heading = TextUtils.ellipsize(title, text, available, TextUtils.TruncateAt.END).toString()
+    heading = TextUtils.ellipsize(title.spacedChapterTitle(), text, available, TextUtils.TruncateAt.END).toString()
   }
 
   fun updateProgress(percent: Float) {

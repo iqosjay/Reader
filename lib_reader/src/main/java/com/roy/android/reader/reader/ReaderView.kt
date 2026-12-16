@@ -4,8 +4,8 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.GestureDetector
@@ -42,6 +42,10 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   private var load: Job? = null
   private val layoutLock = Mutex()
   private var window: Window? = null
+  private var bookmarks = BookmarkIndex(emptyList())
+  private var bookmarked: Boolean? = null
+  var visibleBookmark: Position? = null
+    private set
   private var paper: Bitmap? = null
   private var pageLayout = PageLayout(false, 1)
   private val columns get() = pageLayout.columns
@@ -62,11 +66,10 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   private var dragDirection = 0
   private var vertical = false
   private var light = false
-  private var selecting: Pair<Sheet, Int>? = null
-  private var selected: Selection? = null
+  private var selection: TextSelection? = null
+  val textSelection get() = selection?.value
   private var animation: ValueAnimator? = null
   private val scroller = OverScroller(context)
-  private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val rect = Rect()
   private val decoration = PageDecoration(context)
   private val preview = PageDecoration(context)
@@ -107,6 +110,8 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       }
     }
 
+  val pageReady get() = null != window && !aligning
+
   val atEnd: Boolean
     get() {
       val data = window ?: return false
@@ -120,9 +125,9 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     private set
   var percentAt: (Position) -> Float = { readingPercent }
   var onLocation: (Position) -> Unit = {}
-  var onMenu: () -> Unit = {}
+  var onBookmarkChanged: (Boolean) -> Unit = {}
   var onLight: (Float) -> Unit = {}
-  var onSelection: (Selection) -> Unit = {}
+  var onTextSelectionChanged: (Selection?, RectF?, RectF?) -> Unit = { _, _, _ -> }
   var onError: (String) -> Unit = {}
   var onInteraction: () -> Unit = {}
   var onAutoEnd: () -> Unit = {}
@@ -151,6 +156,9 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     load = null
     stopMotion()
     window = null
+    bookmarks = BookmarkIndex(emptyList())
+    bookmarked = null
+    visibleBookmark = null
     engine = null
     source = null
     scope = null
@@ -167,7 +175,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   override fun onVisibilityAggregated(isVisible: Boolean) {
     super.onVisibilityAggregated(isVisible)
     visibleToUser = isVisible
-    if (!isVisible && (tracking || null != cornerFold || null != animation)) {
+    if (!isVisible && (tracking || null != cornerFold || null != animation || null != selection)) {
       stopMotion()
     }
     removeCallbacks(minute)
@@ -217,8 +225,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     pendingCorner = null
     cornerFold = null
     drag = 0f
-    selecting = null
-    selected = null
+    clearTextSelection()
   }
 
   fun jump(position: Position) {
@@ -270,6 +277,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
           updateHeading(position)
           publish(position)
         }
+        updateBookmark()
         scheduleAuto()
         invalidate()
       } catch (x: Throwable) {
@@ -337,6 +345,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       scroll = data.page.y(location.offset).coerceIn(0, bottom).toFloat()
       request(data.page.start, false)
     }
+    updateBookmark()
   }
 
   private fun scheduleAuto() {
@@ -414,6 +423,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     if (null != animation || null != autoMode || null != cornerFold || aligning) {
       return false
     }
+    clearTextSelection()
     if (scrolling) {
       val distance = (pageHeight * .85f).toInt() * if (next) 1 else -1
       if (next && atEnd || !next && data.before.isEmpty() && 0f >= scroll) {
@@ -456,6 +466,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     window = Window(cached.take(index).takeLast(2), target, cached.drop(index + 1).take(4))
     request(target.start, false)
     publish(target.start)
+    updateBookmark()
     invalidate()
   }
 
@@ -566,6 +577,8 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     if (location != first || wasAtEnd != atEnd) {
       publish(first)
     }
+    // A new line can enter at the bottom before the top line changes.
+    updateBookmark()
     invalidate()
   }
 
@@ -578,6 +591,10 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   }
 
   override fun onDraw(canvas: Canvas) {
+    // Until bind supplies the book's paper color, keep the activity's matching background.
+    if (null == source) {
+      return
+    }
     val data = window
     if (null == data) {
       background(canvas)
@@ -604,13 +621,22 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       0f == drag || Mode.INSTANT == settings.mode -> drawPage(canvas, data, 0)
       else                                        -> drawMovingPage(canvas, data)
     }
+    selection?.draw(canvas, width, height) { lens ->
+      background(lens)
+      lens.clipRect(0f, y0, width.toFloat(), y0 + pageHeight)
+      if (scrolling) {
+        drawScroll(lens, data)
+      } else {
+        drawSheets(lens, panes(data, 0))
+      }
+    }
   }
 
   private fun drawScroll(canvas: Canvas, data: Window) {
     var y = y0 - scroll
     for (index in 0..data.after.size) {
       val sheet = if (0 == index) data.page else data.after[index - 1]
-      sheet.draw(canvas, x0, y, selected)
+      sheet.draw(canvas, x0, y, textSelection, selection?.tint ?: 0)
       y += sheet.height
       if (y >= y0 + pageHeight) {
         break
@@ -631,7 +657,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     val edge = if (forward) width + dx else dx
     drawPage(canvas, data, if (forward) 1 else 0)
     drawPage(canvas, data, if (forward) 0 else -1, edge - width)
-    cornerRenderer.cover(canvas, edge, height.toFloat())
+    cornerRenderer.cover(canvas, edge, width.toFloat(), height.toFloat())
   }
 
   private fun drawPage(canvas: Canvas, data: Window, direction: Int, shift: Float = 0f) {
@@ -674,18 +700,17 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     canvas.clipRect(0f, split, width.toFloat(), y0 + pageHeight)
     data.page.draw(canvas, x0, y0, null)
     canvas.restore()
-    paint.apply {
-      this.shader = null
-      this.color = settings.ink
-      this.alpha = 128
-      this.strokeWidth = dp
-    }
-    canvas.drawLine(0f, split, width.toFloat(), split, paint)
+    // A softer edge leaves the text legible as the slow automatic sweep passes over it.
+    canvas.save()
+    canvas.translate(width.toFloat(), y0)
+    canvas.rotate(90f)
+    cornerRenderer.cover(canvas, split - y0, pageHeight.toFloat(), width.toFloat(), strength = .5f)
+    canvas.restore()
   }
 
   private fun drawSheets(canvas: Canvas, pages: List<Sheet>) {
     pages.forEachIndexed { index, sheet ->
-      sheet.draw(canvas, x0 + index * (columnWidth + 24 * dp), y0, selected)
+      sheet.draw(canvas, x0 + index * (columnWidth + 24 * dp), y0, textSelection, selection?.tint ?: 0)
     }
   }
 
@@ -705,15 +730,104 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     return null
   }
 
-  fun excerpt(): Selection? {
-    val sheet = window?.page ?: return null
-    return selection(sheet, location.offset, location.offset + 40)
+  private fun beginSelection(x: Float, y: Float) {
+    val data = window ?: return
+    val pages = ArrayList<SelectionPage>()
+    var top = if (scrolling) y0 - scroll else y0
+    for (index in 0..data.after.size) {
+      if (top >= y0 + pageHeight || (!scrolling && index >= columns)) {
+        break
+      }
+      val sheet = if (0 == index) data.page else data.after[index - 1]
+      val left = if (scrolling) x0 else x0 + index * (columnWidth + 24 * dp)
+      val visible = RectF(left, max(top, y0), left + columnWidth, min(top + sheet.height, y0 + pageHeight))
+      if (!visible.isEmpty) {
+        pages.add(SelectionPage(sheet, left, top, visible))
+      }
+      if (scrolling) {
+        top += sheet.height
+      }
+    }
+    selection = TextSelection.begin(pages, x, y, dp, settings) ?: return
+    parent?.requestDisallowInterceptTouchEvent(true)
+    pendingCorner = null
+    performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+    onTextSelectionChanged(textSelection, null, null)
+    invalidate()
   }
 
-  private fun selection(sheet: Sheet, from: Int, to: Int): Selection {
+  fun clearTextSelection() {
+    if (null == selection) {
+      return
+    }
+    selection = null
+    tracking = false
+    parent?.requestDisallowInterceptTouchEvent(false)
+    onTextSelectionChanged(null, null, null)
+    invalidate()
+  }
+
+  private fun adjustSelection(state: TextSelection, event: MotionEvent) {
+    when (event.actionMasked) {
+      MotionEvent.ACTION_DOWN -> {
+        // A dismissal consumes the entire gesture, including taps in the page-turn zones.
+        if (!state.grab(event.x, event.y)) {
+          clearTextSelection()
+          return
+        }
+        parent?.requestDisallowInterceptTouchEvent(true)
+        onTextSelectionChanged(state.value, null, null)
+      }
+      MotionEvent.ACTION_MOVE -> state.move(event.x, event.y)
+      MotionEvent.ACTION_UP   -> {
+        state.release()
+        parent?.requestDisallowInterceptTouchEvent(false)
+        onTextSelectionChanged(state.value, state.first, state.last)
+      }
+      else                    -> clearTextSelection()
+    }
+    invalidate()
+  }
+
+  fun setBookmarks(positions: List<Position>) {
+    bookmarks = BookmarkIndex(positions)
+    updateBookmark()
+  }
+
+  private fun updateBookmark() {
+    val data = window ?: return
+    visibleBookmark = if (bookmarks.isEmpty) null else firstVisibleBookmark(data)
+    val present = null != visibleBookmark
+    if (bookmarked != present) {
+      bookmarked = present
+      onBookmarkChanged(present)
+    }
+  }
+
+  private fun firstVisibleBookmark(data: Window): Position? {
+    var top = if (scrolling) -scroll else 0f
+    for (index in 0..data.after.size) {
+      if (pageHeight <= top || (!scrolling && columns <= index)) {
+        break
+      }
+      val sheet = if (0 == index) data.page else data.after[index - 1]
+      val start = if (0f > top) sheet.lineStart(-top) else sheet.start.offset
+      val end = sheet.lineEnd(min(sheet.height.toFloat(), pageHeight - top))
+      bookmarks.first(sheet.start.chapter, start, end)?.let {
+        return Position(sheet.start.chapter, it)
+      }
+      if (scrolling) {
+        top += sheet.height
+      }
+    }
+    return null
+  }
+
+  fun excerpt(): Selection? {
+    val sheet = window?.page ?: return null
     val text = sheet.source.text
-    val start = min(from, to).coerceIn(0, text.length)
-    val end = max(from, to).coerceIn(start, text.length)
+    val start = location.offset.coerceIn(0, text.length)
+    val end = min(start + 40, text.length)
     return Selection(sheet.start.copy(offset = start), end, text.substring(start, end))
   }
 
@@ -722,7 +836,6 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       vertical = false
       dragDirection = 0
       light = false
-      selected = null
       scroller.forceFinished(true)
       return true
     }
@@ -745,17 +858,10 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     }
 
     override fun onLongPress(e: MotionEvent) {
-      if (!tracking || !isAttachedToWindow) {
+      if (!tracking || !isAttachedToWindow || aligning || null != autoMode) {
         return
       }
-      pendingCorner = null
-      val pair = hit(e.x, e.y) ?: return
-      selecting = pair
-      val text = pair.first.source.text
-      val end = text.indexOfAny(charArrayOf('。', '！', '？', '\n'), pair.second).takeIf { 0 <= it } ?: text.length
-      selected = selection(pair.first, pair.second, min(end + 1, pair.second + 80))
-      invalidate()
-      performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+      beginSelection(e.x, e.y)
     }
 
     override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
@@ -812,11 +918,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     }
   })
 
-  override fun performClick(): Boolean {
-    super.performClick()
-    onMenu()
-    return true
-  }
+  override fun performClick(): Boolean = super.performClick()
 
   override fun onTouchEvent(event: MotionEvent): Boolean {
     if (null != animation) {
@@ -827,6 +929,15 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     }
     if (null != autoMode) {
       return super.onTouchEvent(event)
+    }
+    selection?.let { state ->
+      // Finish the detector's long press before a handle can take ownership of the next gesture.
+      if (tracking) {
+        cancelDetector(event)
+        tracking = false
+      }
+      adjustSelection(state, event)
+      return true
     }
     if (MotionEvent.ACTION_DOWN == event.actionMasked) {
       tracking = true
@@ -841,24 +952,12 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       return true
     }
     if (MotionEvent.ACTION_POINTER_DOWN == event.actionMasked && !scrolling) {
-      val cancel = MotionEvent.obtain(event)
-      cancel.action = MotionEvent.ACTION_CANCEL
-      detector.onTouchEvent(cancel)
-      cancel.recycle()
+      cancelDetector(event)
       stopMotion()
       invalidate()
       return true
     }
     detector.onTouchEvent(event)
-    val anchor = selecting
-    if (null != anchor && MotionEvent.ACTION_MOVE == event.actionMasked) {
-      hit(event.x, event.y)?.let { (sheet, end) ->
-        if (sheet === anchor.first && end != anchor.second) {
-          selected = selection(sheet, anchor.second, end)
-          invalidate()
-        }
-      }
-    }
     if (MotionEvent.ACTION_UP == event.actionMasked || MotionEvent.ACTION_CANCEL == event.actionMasked) {
       tracking = false
       pendingCorner = null
@@ -867,11 +966,6 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
         return true
       }
       val commit = MotionEvent.ACTION_UP == event.actionMasked
-      if (null != anchor && commit) {
-        selected?.let(onSelection)
-      }
-      selecting = null
-      selected = null
       invalidate()
       if (null == animation && 0 != dragDirection) {
         val next = 0 < dragDirection
@@ -884,5 +978,13 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       }
     }
     return true
+  }
+
+  private fun cancelDetector(event: MotionEvent) {
+    MotionEvent.obtain(event).let {
+      it.action = MotionEvent.ACTION_CANCEL
+      detector.onTouchEvent(it)
+      it.recycle()
+    }
   }
 }

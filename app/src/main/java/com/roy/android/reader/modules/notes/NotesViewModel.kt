@@ -1,16 +1,85 @@
 package com.roy.android.reader.modules.notes
 
 import android.os.Bundle
+import android.os.SystemClock
+import androidx.lifecycle.viewModelScope
 import com.roy.android.reader.R
 import com.roy.android.reader.data.Repository
 import com.roy.android.reader.database.Mark
 import com.roy.android.reader.modules.library.ListViewModel
 import com.roy.android.reader.modules.library.Row
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+
+private const val UNDO_MILLIS = 5000
+
+internal class DeletedMark(val mark: Mark, private val now: () -> Long = SystemClock::elapsedRealtime) {
+  private var deadline = 0L
+
+  // Start when visible so a queued snackbar gets the full window, even after a rapid second swipe.
+  val remaining: Int
+    get() = if (0L == deadline) UNDO_MILLIS else (deadline - now()).coerceAtLeast(0L).toInt()
+
+  fun startTimer(): Boolean {
+    if (0L != deadline) {
+      return false
+    }
+    deadline = now() + UNDO_MILLIS
+    return true
+  }
+}
 
 class NotesViewModel : ListViewModel() {
   @Volatile var notes: Map<String, Mark> = emptyMap()
     private set
+  internal val deleted = MutableStateFlow<DeletedMark?>(null)
+  private var swipeNumber = 0L
+
+  internal fun swipe(repo: Repository, mark: Mark) = viewModelScope.async {
+    val number = ++swipeNumber
+    deleted.value = null
+    val saved = write(repo) { repo.db.deleteMark(mark.id) }
+    if (saved && number == swipeNumber) {
+      deleted.value = DeletedMark(mark)
+    }
+    saved
+  }
+
+  internal fun shown(action: DeletedMark) {
+    if (deleted.value !== action || !action.startTimer()) {
+      return
+    }
+    viewModelScope.launch {
+      delay(action.remaining.milliseconds)
+      deleted.compareAndSet(action, null)
+    }
+  }
+
+  internal fun undo(repo: Repository, action: DeletedMark) {
+    if (0 < action.remaining && deleted.compareAndSet(action, null)) {
+      viewModelScope.launch {
+        write(repo) { repo.db.annotate(action.mark) }
+      }
+    }
+  }
+
+  private suspend fun write(repo: Repository, block: suspend () -> Unit): Boolean {
+    return try {
+      block()
+      true
+    } catch (x: Throwable) {
+      if (x is CancellationException || x is Error) {
+        throw x
+      }
+      repo.notice(repo.errorText(x, R.string.operation_failed))
+      false
+    }
+  }
 
   override fun rows(repo: Repository, args: Bundle) =
     combine(repo.db.library(), repo.db.annotations(), this.query) { books, marks, text ->
@@ -24,7 +93,9 @@ class NotesViewModel : ListViewModel() {
       }.map { mark ->
         val label = if (0 == mark.color) context.getString(R.string.bookmark) else if (mark.note.isBlank()) context.getString(R.string.highlight) else context.getString(R.string.notes)
         val name = catalog[mark.book]?.title.orEmpty()
-        Row("mark:${mark.id}", mark.note.ifBlank { mark.excerpt }, context.getString(R.string.annotated_excerpt, label, name, mark.chapter + 1, mark.excerpt), context.getString(R.string.icon_bookmark), color = mark.color.takeIf { 0 != it })
+        val title = mark.note.ifBlank { mark.excerpt }.trim()
+        val detail = context.getString(R.string.annotated_excerpt, label, name, mark.chapter + 1, mark.excerpt)
+        Row("mark:${mark.id}", title, detail, context.getString(R.string.icon_bookmark), color = mark.color.takeIf { 0 != it })
       }
     }
 }

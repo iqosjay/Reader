@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.viewbinding.ViewBinding
 import com.roy.android.reader.R
 import com.roy.android.reader.common.BaseListAdapter
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.databinding.ItemThemeFamilyBinding
 import com.roy.android.reader.databinding.ItemThemeSwatchBinding
 import com.roy.android.reader.theme.Palette
@@ -86,7 +87,7 @@ class ThemePaletteAdapter(private val select: (Int) -> Unit) : BaseListAdapter<T
           it.isSelected = checked
           it.contentDescription = entry.label
           TooltipCompat.setTooltipText(it, entry.label)
-          it.setOnClickListener { select(color) }
+          it.setClickAction(key(entry)) { select(color) }
         }
       }
     }

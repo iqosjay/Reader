@@ -41,6 +41,16 @@
     <item name="android:insetBottom">4dp</item>
     <item name="cornerRadius">4dp</item>
   </style>
+  <style name="ReadingSelectionAction" parent="ReadingAction">
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:minHeight">48dp</item>
+    <item name="android:minWidth">56dp</item>
+    <item name="android:paddingStart">8dp</item>
+    <item name="android:paddingEnd">8dp</item>
+    <item name="android:maxLines">1</item>
+    <item name="android:textColor">@android:color/white</item>
+    <item name="rippleColor">#33FFFFFF</item>
+  </style>
   <style name="ReadingOption" parent="ReadingAction">
     <item name="android:layout_width">0dp</item>
     <item name="android:layout_weight">1</item>

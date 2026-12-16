@@ -3,6 +3,8 @@ package com.roy.android.reader.modules.reading
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.roy.android.reader.common.util.ViewUtils.clearClickAction
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Options
 import com.roy.android.reader.databinding.ActivityReadingBinding
 import com.roy.android.reader.modules.settings.setting
@@ -23,7 +25,7 @@ class ReadingSpacingPanel(host: AppCompatActivity, private val views: ActivityRe
       it.itemAnimator = null
       it.adapter = adapter
     }
-    views.spacingReset.setOnClickListener {
+    views.spacingReset.setClickAction {
       val current = host.repo.options.value
       host.repo.configure(current.copy(values = current.values - keys))
     }
@@ -36,7 +38,7 @@ class ReadingSpacingPanel(host: AppCompatActivity, private val views: ActivityRe
   }
 
   fun release() {
-    views.spacingReset.setOnClickListener(null)
+    views.spacingReset.clearClickAction()
     views.spacingOptions.adapter = null
   }
 }

@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.tabs.TabLayoutMediator
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Mark
 import com.roy.android.reader.databinding.ReadingCatalogPanelBinding
 import com.roy.android.reader.modules.reading.ReadingViewModel
@@ -74,7 +75,7 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
 
   init {
     views.let {
-      it.cancel.setOnClickListener { dismiss() }
+      it.cancel.setClickAction { dismiss() }
       ViewCompat.setAccessibilityHeading(it.title, true)
     }
     colors(palette.paper, palette.ink, palette.accent)

@@ -51,7 +51,7 @@ val settings = linkedMapOf(
   "auto" to range(R.string.auto_interval, 20, 5..120 step 5, R.string.unit_seconds),
   "paper" to Setting(R.string.paper, 0, listOf(R.string.warm_white, R.string.white, R.string.sage, R.string.night, R.string.oled)),
   "size" to range(R.string.font_size, 20, 12..48 step 2, R.string.unit_sp),
-  "title" to range(R.string.heading_size, 26, 14..54 step 2, R.string.unit_sp),
+  "title" to range(R.string.heading_size, ReadingStyle.DEFAULT_TITLE_SIZE, 14..54 step 2, R.string.unit_sp),
   "letter" to range(R.string.letter_spacing, 0, -4..24 step 2, R.string.unit_percent),
   "leading" to range(R.string.line_spacing, 8, 0..32 step 2),
   "paragraph" to range(R.string.paragraph_spacing, 8, 0..48 step 4),

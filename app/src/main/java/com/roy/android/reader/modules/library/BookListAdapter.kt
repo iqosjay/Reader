@@ -7,6 +7,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.databinding.RowBookBinding
 import com.roy.android.reader.databinding.RowHeroBinding
 import com.roy.android.reader.databinding.RowQuickBinding
@@ -83,7 +84,7 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
           (bar.getChildAt(index) as ViewGroup).let { slot ->
             (slot.getChildAt(0) as TextView).setTextColor(palette.ink)
             (slot.getChildAt(1) as TextView).setTextColor(palette.text)
-            slot.setOnClickListener { click(Row(action), false) }
+            slot.setClickAction(action) { click(Row(action), false) }
           }
         }
       }
@@ -111,7 +112,7 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
         more.let {
           it.isVisible = null == row.checked
           it.setTextColor(palette.muted)
-          it.setOnClickListener { click(row, false) }
+          it.setClickAction(row.key) { click(row, false) }
         }
       }
       else               -> super.bind(holder, row)

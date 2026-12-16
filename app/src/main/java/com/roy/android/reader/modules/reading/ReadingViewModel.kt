@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 
 class ReadingViewModel : BaseViewModel() {
   val heading = MutableStateFlow("")
+  val bookmarked = MutableStateFlow(false)
   val novel = MutableStateFlow<Novel?>(null)
   val failed = MutableStateFlow(false)
   var position: Position? = null

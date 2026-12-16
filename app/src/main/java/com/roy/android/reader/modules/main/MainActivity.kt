@@ -12,6 +12,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.roy.android.reader.R
 import com.roy.android.reader.databinding.ActivityMainBinding
+import com.roy.android.reader.modules.about.AboutActivity
 import com.roy.android.reader.modules.groups.GroupsActivity
 import com.roy.android.reader.modules.history.HistoryActivity
 import com.roy.android.reader.modules.importing.BookPicker
@@ -19,6 +20,7 @@ import com.roy.android.reader.modules.importing.ImportActivity
 import com.roy.android.reader.modules.library.BookListActivity
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.notes.NotesActivity
+import com.roy.android.reader.modules.reading.BookOpening
 import com.roy.android.reader.modules.reading.ReadingActivity
 import com.roy.android.reader.modules.settings.SettingsActivity
 import com.roy.android.reader.modules.settings.chooseSetting
@@ -35,19 +37,24 @@ class MainActivity : BookListActivity<MainViewModel, ActivityMainBinding>() {
   override val home = true
   override val panel get() = binding.shelf
   private val picker = BookPicker(this)
+  private val opening = BookOpening(this) { panel.list }
   private lateinit var menu: FloatingMenu
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     binding.vm = viewModel
     panel.list.setPadding(0, 0, 0, (96 * resources.displayMetrics.density).toInt())
-    panel.bar.onMenuItemClick = { item ->
-      if (R.id.settings == item.itemId && !isFinishing) {
-        startActivity(Intent(this, SettingsActivity::class.java))
-        true
-      } else {
-        false
+    panel.bar.onMenuItemClick = menuClick@{ item ->
+      if (isFinishing || Lifecycle.State.RESUMED != lifecycle.currentState) {
+        return@menuClick false
       }
+      val destination = when (item.itemId) {
+        R.id.settings -> SettingsActivity::class.java
+        R.id.about    -> AboutActivity::class.java
+        else          -> return@menuClick false
+      }
+      startActivity(Intent(this, destination))
+      true
     }
     menu = FloatingMenu(binding, this, onBackPressedDispatcher).also {
       it.action(binding.menuDevice) { startActivity(Intent(this, ImportActivity::class.java)) }
@@ -65,7 +72,8 @@ class MainActivity : BookListActivity<MainViewModel, ActivityMainBinding>() {
       repeatOnLifecycle(Lifecycle.State.RESUMED) {
         repo.pendingOpen.collect { id ->
           if (null != id && repo.pendingOpen.compareAndSet(id, null)) {
-            read(id)
+            opening.cancel()
+            startActivity(Intent(this@MainActivity, ReadingActivity::class.java).putExtra("book", id))
           }
         }
       }
@@ -98,7 +106,7 @@ class MainActivity : BookListActivity<MainViewModel, ActivityMainBinding>() {
       "hero"    -> {
         val book = row.book
         if (null != book) {
-          read(book.id)
+          opening.open(book.id)
         } else {
           startActivity(Intent(this, ImportActivity::class.java))
         }
@@ -113,10 +121,6 @@ class MainActivity : BookListActivity<MainViewModel, ActivityMainBinding>() {
     }
   }
 
-  private fun read(id: String) {
-    startActivity(Intent(this, ReadingActivity::class.java).putExtra("book", id))
-  }
-
   override fun onDestroy() {
     menu.release()
     super.onDestroy()
@@ -125,6 +129,7 @@ class MainActivity : BookListActivity<MainViewModel, ActivityMainBinding>() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
+    opening.cancel()
     menu.collapse()
     handle(intent)
   }

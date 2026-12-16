@@ -13,6 +13,7 @@ import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.viewpager2.widget.ViewPager2
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Options
 import com.roy.android.reader.databinding.ActivityReadingBinding
 import com.roy.android.reader.modules.library.round
@@ -30,7 +31,8 @@ internal class ReadingPanels(
   private val host: AppCompatActivity,
   private val views: ActivityReadingBinding,
   private val model: ReadingViewModel,
-  speech: () -> Unit
+  speech: () -> Unit,
+  closeBook: () -> Unit
 ) {
   private val repo = host.repo
   private val options get() = repo.options.value
@@ -50,16 +52,16 @@ internal class ReadingPanels(
 
   init {
     views.run {
-      reader.onMenu = { model.controls.value = state.tap() }
+      reader.setClickAction { model.controls.value = state.tap() }
       reader.onAutoEnd = { stopAuto() }
-      outside.setOnClickListener { model.controls.value = state.tap() }
-      back.setOnClickListener { host.finish() }
-      catalog.setOnClickListener { openPanel(ReadingPanel.CATALOG) }
-      light.setOnClickListener { openPanel(ReadingPanel.BRIGHTNESS) }
-      night.setOnClickListener { repo.configure("readingNight", !options.flag("readingNight")) }
-      this.settings.setOnClickListener { openPanel(ReadingPanel.SETTINGS) }
-      themeBack.setOnClickListener { openPanel(ReadingPanel.SETTINGS) }
-      spacingBack.setOnClickListener { openPanel(ReadingPanel.SETTINGS) }
+      outside.setClickAction { model.controls.value = state.tap() }
+      back.setClickAction { closeBook() }
+      catalog.setClickAction { openPanel(ReadingPanel.CATALOG) }
+      light.setClickAction { openPanel(ReadingPanel.BRIGHTNESS) }
+      night.setClickAction { repo.configure("readingNight", !options.flag("readingNight")) }
+      this.settings.setClickAction { openPanel(ReadingPanel.SETTINGS) }
+      themeBack.setClickAction { openPanel(ReadingPanel.SETTINGS) }
+      spacingBack.setClickAction { openPanel(ReadingPanel.SETTINGS) }
       warm.setBackgroundColor(EYE_CARE_TINT)
       pages.let {
         it.offscreenPageLimit = 1
@@ -84,15 +86,15 @@ internal class ReadingPanels(
           }
         }
       })
-      dimmer.setOnClickListener { adjustLight(-1) }
-      brighter.setOnClickListener { adjustLight(1) }
-      systemLight.setOnClickListener { repo.configure("brightness", if (systemLight.isChecked) -1 else lightPercent()) }
-      eyeCare.setOnClickListener { repo.configure("eyeCare", eyeCare.isChecked) }
-      scroll.setOnClickListener { switchMode(AutoMode.SCROLL) }
-      cover.setOnClickListener { switchMode(AutoMode.COVER) }
-      slower.setOnClickListener { speed(false) }
-      faster.setOnClickListener { speed(true) }
-      stopAuto.setOnClickListener { stopAuto() }
+      dimmer.setClickAction { adjustLight(-1) }
+      brighter.setClickAction { adjustLight(1) }
+      systemLight.setClickAction { repo.configure("brightness", if (systemLight.isChecked) -1 else lightPercent()) }
+      eyeCare.setClickAction { repo.configure("eyeCare", eyeCare.isChecked) }
+      scroll.setClickAction { switchMode(AutoMode.SCROLL) }
+      cover.setClickAction { switchMode(AutoMode.COVER) }
+      slower.setClickAction { speed(false) }
+      faster.setClickAction { speed(true) }
+      stopAuto.setClickAction { stopAuto() }
     }
   }
 

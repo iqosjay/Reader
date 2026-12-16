@@ -26,6 +26,9 @@ import androidx.core.view.descendants
 import androidx.core.widget.doAfterTextChanged
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import com.roy.android.reader.common.databinding.ViewActionbarBinding
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
+import com.roy.android.reader.common.util.ViewUtils.setMenuClickAction
+import com.roy.android.reader.common.util.ViewUtils.setNavigationClickAction
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -61,7 +64,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
 
   init {
     elevation = 4f * resources.displayMetrics.density
-    views.toolbar.setOnMenuItemClickListener { item ->
+    views.toolbar.setMenuClickAction { item ->
       if (searchId == item.itemId) {
         if (!searchOpen && null == reveal) {
           originX = touchX
@@ -89,7 +92,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
         }
       }
     }
-    views.clear.setOnClickListener {
+    views.clear.setClickAction {
       if (views.query.text.isNullOrEmpty()) {
         closeSearch()
       } else {
@@ -111,7 +114,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     views.toolbar.let {
       it.setNavigationIcon(icon)
       it.navigationContentDescription = description
-      it.setNavigationOnClickListener { click() }
+      it.setNavigationClickAction { click() }
     }
   }
 

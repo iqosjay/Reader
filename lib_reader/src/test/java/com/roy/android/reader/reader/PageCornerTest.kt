@@ -17,6 +17,23 @@ class PageCornerTest {
   private fun near(expected: Float, actual: Float) = assertEquals(expected, actual, .001f)
 
   @Test
+  fun paperShadowFadesAtBothEdgesAndIsSymmetricOnReversal() {
+    near(0f, shadowDepth(-.01f))
+    near(0f, shadowDepth(0f))
+    near(1f, shadowDepth(.5f))
+    near(0f, shadowDepth(1f))
+    near(0f, shadowDepth(1.01f))
+    var previous = 0f
+    for (step in 1..50) {
+      val fraction = step / 100f
+      val depth = shadowDepth(fraction)
+      assertTrue(depth in previous..1f)
+      near(depth, shadowDepth(1f - fraction))
+      previous = depth
+    }
+  }
+
+  @Test
   fun turnDirectionChoosesTheSideAndTheMidpointBelongsToTheBottom() {
     for (y in listOf(0f, 319.99f)) {
       assertEquals(PageCorner.TOP_LEFT, PageCorner.forTurn(false, y, height))

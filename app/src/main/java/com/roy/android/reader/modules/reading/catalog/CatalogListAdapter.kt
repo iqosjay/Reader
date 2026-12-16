@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.common.BaseListAdapter
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Mark
 import com.roy.android.reader.databinding.RowCatalogBinding
 import com.roy.android.reader.parser.Position
@@ -60,7 +61,7 @@ internal class CatalogListAdapter : BaseListAdapter<CatalogRow, CatalogListAdapt
     holder.views.run {
       root.let {
         it.isSelected = active
-        it.setOnClickListener { jump(Position(row.chapter, mark?.start ?: 0)) }
+        it.setClickAction(row.key) { jump(Position(row.chapter, mark?.start ?: 0)) }
         it.setOnLongClickListener(if (null == mark) null else View.OnLongClickListener {
           edit(mark)
           true

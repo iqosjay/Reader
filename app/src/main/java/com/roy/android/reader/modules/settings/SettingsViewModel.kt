@@ -26,8 +26,7 @@ class SettingsViewModel : ListViewModel() {
       Row("import", context.getString(R.string.import_books), icon = context.getString(R.string.icon_upload)),
       Row("archive", context.getString(R.string.archived), icon = context.getString(R.string.icon_archive)),
       Row("save", context.getString(R.string.backup), context.getString(R.string.backup_summary), context.getString(R.string.icon_folder)),
-      Row("restore", context.getString(R.string.restore), context.getString(R.string.restore_summary), context.getString(R.string.icon_history)),
-      Row("licenses", context.getString(R.string.licenses), context.getString(R.string.version_name))
+      Row("restore", context.getString(R.string.restore), context.getString(R.string.restore_summary), context.getString(R.string.icon_history))
     )
   }
 }

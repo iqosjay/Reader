@@ -24,6 +24,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.snackbar.Snackbar
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
+import com.roy.android.reader.common.util.ViewUtils.setMenuClickAction
+import com.roy.android.reader.common.util.ViewUtils.setNavigationClickAction
 import com.roy.android.reader.modules.ReaderActivity
 import com.roy.android.reader.databinding.ActivityScannerBinding
 import com.roy.android.reader.theme.Palette
@@ -62,16 +65,16 @@ class ScannerActivity : ReaderActivity<ScannerViewModel, ActivityScannerBinding>
     binding.let { views ->
       views.vm = viewModel
       views.scannerToolbar.let { toolbar ->
-        toolbar.setNavigationOnClickListener { finish() }
-        toolbar.setOnMenuItemClickListener { item ->
+        toolbar.setNavigationClickAction { finish() }
+        toolbar.setMenuClickAction { item ->
           if (R.id.scanner_menu_gallery != item.itemId) {
-            return@setOnMenuItemClickListener false
+            return@setMenuClickAction false
           }
           openGallery()
           true
         }
       }
-      views.scannerTorch.setOnClickListener { toggleTorch() }
+      views.scannerTorch.setClickAction { toggleTorch() }
       views.scannerPreview.previewStreamState.observe(this) { state ->
         views.scannerGuide.setStreaming(PreviewView.StreamState.STREAMING == state)
       }

@@ -7,6 +7,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.ViewUtils.clearClickAction
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Options
 import com.roy.android.reader.databinding.ActivityReadingBinding
 import com.roy.android.reader.modules.settings.papers
@@ -29,8 +31,8 @@ class ReadingThemePanel(
     views.let {
       it.inks.setup(inks)
       it.papers.setup(backgrounds)
-      it.themeRestore.setOnClickListener {
-        val previous = model.previousTheme ?: return@setOnClickListener
+      it.themeRestore.setClickAction {
+        val previous = model.previousTheme ?: return@setClickAction
         val repo = host.repo
         repo.restoreReadingTheme(repo.options.value.restoreTheme(previous))
       }
@@ -104,7 +106,7 @@ class ReadingThemePanel(
     prompt?.cancel()
     prompt = null
     views.let {
-      it.themeRestore.setOnClickListener(null)
+      it.themeRestore.clearClickAction()
       it.inks.adapter = null
       it.papers.adapter = null
     }

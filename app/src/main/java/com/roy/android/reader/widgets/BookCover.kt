@@ -25,6 +25,9 @@ class BookCover(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
   private var request: Job? = null
   private var key: String? = null
 
+  internal fun represents(bookId: String) = key?.startsWith("$bookId:") ?: false
+  internal val readyForSnapshot get() = request?.isCompleted ?: false
+
   fun bind(scope: CoroutineScope, book: Book, tone: Int, shared: Boolean, ready: () -> Unit = {}) {
     transitionName = if (shared) nameFor(book.id) else null
     round(tone, 4)
@@ -33,7 +36,7 @@ class BookCover(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
       it.setTextColor(Palette.contrast(tone))
     }
     val next = "${book.id}:${book.coverRevision}"
-    if (key == next && (request?.isCompleted ?: false)) {
+    if (key == next && readyForSnapshot) {
       ready()
       return
     }

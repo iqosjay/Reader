@@ -9,6 +9,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Options
 import com.roy.android.reader.databinding.ReadingTypographyBinding
 import com.roy.android.reader.modules.settings.FontActivity
@@ -47,20 +48,20 @@ internal class TypographyPage(context: Context, attrs: AttributeSet?, style: Int
     views.run {
       smaller.centerSizeLabel()
       larger.centerSizeLabel()
-      smaller.setOnClickListener { resize(-2) }
-      larger.setOnClickListener { resize(2) }
-      font.setOnClickListener { FontActivity.open(host) }
-      conversion.setOnClickListener {
+      smaller.setClickAction { resize(-2) }
+      larger.setClickAction { resize(2) }
+      font.setClickAction { FontActivity.open(host) }
+      conversion.setClickAction {
         host.lifecycleScope.launch { host.chooseSetting("conversion") }
       }
-      moreSpacing.setOnClickListener { openPanel(ReadingPanel.SPACING) }
-      morePapers.setOnClickListener { openPanel(ReadingPanel.THEME) }
+      moreSpacing.setClickAction { openPanel(ReadingPanel.SPACING) }
+      morePapers.setClickAction { openPanel(ReadingPanel.THEME) }
     }
     presets.forEach { (button, preset) ->
-      button.setOnClickListener { repo.configure(preset.applyTo(repo.options.value)) }
+      button.setClickAction { repo.configure(preset.applyTo(repo.options.value)) }
     }
     swatches.forEach { (button, index) ->
-      button.setOnClickListener { repo.configure(repo.options.value.withPaper(index)) }
+      button.setClickAction { repo.configure(repo.options.value.withPaper(index)) }
     }
   }
 
