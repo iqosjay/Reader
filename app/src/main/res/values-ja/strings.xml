@@ -50,6 +50,12 @@
   <string name="selection_copy_failed">選択したテキストをコピーできませんでした</string>
   <string name="selection_share_unavailable">選択したテキストを共有できませんでした</string>
   <string name="empty">まだ何もありません</string>
+  <string name="empty_marks">しおりやメモはまだありません</string>
+  <string name="empty_marks_hint">読書中にしおりアイコンをタップすると、位置を保存できます。本文を長押しすると、ハイライトやメモを追加できます。</string>
+  <string name="empty_history">読書履歴はまだありません</string>
+  <string name="empty_archive">本棚から移動した本はまだありません</string>
+  <string name="empty_groups">グループはまだありません</string>
+  <string name="empty_group_books">このグループにはまだ本がありません</string>
   <string name="no_matches">一致する結果はありません</string>
   <string name="batch_summary">グループを変更、本棚から外す、削除</string>
   <string name="end_selection">選択を解除</string>
@@ -112,8 +118,9 @@
   <string name="instant">アニメーションなし</string>
   <string name="animation_duration">アニメーションの長さ</string>
   <string name="auto_interval">自動ページめくりの間隔</string>
-  <string name="paper">背景色</string>
+  <string name="paper">読書背景</string>
   <string name="warm_white">暖かい白</string>
+  <string name="parchment">羊皮紙</string>
   <string name="black">黒</string>
   <string name="white">白</string>
   <string name="sage">淡い緑</string>
@@ -189,6 +196,7 @@
   <string name="highlight_color">ハイライトの色</string>
   <string name="delete_annotation">注釈を削除</string>
   <string name="annotation_deleted">注釈を削除しました</string>
+  <string name="annotation_deleted_countdown">%1$s（残り%2$d秒）</string>
   <string name="undo">元に戻す</string>
   <string name="annotation_color">注釈の色</string>
   <string name="write_note">メモを書く</string>

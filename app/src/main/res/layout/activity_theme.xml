@@ -7,7 +7,7 @@
     <com.roy.android.reader.common.widgets.Actionbar android:id="@+id/bar" android:layout_width="match_parent"
       android:layout_height="56dp" app:bar_title="@{@string/theme}" app:bar_subtitle="@{vm.selectedLabel}" />
 
-    <androidx.recyclerview.widget.RecyclerView android:id="@+id/theme_palette" android:layout_width="match_parent"
+    <com.roy.android.reader.common.widgets.RecyclerListView android:id="@+id/theme_palette" android:layout_width="match_parent"
       android:layout_height="0dp" android:layout_weight="1" android:clipToPadding="false"
       android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingBottom="16dp" android:scrollbars="vertical" />
   </LinearLayout>

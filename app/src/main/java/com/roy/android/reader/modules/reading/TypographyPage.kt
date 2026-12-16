@@ -13,8 +13,9 @@ import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Options
 import com.roy.android.reader.databinding.ReadingTypographyBinding
 import com.roy.android.reader.modules.settings.FontActivity
+import com.roy.android.reader.modules.settings.ReadingPaper
 import com.roy.android.reader.modules.settings.chooseSetting
-import com.roy.android.reader.modules.settings.papers
+import com.roy.android.reader.modules.settings.paperPreset
 import com.roy.android.reader.modules.settings.setting
 import com.roy.android.reader.modules.settings.settings
 import com.roy.android.reader.repo
@@ -40,7 +41,10 @@ internal class TypographyPage(context: Context, attrs: AttributeSet?, style: Int
       spread to SpacingPreset(8, 8, 12)
     )
   }
-  private val swatches = views.run { linkedMapOf(white to 1, warmWhite to 0, night to 3, sage to 2, oled to 4) }
+  private val swatches = views.run {
+    linkedMapOf(white to ReadingPaper.WHITE, warmWhite to ReadingPaper.WARM_WHITE, night to ReadingPaper.NIGHT,
+      sage to ReadingPaper.SAGE, oled to ReadingPaper.OLED)
+  }
   private val sizes = settings.getValue("size").values
 
   fun connect(host: AppCompatActivity, openPanel: (ReadingPanel) -> Unit) {
@@ -60,8 +64,8 @@ internal class TypographyPage(context: Context, attrs: AttributeSet?, style: Int
     presets.forEach { (button, preset) ->
       button.setClickAction { repo.configure(preset.applyTo(repo.options.value)) }
     }
-    swatches.forEach { (button, index) ->
-      button.setClickAction { repo.configure(repo.options.value.withPaper(index)) }
+    swatches.forEach { (button, preset) ->
+      button.setClickAction { repo.configure(repo.options.value.withPaper(preset.ordinal)) }
     }
   }
 
@@ -103,9 +107,9 @@ internal class TypographyPage(context: Context, attrs: AttributeSet?, style: Int
     }
     val preset = SpacingPreset(o.setting("leading"), o.setting("paragraph"), o.setting("letter"))
     presets.forEach { (button, value) -> colors.paint(button, value == preset) }
-    val standard = o.text("texture").isBlank() && o.text("customPaper").isBlank() && !o.flag("readingNight")
-    swatches.forEach { (button, index) ->
-      colors.swatch(button, standard && o.setting("paper") == index, papers[index])
+    val active = if (o.flag("readingNight")) null else o.paperPreset
+    swatches.forEach { (button, paper) ->
+      colors.swatch(button, active == paper, paper.color)
     }
   }
 }

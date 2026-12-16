@@ -3,8 +3,10 @@ package com.roy.android.reader.reader
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Rect
+import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.RectF
 import android.os.SystemClock
 import android.util.AttributeSet
@@ -47,6 +49,8 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   var visibleBookmark: Position? = null
     private set
   private var paper: Bitmap? = null
+  private val paperMatrix = Matrix()
+  private val paperPaint = Paint(Paint.FILTER_BITMAP_FLAG)
   private var pageLayout = PageLayout(false, 1)
   private val columns get() = pageLayout.columns
   private val scrolling get() = pageLayout.scrolling
@@ -70,7 +74,6 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   val textSelection get() = selection?.value
   private var animation: ValueAnimator? = null
   private val scroller = OverScroller(context)
-  private val rect = Rect()
   private val decoration = PageDecoration(context)
   private val preview = PageDecoration(context)
   private var previewPosition: Position? = null
@@ -140,6 +143,9 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     }
     scope = owner
     source = novel
+    if (settings.texture != options.texture) {
+      paper = null
+    }
     settings = options
     location = position
     removeCallbacks(minute)
@@ -212,7 +218,11 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     pageHeight = max(1, (height - y0 - bottom).toInt())
     engine = null
     window = null
-    paper = null
+    // Imports can replace the same file. Bundled textures can survive pagination changes.
+    if (settings.texture is PaperTexture.Imported) {
+      paper = null
+    }
+    paper?.let { positionPaper(it) }
     jump(location)
   }
 
@@ -244,6 +254,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     val book = source ?: return
     val config = settings
     val oldEngine = engine
+    val cachedPaper = paper
     val app = context.applicationContext
     val w = columnWidth
     val h = pageHeight
@@ -257,14 +268,23 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
         val result = withContext(Dispatchers.Default) {
           layoutLock.withLock {
             val typesetter = oldEngine ?: Typesetting(app, book, config, w, h)
-            val background = if (null == oldEngine) config.texture?.let { sampled(it, w, h) } else null
+            val background = if (null == oldEngine && null == cachedPaper) {
+              when (val texture = config.texture) {
+                is PaperTexture.Imported -> sampled(texture.file, w, h)
+                is PaperTexture.Bundled  -> BitmapFactory.decodeResource(app.resources, texture.resource)
+                null                     -> null
+              }
+            } else {
+              cachedPaper
+            }
             Triple(typesetter, typesetter.window(position, continuous), background)
           }
         }
         engine = result.first
         window = result.second
-        if (null == oldEngine) {
+        if (paper !== result.third) {
           paper = result.third
+          paper?.let { positionPaper(it) }
         }
         if (align) {
           aligning = false
@@ -582,12 +602,29 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     invalidate()
   }
 
+  private fun positionPaper(bitmap: Bitmap) {
+    if (settings.texture !is PaperTexture.Bundled) {
+      paperMatrix.setScale(width.toFloat() / bitmap.width, height.toFloat() / bitmap.height)
+      return
+    }
+    // Rotate the sheet with the screen, then crop evenly to avoid stretching the grain on tablets.
+    val rotate = (width > height) != (bitmap.width > bitmap.height)
+    val w = if (rotate) bitmap.height else bitmap.width
+    val h = if (rotate) bitmap.width else bitmap.height
+    val scale = max(width.toFloat() / w, height.toFloat() / h)
+    paperMatrix.run {
+      setTranslate(-bitmap.width * .5f, -bitmap.height * .5f)
+      if (rotate) {
+        postRotate(90f)
+      }
+      postScale(scale, scale)
+      postTranslate(width * .5f, height * .5f)
+    }
+  }
+
   private fun background(canvas: Canvas) {
     canvas.drawColor(settings.paper)
-    paper?.let { bitmap ->
-      rect.set(0, 0, width, height)
-      canvas.drawBitmap(bitmap, null, rect, null)
-    }
+    paper?.let { canvas.drawBitmap(it, paperMatrix, paperPaint) }
   }
 
   override fun onDraw(canvas: Canvas) {

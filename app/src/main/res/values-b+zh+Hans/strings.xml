@@ -50,6 +50,12 @@
   <string name="selection_copy_failed">无法复制所选文字</string>
   <string name="selection_share_unavailable">无法分享所选文字</string>
   <string name="empty">暂无内容</string>
+  <string name="empty_marks">还没有书签或笔记</string>
+  <string name="empty_marks_hint">阅读时可点按书签图标保存位置，或长按正文划线、写笔记。</string>
+  <string name="empty_history">还没有阅读记录</string>
+  <string name="empty_archive">还没有移出书架的书</string>
+  <string name="empty_groups">还没有书架分组</string>
+  <string name="empty_group_books">这个分组里还没有书</string>
   <string name="no_matches">没有找到匹配的内容</string>
   <string name="batch_summary">分组、移出书架或删除</string>
   <string name="end_selection">退出多选</string>
@@ -114,6 +120,7 @@
   <string name="auto_interval">自动翻页间隔</string>
   <string name="paper">阅读纸张</string>
   <string name="warm_white">暖白</string>
+  <string name="parchment">羊皮纸</string>
   <string name="black">纯黑</string>
   <string name="white">纯白</string>
   <string name="sage">豆绿</string>
@@ -189,6 +196,7 @@
   <string name="highlight_color">划线颜色</string>
   <string name="delete_annotation">删除标注</string>
   <string name="annotation_deleted">标注已删除</string>
+  <string name="annotation_deleted_countdown">%1$s（剩余 %2$d 秒）</string>
   <string name="undo">撤销</string>
   <string name="annotation_color">标注颜色</string>
   <string name="write_note">写笔记</string>

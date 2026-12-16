@@ -55,13 +55,13 @@ class ThemeActivity : ReaderActivity<ThemeViewModel, ActivityThemeBinding>() {
     }
     binding.themePalette.let {
       it.layoutManager = grid
-      it.adapter = adapter
       it.itemAnimator = null
     }
     lifecycleScope.launch {
       repo.ready.first { it }
       entries = viewModel.entries(repo.strings)
       adapter.updateItems(entries)
+      binding.themePalette.adapter = adapter
       updateSelection(repo.options.value.palette(this@ThemeActivity))
     }
   }
@@ -83,7 +83,10 @@ class ThemeActivity : ReaderActivity<ThemeViewModel, ActivityThemeBinding>() {
   override fun onPalette(colors: Palette) {
     binding.let {
       it.bar.paint(colors)
-      it.themePalette.setBackgroundColor(colors.background)
+      it.themePalette.let { list ->
+        list.setBackgroundColor(colors.background)
+        list.setEmptyColors(colors.text, colors.muted)
+      }
     }
     updateSelection(colors)
   }

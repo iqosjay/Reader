@@ -2,6 +2,7 @@ package com.roy.android.reader.modules.library
 
 import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.view.isVisible
 import androidx.databinding.ViewDataBinding
@@ -10,6 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
+import com.roy.android.reader.common.R as CommonR
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.databinding.ActivityLibraryBinding
 import com.roy.android.reader.modules.ReaderActivity
@@ -26,6 +28,13 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
 abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : ReaderActivity<VM, Binding>() {
+  protected class EmptyState(
+    @StringRes val text: Int,
+    @DrawableRes val icon: Int = CommonR.drawable.ic_common_empty_list,
+    @StringRes val hint: Int = 0
+  )
+
+  protected open val emptyState = EmptyState(R.string.empty)
   protected abstract val panel: ActivityLibraryBinding
   @get:StringRes protected abstract val heading: Int
   protected open val home = false
@@ -103,19 +112,36 @@ abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : Rea
         }
       }
       repo.ready.first { it }
+      var failed = false
       viewModel.rows(repo, args).flowOn(Dispatchers.IO).catch { x ->
+        failed = true
         repo.notice(repo.errorText(x, R.string.load_failed))
-        emit(listOf(Row("#error", getString(R.string.load_failed))))
+        emit(emptyList())
       }.collect { rows ->
-        val empty = if (viewModel.query.value.isBlank()) R.string.empty else R.string.no_matches
-        adapter.render(rows.ifEmpty { listOf(Row("#empty", getString(empty))) }, repo.options.value.palette(this@ListActivity))
+        if (rows.isEmpty()) {
+          val state = when {
+            failed                             -> EmptyState(R.string.load_failed, 0)
+            viewModel.query.value.isNotBlank() -> EmptyState(R.string.no_matches, CommonR.drawable.ic_bar_search)
+            else                               -> emptyState
+          }
+          panel.list.let {
+            it.emptyText = getText(state.text)
+            it.emptyIcon = state.icon
+            it.emptyHint = if (0 == state.hint) "" else getText(state.hint)
+          }
+        }
+        adapter.render(rows, repo.options.value.palette(this@ListActivity))
+        // An unpopulated adapter is not an empty result until the first query completes.
+        panel.list.isEmptyViewEnabled = true
         if (initial && rows.isNotEmpty()) {
           if (0 < firstItem) {
             manager.scrollToPositionWithOffset(firstItem.coerceIn(rows.indices), 0)
           }
           initial = false
         }
-        onRows(rows)
+        if (!failed) {
+          onRows(rows)
+        }
       }
     }
   }
@@ -124,6 +150,7 @@ abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : Rea
     panel.bar.paint(colors)
     panel.list.let {
       it.setBackgroundColor(colors.background)
+      it.setEmptyColors(colors.text, colors.muted)
       if (colors.eink) {
         it.itemAnimator = null
       }

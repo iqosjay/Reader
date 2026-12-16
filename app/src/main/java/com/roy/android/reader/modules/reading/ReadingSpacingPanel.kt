@@ -23,7 +23,6 @@ class ReadingSpacingPanel(host: AppCompatActivity, private val views: ActivityRe
     views.spacingOptions.let {
       it.layoutManager = LinearLayoutManager(host)
       it.itemAnimator = null
-      it.adapter = adapter
     }
     views.spacingReset.setClickAction {
       val current = host.repo.options.value
@@ -35,6 +34,11 @@ class ReadingSpacingPanel(host: AppCompatActivity, private val views: ActivityRe
     val active = Palette.readable(accent, paper)
     val track = ColorUtils.blendARGB(paper, ink, .24f)
     adapter.updateItems(keys.map { key -> ReadingSpacingRow(key, options.setting(key), ink, active, track) })
+    views.spacingOptions.let {
+      if (null == it.adapter) {
+        it.adapter = adapter
+      }
+    }
   }
 
   fun release() {

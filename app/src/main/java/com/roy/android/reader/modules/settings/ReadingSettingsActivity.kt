@@ -30,8 +30,8 @@ class ReadingSettingsActivity : RowsActivity<ReadingSettingsViewModel>() {
         }
       }
       "paperColors" -> {
-        val paper = options.number("customPaper", papers[options.setting("paper")])
-        val ink = options.number("customInk", 0xff302f29.toInt())
+        val paper = options.paperColor
+        val ink = options.inkColor
         val background = input(getString(R.string.input_paper), getString(R.string.reader_color_code, paper and 0xffffff)) ?: return
         val foreground = input(getString(R.string.input_ink), getString(R.string.reader_color_code, ink and 0xffffff)) ?: return
         if (!listOf(background, foreground).all { it.matches(Regex("#[0-9a-fA-F]{6}")) }) {

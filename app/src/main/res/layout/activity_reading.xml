@@ -1,4 +1,4 @@
-<layout xmlns:android="http://schemas.android.com/apk/res/android">
+<layout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
   <data>
     <variable name="vm" type="com.roy.android.reader.modules.reading.ReadingViewModel" />
   </data>
@@ -78,7 +78,7 @@
             <TextView style="@style/ReadingLabel" android:text="@string/reader_spacing" />
             <com.google.android.material.button.MaterialButton android:id="@+id/spacing_reset" style="@style/ReadingAction" android:text="@string/reset" />
           </LinearLayout>
-          <androidx.recyclerview.widget.RecyclerView android:id="@+id/spacing_options" android:layout_width="match_parent"
+          <com.roy.android.reader.common.widgets.RecyclerListView android:id="@+id/spacing_options" android:layout_width="match_parent"
             android:layout_height="0dp" android:layout_weight="1" />
         </LinearLayout>
         <LinearLayout android:id="@+id/theme_panel" style="@style/ReadingSheet">
@@ -90,10 +90,16 @@
           <ScrollView android:layout_width="match_parent" android:layout_height="wrap_content">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
               <TextView style="@style/ReadingToolText" android:layout_margin="8dp" android:text="@string/reader_ink" />
-              <androidx.recyclerview.widget.RecyclerView android:id="@+id/inks" android:layout_width="match_parent" android:layout_height="96dp" />
+              <com.roy.android.reader.common.widgets.RecyclerListView android:id="@+id/inks" android:layout_width="match_parent" android:layout_height="96dp" />
               <TextView style="@style/ReadingToolText" android:layout_margin="8dp" android:text="@string/reader_paper" />
-              <androidx.recyclerview.widget.RecyclerView android:id="@+id/papers" android:layout_width="match_parent" android:layout_height="96dp" />
-              <TextView android:id="@+id/import_paper" style="@style/Icon" android:text="@string/icon_add" android:contentDescription="@string/paper_image" />
+              <com.roy.android.reader.common.widgets.RecyclerListView android:id="@+id/papers" android:layout_width="match_parent" android:layout_height="96dp" />
+              <LinearLayout style="@style/ReadingRow">
+                <com.google.android.material.button.MaterialButton android:id="@+id/parchment" style="@style/ReadingAction"
+                  android:layout_marginStart="8dp" android:layout_marginEnd="8dp" android:minWidth="128dp"
+                  android:paddingStart="16dp" android:paddingEnd="16dp" android:text="@string/parchment"
+                  app:iconGravity="textStart" app:iconSize="18dp" />
+                <TextView android:id="@+id/import_paper" style="@style/Icon" android:text="@string/icon_add" android:contentDescription="@string/paper_image" />
+              </LinearLayout>
             </LinearLayout>
           </ScrollView>
         </LinearLayout>

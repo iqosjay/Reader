@@ -185,7 +185,7 @@ internal class ReadingPanels(
       views.pages.setCurrentItem(initialPage, false)
     }
     spacing.render(o, style.paper, style.ink, accent)
-    theme.render(o, style.paper, style.ink, accent)
+    theme.render(o, scheme)
     views.run {
       val dark = o.flag("readingNight")
       nightIcon.setText(if (dark) R.string.icon_light else R.string.icon_night)

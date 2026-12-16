@@ -8,11 +8,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.roy.android.reader.R
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
-import com.roy.android.reader.common.util.ViewUtils.setSingleChoiceAction
+import com.roy.android.reader.common.widgets.RecyclerListView
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.library.RowAdapter
 import com.roy.android.reader.modules.settings.palette
@@ -23,7 +22,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 const val ACCEPT = DialogInterface.BUTTON_POSITIVE
 const val CANCEL = DialogInterface.BUTTON_NEGATIVE
 
-private suspend fun androidx.appcompat.app.AlertDialog.Builder.await(host: AppCompatActivity, list: RecyclerView? = null, entries: List<Row> = emptyList(), owner: LifecycleOwner? = null): Int {
+private suspend fun androidx.appcompat.app.AlertDialog.Builder.await(host: AppCompatActivity, list: RecyclerListView? = null, entries: List<Row> = emptyList(), owner: LifecycleOwner? = null): Int {
   if (host.isFinishing || host.isDestroyed || !host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
     return CANCEL
   }
@@ -35,9 +34,15 @@ private suspend fun androidx.appcompat.app.AlertDialog.Builder.await(host: AppCo
         result = entries.indexOf(item)
         dialog.dismiss()
       }
-      list.adapter = adapter
-      adapter.render(entries, host.repo.options.value.palette(host))
-      list.scrollToPosition(entries.indexOfFirst { it.selected }.coerceAtLeast(0))
+      val palette = host.repo.options.value.palette(host)
+      adapter.render(entries, palette)
+      list.let {
+        it.setEmptyColors(palette.text, palette.muted)
+        it.adapter = adapter
+        if (entries.isNotEmpty()) {
+          it.scrollToPosition(entries.indexOfFirst { row -> row.selected }.coerceAtLeast(0))
+        }
+      }
     }
     dialog.let {
       it.setOnDismissListener {
@@ -66,7 +71,7 @@ suspend fun AppCompatActivity.choose(owner: LifecycleOwner, title: String, items
   val entries = items.mapIndexed { index, value ->
     Row(index.toString(), value, color = colors.getOrNull(index), selected = index == selected)
   }
-  val list = RecyclerView(this).apply { this.layoutManager = LinearLayoutManager(context) }
+  val list = RecyclerListView(this).apply { this.layoutManager = LinearLayoutManager(context) }
   return MaterialAlertDialogBuilder(this).setTitle(title).setView(list).setNegativeButton(getString(R.string.cancel), null).await(this, list, entries, owner)
 }
 
@@ -94,14 +99,4 @@ suspend fun AppCompatActivity.confirm(title: String, detail: String): Boolean {
   return ACCEPT == answer
 }
 
-suspend fun AppCompatActivity.chooseSingle(title: String, items: List<String>, selected: Int): Int {
-  var result = CANCEL
-  MaterialAlertDialogBuilder(this).setTitle(title)
-    .setSingleChoiceAction(items.toTypedArray(), selected) { dialog, index ->
-      result = index
-      dialog.dismiss()
-    }
-    .setNegativeButton(R.string.cancel, null)
-    .await(this)
-  return result
-}
+suspend fun AppCompatActivity.chooseSingle(title: String, items: List<String>, selected: Int) = choose(this, title, items, selected)

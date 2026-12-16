@@ -1,23 +1,14 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
   android:layout_width="match_parent"
   android:layout_height="match_parent">
 
-  <androidx.recyclerview.widget.RecyclerView
+  <com.roy.android.reader.common.widgets.RecyclerListView
     android:id="@+id/list"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:saveEnabled="false" />
-
-  <TextView
-    android:id="@+id/empty"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_gravity="center"
-    android:gravity="center"
-    android:padding="24dp"
-    android:drawablePadding="16dp"
-    android:textSize="14sp"
-    android:visibility="gone" />
+    android:saveEnabled="false"
+    app:empty_view_enabled="false" />
 
   <FrameLayout
     android:id="@+id/handle"

@@ -24,6 +24,7 @@ import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
 import android.util.TypedValue
+import androidx.annotation.DrawableRes
 import androidx.core.graphics.ColorUtils
 import com.roy.android.reader.parser.Novel
 import com.roy.android.reader.parser.Position
@@ -37,12 +38,17 @@ import kotlin.math.min
 
 enum class Mode { CURL, COVER, SLIDE, SCROLL, INSTANT }
 
+sealed interface PaperTexture {
+  data class Imported(val file: File) : PaperTexture
+  data class Bundled(@get:DrawableRes val resource: Int) : PaperTexture
+}
+
 data class ReadingStyle(
   val mode: Mode = Mode.COVER,
   val font: File? = null,
   val paper: Int = 0xfff7f2e7.toInt(),
-  val ink: Int = 0xff302f29.toInt(),
-  val texture: File? = null,
+  val ink: Int = DEFAULT_INK,
+  val texture: PaperTexture? = null,
   val size: Int = 20,
   val titleSize: Int = DEFAULT_TITLE_SIZE,
   val letter: Int = 0,
@@ -62,6 +68,7 @@ data class ReadingStyle(
   val eink: Boolean = false
 ) {
   companion object {
+    val DEFAULT_INK = 0xff302f29.toInt()
     const val DEFAULT_TITLE_SIZE = 30
   }
 }

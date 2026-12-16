@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.os.Bundle
+import android.view.View
 import androidx.core.content.res.ResourcesCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -20,9 +21,9 @@ import com.roy.android.reader.theme.R as ThemeR
 import com.roy.android.reader.util.choose
 import com.roy.android.reader.util.confirm
 import com.roy.android.reader.util.input
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -30,6 +31,7 @@ class NotesActivity : RowsActivity<NotesViewModel>() {
   override val model = NotesViewModel::class.java
   override val heading = R.string.marks
   override val searchHint = R.string.find_notes
+  override val emptyState = EmptyState(R.string.empty_marks, R.drawable.ic_empty_marks, R.string.empty_marks_hint)
 
   private val notesAdapter by lazy { NotesAdapter(lifecycleScope, ::select) }
   private val displayed = MutableStateFlow<List<Row>>(emptyList())
@@ -107,18 +109,25 @@ class NotesActivity : RowsActivity<NotesViewModel>() {
     if (0 >= duration) {
       return
     }
-    val bar = Snackbar.make(panel.list, R.string.annotation_deleted, duration)
+    val label = getString(R.string.annotation_deleted)
+    fun message(seconds: Int) = getString(R.string.annotation_deleted_countdown, label, seconds)
+    val callback = object : Snackbar.Callback() {
+      override fun onShown(sb: Snackbar) {
+        viewModel.shown(action)
+      }
+    }
+    val bar = Snackbar.make(panel.list, message(action.secondsLeft.value), duration)
       .setAction(R.string.undo) { viewModel.undo(repo, action) }
-      .addCallback(object : Snackbar.Callback() {
-        override fun onShown(sb: Snackbar) {
-          viewModel.shown(action)
-        }
-      })
+      .addCallback(callback)
     try {
       bar.show()
-      awaitCancellation()
+      action.secondsLeft.drop(1).collect { seconds ->
+        // Let TalkBack announce the initial message without interrupting it for every tick.
+        bar.view.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
+        bar.setText(message(seconds))
+      }
     } finally {
-      bar.dismiss()
+      bar.removeCallback(callback).dismiss()
     }
   }
 

@@ -17,6 +17,7 @@ abstract class LocationsActivity<VM : ListViewModel> : RowsActivity<VM>() {
 class ContentsActivity : LocationsActivity<ContentsViewModel>() {
   override val model = ContentsViewModel::class.java
   override val heading = R.string.contents
+  override val emptyState = EmptyState(R.string.catalog_empty_chapters)
   override val searchHint = R.string.find_chapter
   override val firstItem get() = args.getInt("chapter")
 }

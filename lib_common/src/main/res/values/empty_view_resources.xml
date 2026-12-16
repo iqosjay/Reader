@@ -1,0 +1,18 @@
+<resources>
+  <declare-styleable name="EmptyView">
+    <attr name="empty_icon" format="reference" />
+    <attr name="empty_text" format="string" />
+    <attr name="empty_hint" format="string" />
+    <attr name="empty_icon_tint" format="color" />
+    <attr name="empty_text_color" format="color" />
+  </declare-styleable>
+
+  <declare-styleable name="RecyclerListView">
+    <attr name="empty_icon" />
+    <attr name="empty_text" />
+    <attr name="empty_hint" />
+    <attr name="empty_icon_tint" />
+    <attr name="empty_text_color" />
+    <attr name="empty_view_enabled" format="boolean" />
+  </declare-styleable>
+</resources>

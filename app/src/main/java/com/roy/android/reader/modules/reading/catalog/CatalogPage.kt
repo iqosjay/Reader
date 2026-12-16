@@ -1,14 +1,12 @@
 package com.roy.android.reader.modules.reading.catalog
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.core.view.isVisible
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
@@ -35,29 +33,25 @@ internal abstract class CatalogPage(context: Context, attrs: AttributeSet?, styl
   }
 
   fun colors(colors: CatalogColors) {
-    views.empty.let {
-      it.setTextColor(colors.muted)
-      it.compoundDrawableTintList = ColorStateList.valueOf(colors.muted)
-    }
+    views.list.setEmptyColors(colors.ink, colors.muted)
     rows.colors(colors)
   }
 
   fun update(data: List<CatalogRow>) {
     rows.updateItems(data)
-    views.empty.let {
-      it.isVisible = data.isEmpty()
-      if (data.isEmpty()) {
-        it.setText(emptyText)
-        it.setCompoundDrawablesRelativeWithIntrinsicBounds(0, emptyIcon, 0, 0)
-      }
-    }
+    configureEmptyView(emptyText, emptyIcon)
   }
 
-  fun showError() {
-    views.empty.let {
-      it.isVisible = 0 == rows.itemCount
-      it.setText(R.string.load_failed)
-      it.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
+  fun showError() = configureEmptyView(R.string.load_failed, 0)
+
+  private fun configureEmptyView(@StringRes text: Int, @DrawableRes icon: Int) {
+    views.list.let {
+      it.emptyText = resources.getText(text)
+      it.emptyIcon = icon
+      // The drawer can be visible before its first chapter or annotation query finishes.
+      if (!it.isEmptyViewEnabled) {
+        it.isEmptyViewEnabled = true
+      }
     }
   }
 

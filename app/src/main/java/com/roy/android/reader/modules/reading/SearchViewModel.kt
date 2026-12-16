@@ -21,7 +21,6 @@ class SearchViewModel : ListViewModel() {
 
   private suspend fun search(context: Context, novel: Novel, query: String): List<Row> = buildList {
     if (query.isBlank()) {
-      add(Row("#hint", context.getString(R.string.search_hint)))
       return@buildList
     }
     for ((chapter, part) in novel.chapters.withIndex()) {

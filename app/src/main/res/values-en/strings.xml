@@ -50,6 +50,12 @@
   <string name="selection_copy_failed">Unable to copy the selected text</string>
   <string name="selection_share_unavailable">Unable to share the selected text</string>
   <string name="empty">Nothing here yet</string>
+  <string name="empty_marks">No bookmarks or notes yet</string>
+  <string name="empty_marks_hint">While reading, tap the bookmark icon to save your place or press and hold text to highlight it or add a note.</string>
+  <string name="empty_history">No reading history yet</string>
+  <string name="empty_archive">No archived books yet</string>
+  <string name="empty_groups">No book groups yet</string>
+  <string name="empty_group_books">No books in this group yet</string>
   <string name="no_matches">No matches</string>
   <string name="batch_summary">Group, archive or delete</string>
   <string name="end_selection">Clear selection</string>
@@ -112,8 +118,9 @@
   <string name="instant">No animation</string>
   <string name="animation_duration">Animation duration</string>
   <string name="auto_interval">Auto page interval</string>
-  <string name="paper">Paper color</string>
+  <string name="paper">Reading paper</string>
   <string name="warm_white">Warm white</string>
+  <string name="parchment">Parchment</string>
   <string name="black">Black</string>
   <string name="white">White</string>
   <string name="sage">Sage</string>
@@ -189,6 +196,7 @@
   <string name="highlight_color">Highlight color</string>
   <string name="delete_annotation">Delete annotation</string>
   <string name="annotation_deleted">Annotation deleted</string>
+  <string name="annotation_deleted_countdown">%1$s (%2$ds left)</string>
   <string name="undo">Undo</string>
   <string name="annotation_color">Annotation color</string>
   <string name="write_note">Write a note</string>
@@ -361,7 +369,7 @@
   <string name="reader_day">Day</string>
   <string name="reader_night">Night</string>
   <string name="reader_spacing">Spacing</string>
-  <string name="reader_backgrounds">More colors</string>
+  <string name="reader_backgrounds">More backgrounds</string>
   <string name="reader_theme">Reading theme</string>
   <string name="reader_ink">Text color</string>
   <string name="reader_paper">Background color</string>

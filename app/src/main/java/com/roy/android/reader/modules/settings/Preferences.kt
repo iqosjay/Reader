@@ -10,6 +10,7 @@ import com.roy.android.reader.database.Options
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.theme.ThemeColors
 import com.roy.android.reader.reader.Mode
+import com.roy.android.reader.reader.PaperTexture
 import com.roy.android.reader.reader.ReadingStyle
 import com.roy.android.reader.theme.Palette
 
@@ -22,8 +23,28 @@ fun Options.palette(context: Context): Palette {
 
 val encodings = listOf("", "UTF-8", "UTF-16", "UTF-16LE", "UTF-16BE", "GBK", "GB18030", "Big5")
 val markerColors = listOf(0x75ffca28, 0x7554c5a5, 0x7579a8ff, 0x75fa708c)
-val papers = listOf(0xfff7f2e7.toInt(), 0xffffffff.toInt(), 0xffdeeada.toInt(), 0xff232629.toInt(), Color.BLACK)
 const val EYE_CARE_TINT = 0x1aff9a36
+
+// Existing preferences and backups store the ordinal. Append new papers after the current presets.
+internal enum class ReadingPaper(
+  @get:StringRes val label: Int,
+  val color: Int,
+  val ink: Int = ReadingStyle.DEFAULT_INK,
+  val texture: PaperTexture.Bundled? = null
+) {
+  WARM_WHITE(R.string.warm_white, 0xfff7f2e7.toInt()),
+  WHITE(R.string.white, Color.WHITE),
+  SAGE(R.string.sage, 0xffdeeada.toInt()),
+  NIGHT(R.string.night, 0xff232629.toInt()),
+  OLED(R.string.oled, Color.BLACK),
+  PARCHMENT(R.string.parchment, 0xfff1daa7.toInt(), 0xff3d3428.toInt(), PaperTexture.Bundled(R.drawable.paper_parchment))
+}
+
+internal val Options.paperPreset: ReadingPaper?
+  get() = if (text("texture").isBlank() && text("customPaper").isBlank()) ReadingPaper.entries[setting("paper")] else null
+
+internal val Options.paperColor get() = number("customPaper", ReadingPaper.entries[setting("paper")].color)
+internal val Options.inkColor get() = number("customInk", paperPreset?.ink ?: ReadingStyle.DEFAULT_INK)
 
 data class Setting(
   @get:StringRes val label: Int,
@@ -49,7 +70,7 @@ val settings = linkedMapOf(
   "mode" to Setting(R.string.turn_effect, 1, listOf(R.string.turn_curl, R.string.turn_cover, R.string.turn_slide, R.string.turn_scroll, R.string.instant)),
   "speed" to range(R.string.animation_duration, 280, 0..600 step 40, R.string.unit_ms),
   "auto" to range(R.string.auto_interval, 20, 5..120 step 5, R.string.unit_seconds),
-  "paper" to Setting(R.string.paper, 0, listOf(R.string.warm_white, R.string.white, R.string.sage, R.string.night, R.string.oled)),
+  "paper" to Setting(R.string.paper, ReadingPaper.WARM_WHITE.ordinal, ReadingPaper.entries.map { it.label }),
   "size" to range(R.string.font_size, 20, 12..48 step 2, R.string.unit_sp),
   "title" to range(R.string.heading_size, ReadingStyle.DEFAULT_TITLE_SIZE, 14..54 step 2, R.string.unit_sp),
   "letter" to range(R.string.letter_spacing, 0, -4..24 step 2, R.string.unit_percent),
@@ -107,15 +128,19 @@ fun Options.readingRows(context: Context) = listOf(Row("#display", context.getSt
 fun Repository.readingStyle(o: Options): ReadingStyle {
   val eink = o.flag("eink")
   val dark = o.flag("readingNight")
-  val image = texture.takeIf { !eink && !dark && o.text("texture").isNotBlank() }
+  val image = when {
+    eink || dark                   -> null
+    o.text("texture").isNotBlank() -> PaperTexture.Imported(texture)
+    else                           -> o.paperPreset?.texture
+  }
   val background = when {
     eink -> Color.WHITE
     dark -> Color.BLACK
-    else -> o.number("customPaper", papers[o.setting("paper")])
+    else -> o.paperColor
   }
   // Textured pages receive the tint over the image in the reading view.
   val warm = !eink && !dark && null == image && o.flag("eyeCare")
-  val foreground = o.number("customInk", 0xff302f29.toInt())
+  val foreground = o.inkColor
   val paper = if (warm) ColorUtils.compositeColors(EYE_CARE_TINT, background) else background
   val ink = when {
     eink || dark -> Palette.contrast(paper)

@@ -1,6 +1,7 @@
 package com.roy.android.reader.modules.settings
 
 import androidx.appcompat.app.AppCompatActivity
+import com.roy.android.reader.modules.reading.withPaper
 import com.roy.android.reader.repo
 import com.roy.android.reader.util.choose
 
@@ -11,12 +12,9 @@ suspend fun AppCompatActivity.chooseSetting(key: String) {
     return
   }
   val spec = settings[key] ?: return
-  val index = choose(this, getString(spec.label), spec.choices(this), spec.values.indexOf(options.setting(key)), if ("paper" == key) papers else emptyList())
+  val colors = if ("paper" == key) ReadingPaper.entries.map { it.color } else emptyList()
+  val index = choose(this, getString(spec.label), spec.choices(this), spec.values.indexOf(options.setting(key)), colors)
   val value = spec.values.getOrNull(index) ?: return
-  val changed = repo.options.value.change(key, value)
-  if ("paper" == key) {
-    repo.configure(changed.change("customPaper", "").change("customInk", "").change("readingNight", false).change("texture", ""))
-  } else {
-    repo.configure(changed)
-  }
+  val current = repo.options.value
+  repo.configure(if ("paper" == key) current.withPaper(value) else current.change(key, value))
 }

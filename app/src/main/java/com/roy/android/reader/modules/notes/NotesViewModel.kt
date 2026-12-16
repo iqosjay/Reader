@@ -17,9 +17,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 private const val UNDO_MILLIS = 5000
+private const val SECOND_MILLIS = 1000
 
 internal class DeletedMark(val mark: Mark, private val now: () -> Long = SystemClock::elapsedRealtime) {
   private var deadline = 0L
+  val secondsLeft = MutableStateFlow(UNDO_MILLIS / SECOND_MILLIS)
 
   // Start when visible so a queued snackbar gets the full window, even after a rapid second swipe.
   val remaining: Int
@@ -31,6 +33,17 @@ internal class DeletedMark(val mark: Mark, private val now: () -> Long = SystemC
     }
     deadline = now() + UNDO_MILLIS
     return true
+  }
+
+  // Recalculate from the original deadline so a late frame never extends the countdown.
+  fun tick(): Int {
+    val millis = remaining
+    if (0 == millis) {
+      return 0
+    }
+    val wholeSeconds = (millis - 1) / SECOND_MILLIS
+    secondsLeft.value = wholeSeconds + 1
+    return millis - wholeSeconds * SECOND_MILLIS
   }
 }
 
@@ -55,8 +68,14 @@ class NotesViewModel : ListViewModel() {
       return
     }
     viewModelScope.launch {
-      delay(action.remaining.milliseconds)
-      deleted.compareAndSet(action, null)
+      while (deleted.value === action) {
+        val wait = action.tick()
+        if (0 == wait) {
+          deleted.compareAndSet(action, null)
+          break
+        }
+        delay(wait.milliseconds)
+      }
     }
   }
 

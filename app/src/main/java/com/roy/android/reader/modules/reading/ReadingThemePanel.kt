@@ -1,5 +1,6 @@
 package com.roy.android.reader.modules.reading
 
+import android.content.res.ColorStateList
 import android.graphics.Color
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
@@ -11,14 +12,16 @@ import com.roy.android.reader.common.util.ViewUtils.clearClickAction
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Options
 import com.roy.android.reader.databinding.ActivityReadingBinding
-import com.roy.android.reader.modules.settings.papers
-import com.roy.android.reader.modules.settings.setting
+import com.roy.android.reader.modules.settings.ReadingPaper
+import com.roy.android.reader.modules.settings.inkColor
+import com.roy.android.reader.modules.settings.paperColor
+import com.roy.android.reader.modules.settings.paperPreset
 import com.roy.android.reader.repo
 import com.roy.android.reader.util.input
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-class ReadingThemePanel(
+internal class ReadingThemePanel(
   private val host: AppCompatActivity,
   private val views: ActivityReadingBinding,
   private val model: ReadingViewModel
@@ -31,6 +34,10 @@ class ReadingThemePanel(
     views.let {
       it.inks.setup(inks)
       it.papers.setup(backgrounds)
+      it.parchment.setClickAction {
+        val repo = host.repo
+        repo.configure(repo.options.value.withPaper(ReadingPaper.PARCHMENT.ordinal))
+      }
       it.themeRestore.setClickAction {
         val previous = model.previousTheme ?: return@setClickAction
         val repo = host.repo
@@ -45,17 +52,26 @@ class ReadingThemePanel(
     itemAnimator = null
   }
 
-  fun render(options: Options, paper: Int, ink: Int, accent: Int) {
+  fun render(options: Options, colors: SheetColors) {
     // Keep the selected swatch stable when contrast correction or the eye-care tint changes the displayed RGB.
     val fixed = options.flag("readingNight") || options.flag("eink")
-    val foreground = if (fixed) ink else options.number("customInk", 0xff302f29.toInt())
+    val foreground = if (fixed) colors.ink else options.inkColor
+    val parchment = ReadingPaper.PARCHMENT
+    val selected = !fixed && parchment == options.paperPreset
     val background = when {
-      fixed                                -> paper
-      options.text("texture").isNotBlank() -> null
-      else                                 -> options.number("customPaper", papers[options.setting("paper")])
+      fixed                                            -> colors.paper
+      selected || options.text("texture").isNotBlank() -> null
+      else                                             -> options.paperColor
     }
-    inks.render(foreground, paper, accent)
-    backgrounds.render(background, paper, accent)
+    inks.render(foreground, colors.paper, colors.accent)
+    backgrounds.render(background, colors.paper, colors.accent)
+    views.parchment.let {
+      it.isEnabled = !options.flag("eink")
+      colors.swatch(it, selected, parchment.color)
+      it.setTextColor(parchment.ink)
+      it.iconTint = ColorStateList.valueOf(parchment.ink)
+      it.setIconResource(if (selected) R.drawable.ic_palette_check else 0)
+    }
     views.themeRestore.isEnabled = model.previousTheme?.let { options.restoreTheme(it) != options } ?: false
   }
 
@@ -70,8 +86,8 @@ class ReadingThemePanel(
     prompt = host.lifecycleScope.launch {
       val options = host.repo.options.value
       val current = when (kind) {
-        ReadingColor.INK   -> options.number("customInk", 0xff302f29.toInt())
-        ReadingColor.PAPER -> options.number("customPaper", papers[options.setting("paper")])
+        ReadingColor.INK   -> options.inkColor
+        ReadingColor.PAPER -> options.paperColor
       }
       var value = host.getString(R.string.reader_color_code, current and 0xffffff)
       while (host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
@@ -90,10 +106,10 @@ class ReadingThemePanel(
     val next = when (kind) {
       ReadingColor.INK   -> options.change("customInk", value)
       ReadingColor.PAPER -> {
-        val index = papers.indexOf(value)
+        val preset = ReadingPaper.entries.firstOrNull { null == it.texture && value == it.color }
         val plain = options.change("texture", "")
-        if (0 <= index) {
-          plain.change("paper", index).change("customPaper", "")
+        if (null != preset) {
+          plain.change("paper", preset.ordinal).change("customPaper", "")
         } else {
           plain.change("customPaper", value)
         }
@@ -107,6 +123,7 @@ class ReadingThemePanel(
     prompt = null
     views.let {
       it.themeRestore.clearClickAction()
+      it.parchment.clearClickAction()
       it.inks.adapter = null
       it.papers.adapter = null
     }
