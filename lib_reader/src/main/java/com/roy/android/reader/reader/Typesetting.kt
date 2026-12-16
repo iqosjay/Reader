@@ -1,0 +1,308 @@
+package com.roy.android.reader.reader
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
+import android.os.Build
+import android.text.Layout
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.style.BackgroundColorSpan
+import android.text.style.ImageSpan
+import android.text.style.LeadingMarginSpan
+import android.text.style.LineHeightSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
+import android.text.style.UnderlineSpan
+import com.roy.android.reader.parser.Novel
+import com.roy.android.reader.parser.Position
+import com.roy.android.reader.parser.Section
+import com.roy.android.reader.theme.Typography
+import java.io.File
+import kotlin.math.max
+import kotlin.math.min
+
+enum class Mode { CURL, COVER, SLIDE, SCROLL, INSTANT }
+
+data class ReadingStyle(
+  val mode: Mode = Mode.COVER,
+  val font: File? = null,
+  val paper: Int = 0xfff7f2e7.toInt(),
+  val ink: Int = 0xff302f29.toInt(),
+  val texture: File? = null,
+  val size: Int = 20,
+  val titleSize: Int = 26,
+  val letter: Int = 0,
+  val leading: Int = 8,
+  val paragraph: Int = 8,
+  val indent: Int = 2,
+  val left: Int = 24,
+  val right: Int = 24,
+  val top: Int = 32,
+  val bottom: Int = 32,
+  val justify: Boolean = true,
+  val spread: Boolean = true,
+  val duration: Int = 280,
+  val conversion: Int = 0,
+  val rules: String = "",
+  val highlights: List<Highlight> = emptyList(),
+  val eink: Boolean = false
+)
+
+data class Highlight(val chapter: Int, val start: Int, val end: Int, val color: Int)
+data class Selection(val start: Position, val end: Int, val text: String)
+
+fun sampled(file: File, width: Int, height: Int): android.graphics.Bitmap? {
+  if (!file.isFile) {
+    return null
+  }
+  val config = BitmapFactory.Options().apply {
+    this.inJustDecodeBounds = true
+    this.inSampleSize = 1
+  }
+  BitmapFactory.decodeFile(file.path, config)
+  config.apply {
+    this.inJustDecodeBounds = false
+    while (this.outWidth / this.inSampleSize > width * 2 || this.outHeight / this.inSampleSize > height * 2) {
+      this.inSampleSize *= 2
+    }
+  }
+  return BitmapFactory.decodeFile(file.path, config)
+}
+
+class TextTransform(context: Context, mode: Int, rules: String) {
+  private val dictionary = mutableMapOf<Char, Char>()
+  private val replacements = rules.lineSequence().mapNotNull { line ->
+    val key = line.substringBefore("=>")
+    if (key.isBlank()) null else key to line.substringAfter("=>", "")
+  }.toList()
+
+  init {
+    if (0 != mode) {
+      val name = if (1 == mode) "STCharacters.txt" else "TSCharacters.txt"
+      context.assets.open(name).bufferedReader().useLines { lines ->
+        for (line in lines) {
+          if (3 <= line.length && '\t' == line[1] && !line[2].isSurrogate()) {
+            dictionary[line[0]] = line[2]
+          }
+        }
+      }
+    }
+  }
+
+  // Keep offsets in the original book even when a rule changes the displayed length.
+  fun apply(text: String): Pair<String, IntArray> {
+    val result = StringBuilder()
+    val map = IntArray(text.length + 1)
+    var i = 0
+    while (i < text.length) {
+      val match = replacements.firstOrNull { text.startsWith(it.first, i) }
+      if (null == match) {
+        map[i] = result.length
+        result.append(dictionary[text[i]] ?: text[i])
+        ++i
+      } else {
+        repeat(match.first.length) {
+          map[i] = result.length
+          ++i
+        }
+        result.append(match.second)
+      }
+    }
+    map[text.length] = result.length
+    return result.toString() to map
+  }
+}
+
+internal class ParagraphGap(private val extra: Int) : LineHeightSpan {
+  override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, v: Int, fm: Paint.FontMetricsInt) {
+    if (0 < end && '\n' == text[end - 1]) {
+      fm.descent += extra
+      fm.bottom += extra
+    }
+  }
+}
+
+internal class Typesetting(
+  private val context: Context,
+  private val book: Novel,
+  private val style: ReadingStyle,
+  private val width: Int,
+  private val height: Int
+) {
+  private val dp = context.resources.displayMetrics.density
+  private val transform = TextTransform(context, style.conversion, style.rules)
+  private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).also { paint ->
+    paint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, style.size.toFloat(), context.resources.displayMetrics)
+    paint.typeface = style.font?.takeIf { it.isFile }?.let { Typeface.createFromFile(it) } ?: Typography.regular(context)
+    paint.color = style.ink
+    paint.letterSpacing = style.letter / 100f
+  }
+  private val cache = object : LinkedHashMap<Int, List<Sheet>>(5, .75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, List<Sheet>>?) = 4 < size
+  }
+
+  fun window(position: Position, scrolling: Boolean): Window {
+    val index = position.chapter.coerceIn(book.chapters.indices)
+    val pages = pages(index)
+    val i = pages.indexOfLast { it.start.offset <= position.offset }.coerceAtLeast(0)
+    val before = pages.subList((i - 2).coerceAtLeast(0), i).toMutableList()
+    val after = pages.subList(i + 1, pages.size).take(4).toMutableList()
+    var previous = index - 1
+    while (2 > before.size && 0 <= previous) {
+      before.addAll(0, pages(previous).takeLast(2 - before.size))
+      --previous
+    }
+    // A viewport can contain more than four unusually short chapters in scroll mode.
+    val coverage = if (scrolling) height else 0
+    var covered = after.sumOf { it.height }
+    var next = index + 1
+    while ((4 > after.size || coverage > covered) && next < book.chapters.size) {
+      for (sheet in pages(next)) {
+        after.add(sheet)
+        covered += sheet.height
+        if (4 <= after.size && coverage <= covered) {
+          break
+        }
+      }
+      ++next
+    }
+    return Window(before, pages[i], after)
+  }
+
+  private fun pages(index: Int) = cache.getOrPut(index) {
+    val source = book.read(index)
+    val (content, offsets) = transform.apply(source.text)
+    val text = SpannableStringBuilder(content.ifEmpty { " " })
+    fun span(item: Any, start: Int = 0, end: Int = text.length) {
+      if (start < end && 0 <= start && end <= text.length) {
+        text.setSpan(item, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+      }
+    }
+    if (0 < style.indent) {
+      span(LeadingMarginSpan.Standard(minOf((style.indent * paint.textSize).toInt(), width / 3), 0))
+    }
+    span(ParagraphGap((style.paragraph * dp).toInt()))
+    val title = book.chapters[index].title
+    fun heading(start: Int, end: Int) {
+      span(StyleSpan(Typeface.BOLD), start, end)
+      span(RelativeSizeSpan(style.titleSize.toFloat() / style.size), start, end)
+    }
+    if (source.styles.none { "heading" == it.type } && source.text.startsWith(title)) {
+      heading(0, offsets[title.length])
+    }
+    var imageBudget = 2_000_000
+    for (styleRange in source.styles) {
+      val start = offsets[styleRange.start]
+      val end = offsets[styleRange.end]
+      when (styleRange.type) {
+        "bold"              -> span(StyleSpan(Typeface.BOLD), start, end)
+        "italic"            -> span(StyleSpan(Typeface.ITALIC), start, end)
+        "underline", "link" -> span(UnderlineSpan(), start, end)
+        "heading"           -> heading(start, end)
+        "image"             -> {
+          val file = book.image(styleRange.value) ?: continue
+          if (0 < imageBudget) {
+            val bitmap = sampled(file, min(width, 640), min(height, 800)) ?: continue
+            val image = BitmapDrawable(context.resources, bitmap)
+            val scale = min((width * .65f) / bitmap.width, (height * .75f) / bitmap.height)
+            image.setBounds(0, 0, (bitmap.width * scale).toInt(), (bitmap.height * scale).toInt())
+            span(ImageSpan(image), start, end)
+            imageBudget -= bitmap.width * bitmap.height
+          }
+        }
+      }
+    }
+    for (mark in style.highlights) {
+      if (index == mark.chapter && mark.start in offsets.indices && mark.end in offsets.indices) {
+        span(BackgroundColorSpan(mark.color), offsets[mark.start], offsets[mark.end])
+      }
+    }
+    val builder = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
+      .setIncludePad(false)
+      .setLineSpacing(style.leading * dp, 1f)
+      .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
+      .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
+    if (26 <= Build.VERSION.SDK_INT && style.justify) {
+      builder.setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD)
+    }
+    val layout = builder.build()
+    val pages = mutableListOf<Sheet>()
+    var first = 0
+    while (first < layout.lineCount) {
+      val top = layout.getLineTop(first)
+      var last = first
+      while (last + 1 < layout.lineCount && layout.getLineBottom(last + 1) - top <= height) {
+        ++last
+      }
+      val start = layout.getLineStart(first)
+      if (start < text.length) {
+        val offset = if (0 == start) 0 else original(offsets, start)
+        pages.add(Sheet(Position(index, offset), source, offsets, layout, top, layout.getLineBottom(last) - top))
+      }
+      first = last + 1
+    }
+    pages
+  }
+}
+
+private fun original(map: IntArray, value: Int): Int {
+  var low = 0
+  var high = map.lastIndex
+  while (low < high) {
+    val middle = (low + high + 1) / 2
+    if (map[middle] <= value) {
+      low = middle
+    } else {
+      high = middle - 1
+    }
+  }
+  return low
+}
+
+internal data class Window(val before: List<Sheet>, val page: Sheet, val after: List<Sheet>) {
+  val contentHeight = page.height + after.sumOf { it.height }
+}
+
+internal class Sheet(
+  val start: Position,
+  val source: Section,
+  val offsets: IntArray,
+  private val layout: StaticLayout,
+  private val top: Int,
+  val height: Int
+) {
+  val lastLine get() = top + height >= layout.height ||
+    layout.getLineStart(layout.getLineForVertical(top + height)) == layout.text.length
+
+  fun draw(canvas: Canvas, left: Float, y: Float, selection: Selection?) {
+    canvas.save()
+    canvas.translate(left, y)
+    canvas.clipRect(0, 0, layout.width, height)
+    canvas.translate(0f, -top.toFloat())
+    if (null != selection && selection.start.chapter == start.chapter) {
+      val path = android.graphics.Path()
+      layout.getSelectionPath(offsets[selection.start.offset], offsets[selection.end], path)
+      canvas.drawPath(path, Paint().apply { this.color = 0x6081baff })
+    }
+    layout.draw(canvas)
+    canvas.restore()
+  }
+
+  fun y(offset: Int): Int = layout.getLineTop(layout.getLineForOffset(offsets[offset.coerceIn(offsets.indices)])) - top
+
+  fun lineStart(y: Float): Int {
+    val line = layout.getLineForVertical(top + y.toInt())
+    return original(offsets, layout.getLineStart(line))
+  }
+
+  fun at(x: Float, y: Float): Int {
+    val line = layout.getLineForVertical(top + y.toInt())
+    return original(offsets, layout.getOffsetForHorizontal(line, x))
+  }
+}

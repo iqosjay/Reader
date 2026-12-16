@@ -1,0 +1,8 @@
+<resources>
+  <string name="parse_encoding">Could not detect the encoding. Select one manually.</string>
+  <string name="parse_too_many">Too many chapters</string>
+  <string name="parse_empty">No readable text found</string>
+  <string name="parse_missing">Missing EPUB resource · %1$s</string>
+  <string name="parse_entry_size">An EPUB resource is too large</string>
+  <string name="parse_book_size">The extracted EPUB is too large</string>
+</resources>

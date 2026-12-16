@@ -1,0 +1,11 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/widget" android:layout_width="match_parent" android:layout_height="match_parent"
+  android:background="@drawable/widget_background" android:gravity="center_vertical" android:orientation="vertical" android:padding="16dp">
+  <TextView android:id="@+id/today" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:text="@string/app_name" android:textSize="12sp" android:textColor="#B2DFDB" />
+  <TextView android:id="@+id/recent" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="4dp" android:textSize="18sp" android:textStyle="bold" android:maxLines="1"
+    android:ellipsize="end" android:text="@string/widget_open" android:textColor="#FFFFFF" />
+  <TextView android:id="@+id/resume" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="4dp" android:textSize="14sp" android:textColor="#FFE082" />
+</LinearLayout>

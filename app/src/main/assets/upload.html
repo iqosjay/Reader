@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="{{lang}}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{app}} · {{title}}</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f4;font:16px/1.6 system-ui;color:#19352e}
+main{max-width:460px;margin:6vh auto;padding:32px;background:white;border-radius:12px;box-shadow:0 4px 24px #173a3010}
+h1{font-size:24px;margin:0}
+p,small{color:#49675e}
+input,button{font:inherit;padding:12px;width:100%;margin:8px 0 16px;border:1px solid #aec6be;border-radius:4px}
+button{color:white;background:#00695c;border:0;cursor:pointer}
+button:disabled{opacity:.55}
+canvas{max-width:100%;height:auto;display:block;margin:auto;image-rendering:pixelated}
+#link{text-align:center;color:#00695c}
+#refresh{background:#e6f4f0;color:#00695c}
+</style>
+<main data-expired="{{expired}}" data-failed="{{failed}}" data-sending="{{sending}}" data-connected="{{connected}}">
+<h1>{{app}} · {{title}}</h1>
+<p>{{help}}</p>
+<section id="pair">
+<canvas aria-label="{{scan}}"></canvas>
+<button id="refresh">{{refresh}}</button>
+</section>
+<p id="link" aria-live="polite">{{scan}}</p>
+<form hidden>
+<label>{{choose}}<input id="files" type="file" multiple accept=".txt,.epub" required></label>
+<button>{{send}}</button>
+</form>
+<small>{{notice}}</small>
+<div id="status" aria-live="polite"></div>
+</main>
+<script>
+const find = selector => document.querySelector(selector)
+const labels = find('main').dataset
+const promptScan = find('#link').textContent
+const headers = token => ({'X-Reader':'1', 'X-Session': token})
+let session = ''
+let generation = 0
+async function pair() {
+  const cycle = ++generation
+  session = ''
+  find('#pair').hidden = false
+  find('form').hidden = true
+  const canvas = find('canvas')
+  canvas.width = canvas.height = 0
+  find('#link').textContent = promptScan
+  try {
+    const response = await fetch('/pair', {method:'POST', headers:{'X-Reader':'1'}})
+    const {token, size, pixels} = await response.json()
+    if (cycle !== generation) return
+    const ctx = canvas.getContext('2d')
+    const scale = Math.max(4, Math.floor(320 / size))
+    canvas.width = canvas.height = size * scale
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.fillStyle = '#000'
+    for (let i = 0; i < pixels.length; ++i) {
+      if (pixels[i] === '1') ctx.fillRect(i % size * scale, Math.floor(i / size) * scale, scale, scale)
+    }
+    while (cycle === generation) {
+      await new Promise(resolve => setTimeout(resolve, 1000))
+      if (cycle !== generation) return
+      const state = await fetch('/status', {headers:headers(token)}).then(r => r.text())
+      if (cycle !== generation) return
+      if (state === '2') {
+        session = token
+        find('#pair').hidden = true
+        find('form').hidden = false
+        find('#link').textContent = labels.connected
+        return
+      }
+      if (state !== '1') {
+        canvas.width = canvas.height = 0
+        find('#link').textContent = labels.expired
+        return
+      }
+    }
+  } catch {
+    if (cycle === generation) find('#link').textContent = labels.failed
+  }
+}
+find('#refresh').onclick = pair
+find('form').onsubmit = async event => {
+  event.preventDefault()
+  const button = find('form button')
+  button.disabled = true
+  try {
+    for (const book of find('#files').files) {
+      const line = document.createElement('p')
+      find('#status').append(line)
+      line.textContent = book.name + ' · ' + labels.sending
+      try {
+        const response = await fetch('/upload', {
+          method:'POST', body:book,
+          headers:{...headers(session), 'X-Filename':encodeURIComponent(book.name)}
+        })
+        line.textContent = book.name + ' · ' + await response.text()
+        if (response.status === 403) {
+          pair()
+          break
+        }
+      } catch {
+        line.textContent = book.name + ' · ' + labels.failed
+      }
+    }
+  } finally {
+    button.disabled = false
+  }
+}
+pair()
+</script>
+</html>

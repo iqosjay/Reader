@@ -1,0 +1,6 @@
+# Preserve field names used by Gson in portable Reader ZIP backups.
+-keep class com.roy.android.reader.modules.backup.Backup { <fields>; }
+-keep class com.roy.android.reader.database.Book { <fields>; }
+-keep class com.roy.android.reader.database.Mark { <fields>; }
+-keep class com.roy.android.reader.database.Daily { <fields>; }
+-keepattributes Signature

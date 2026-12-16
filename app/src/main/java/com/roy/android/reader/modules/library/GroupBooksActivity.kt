@@ -1,0 +1,9 @@
+package com.roy.android.reader.modules.library
+
+import com.roy.android.reader.R
+
+class GroupBooksActivity : CollectionActivity<GroupBooksViewModel>() {
+  override val model = GroupBooksViewModel::class.java
+  override val heading = R.string.ungrouped
+  override val pageTitle get() = args.getString("group").orEmpty().ifBlank { super.pageTitle }
+}

@@ -1,0 +1,16 @@
+*.iml
+.gradle
+.kotlin/
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Only the shared preview key belongs in this repository.
+*.keystore
+*.jks
+key.properties
+!/signing/roy_pub.jks

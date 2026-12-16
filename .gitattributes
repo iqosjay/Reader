@@ -1,0 +1,9 @@
+* text=auto
+/gradlew text eol=lf
+/gradlew.bat text eol=crlf
+/lib_common/src/main/cpp/third_party/sqlite/sqlite3.* text eol=lf
+*.jks binary
+*.jar binary
+*.ttf binary
+*.otf binary
+*.webp binary

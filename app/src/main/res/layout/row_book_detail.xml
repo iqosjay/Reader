@@ -1,0 +1,22 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+  android:padding="20dp" android:gravity="center_vertical">
+  <com.roy.android.reader.widgets.BookCover android:id="@+id/cover" android:layout_width="104dp"
+    android:layout_height="156dp" android:elevation="4dp" android:layout_marginEnd="20dp"
+    android:importantForAccessibility="no" />
+  <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:textSize="20sp" android:textStyle="bold" />
+    <TextView android:id="@+id/author" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:textSize="16sp" android:layout_marginTop="4dp" />
+    <TextView android:id="@+id/file" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:textSize="14sp" android:layout_marginTop="12dp" />
+    <TextView android:id="@+id/count" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:textSize="14sp" android:layout_marginTop="4dp" />
+    <ProgressBar android:id="@+id/meter" style="?android:attr/progressBarStyleHorizontal"
+      android:layout_width="match_parent" android:layout_height="4dp" android:max="100" android:layout_marginTop="16dp" />
+    <TextView android:id="@+id/progress" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:textSize="12sp" android:layout_marginTop="4dp" />
+  </LinearLayout>
+</LinearLayout>

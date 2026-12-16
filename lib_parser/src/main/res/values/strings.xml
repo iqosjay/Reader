@@ -1,0 +1,8 @@
+<resources>
+  <string name="parse_encoding">文件编码异常，请手动选择编码</string>
+  <string name="parse_too_many">目录过长</string>
+  <string name="parse_empty">找不到可阅读的正文</string>
+  <string name="parse_missing">EPUB 资源缺失：%1$s</string>
+  <string name="parse_entry_size">EPUB 单项资源过大</string>
+  <string name="parse_book_size">EPUB 展开后过大</string>
+</resources>

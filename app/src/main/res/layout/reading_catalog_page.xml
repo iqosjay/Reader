@@ -1,0 +1,39 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent">
+
+  <androidx.recyclerview.widget.RecyclerView
+    android:id="@+id/list"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:saveEnabled="false" />
+
+  <TextView
+    android:id="@+id/empty"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_gravity="center"
+    android:gravity="center"
+    android:padding="24dp"
+    android:drawablePadding="16dp"
+    android:textSize="14sp"
+    android:visibility="gone" />
+
+  <FrameLayout
+    android:id="@+id/handle"
+    android:layout_width="48dp"
+    android:layout_height="48dp"
+    android:layout_gravity="top|end"
+    android:focusable="true"
+    android:visibility="invisible">
+    <ImageView
+      android:layout_width="24dp"
+      android:layout_height="36dp"
+      android:layout_gravity="center"
+      android:elevation="4dp"
+      android:background="@drawable/catalog_scroll_background"
+      android:duplicateParentState="true"
+      android:importantForAccessibility="no"
+      android:src="@drawable/ic_catalog_scroll" />
+  </FrameLayout>
+</FrameLayout>

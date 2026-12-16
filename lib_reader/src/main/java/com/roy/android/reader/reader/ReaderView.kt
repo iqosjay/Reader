@@ -1,0 +1,888 @@
+package com.roy.android.reader.reader
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.os.SystemClock
+import android.util.AttributeSet
+import android.view.GestureDetector
+import android.view.MotionEvent
+import android.view.View
+import android.view.animation.PathInterpolator
+import android.widget.OverScroller
+import com.roy.android.reader.parser.Novel
+import com.roy.android.reader.parser.Position
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) : View(context, attrs, style, res) {
+  constructor(context: Context, attrs: AttributeSet?, style: Int) : this(context, attrs, style, 0)
+  constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
+  constructor(context: Context) : this(context, null)
+
+  private val dp = resources.displayMetrics.density
+  private var settings = ReadingStyle()
+  private var source: Novel? = null
+  private var scope: CoroutineScope? = null
+  private var engine: Typesetting? = null
+  private var load: Job? = null
+  private val layoutLock = Mutex()
+  private var window: Window? = null
+  private var paper: Bitmap? = null
+  private var pageLayout = PageLayout(false, 1)
+  private val columns get() = pageLayout.columns
+  private val scrolling get() = pageLayout.scrolling
+  private var columnWidth = 1
+  private var pageHeight = 1
+  private var x0 = 0f
+  private var x1 = 0f
+  private var y0 = 0f
+  private var scroll = 0f
+  private var drag = 0f
+  private val cornerRenderer = CornerRenderer(dp)
+  private var pendingCorner: PageCorner? = null
+  private var cornerFold: CornerFold? = null
+  private var gripX = 0f
+  private var velocityX = 0f
+  private var tracking = false
+  private var dragDirection = 0
+  private var vertical = false
+  private var light = false
+  private var selecting: Pair<Sheet, Int>? = null
+  private var selected: Selection? = null
+  private var animation: ValueAnimator? = null
+  private val scroller = OverScroller(context)
+  private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+  private val rect = Rect()
+  private val decoration = PageDecoration(context)
+  private val preview = PageDecoration(context)
+  private var previewPosition: Position? = null
+  private val pageClock = PageClock()
+  private var autoMode: AutoMode? = null
+  private var autoSeconds = 20
+  private var autoPaused = false
+  private var visibleToUser = false
+  private var aligning = false
+  private val autoFrame = Runnable { advanceAuto() }
+  private val minute = object : Runnable {
+    override fun run() {
+      if (visibleToUser && null != source) {
+        decoration.updateTime()
+        preview.updateTime()
+        invalidate()
+        postDelayed(this, 60000L - System.currentTimeMillis() % 60000L)
+      }
+    }
+  }
+
+  var readingPercent = 0f
+    set(value) {
+      val percent = if (value.isFinite()) value.coerceIn(0f, 100f) else 0f
+      if (field != percent) {
+        field = percent
+        decoration.updateProgress(percent)
+        invalidate()
+      }
+    }
+  var batteryPercent = -1
+    set(value) {
+      val charge = value.coerceIn(-1, 100)
+      if (field != charge) {
+        field = charge
+        invalidate()
+      }
+    }
+
+  val atEnd: Boolean
+    get() {
+      val data = window ?: return false
+      if (scrolling) {
+        return endsBook(data.after.lastOrNull() ?: data.page) && scroll >= scrollLimit(data.contentHeight, pageHeight)
+      }
+      val last = if (2 == columns) data.after.firstOrNull() ?: data.page else data.page
+      return endsBook(last)
+    }
+  var location = Position()
+    private set
+  var percentAt: (Position) -> Float = { readingPercent }
+  var onLocation: (Position) -> Unit = {}
+  var onMenu: () -> Unit = {}
+  var onLight: (Float) -> Unit = {}
+  var onSelection: (Selection) -> Unit = {}
+  var onError: (String) -> Unit = {}
+  var onInteraction: () -> Unit = {}
+  var onAutoEnd: () -> Unit = {}
+
+  private fun endsBook(sheet: Sheet) = source?.chapters?.lastIndex == sheet.start.chapter && sheet.lastLine
+
+  fun bind(owner: CoroutineScope, novel: Novel, position: Position, options: ReadingStyle) {
+    if (source !== novel || location != position) {
+      pageClock.reset()
+    }
+    scope = owner
+    source = novel
+    settings = options
+    location = position
+    removeCallbacks(minute)
+    minute.run()
+    reset()
+  }
+
+  fun close() {
+    removeCallbacks(minute)
+    removeCallbacks(autoFrame)
+    autoMode = null
+    pageClock.reset()
+    load?.cancel()
+    load = null
+    stopMotion()
+    window = null
+    engine = null
+    source = null
+    scope = null
+    paper = null
+  }
+
+  override fun onAttachedToWindow() {
+    super.onAttachedToWindow()
+    if (null != source && null == load) {
+      reset()
+    }
+  }
+
+  override fun onVisibilityAggregated(isVisible: Boolean) {
+    super.onVisibilityAggregated(isVisible)
+    visibleToUser = isVisible
+    if (!isVisible && (tracking || null != cornerFold || null != animation)) {
+      stopMotion()
+    }
+    removeCallbacks(minute)
+    minute.run()
+    scheduleAuto()
+  }
+
+  override fun onDetachedFromWindow() {
+    visibleToUser = false
+    removeCallbacks(minute)
+    scheduleAuto()
+    load?.cancel()
+    load = null
+    stopMotion()
+    super.onDetachedFromWindow()
+  }
+
+  override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+    super.onSizeChanged(w, h, oldw, oldh)
+    reset()
+  }
+
+  private fun reset() {
+    if (null == source || 0 >= width || 0 >= height) {
+      return
+    }
+    previewPosition = null
+    pageLayout = settings.pageLayout(width > height, autoMode)
+    x0 = min(width * .22f, settings.left * dp)
+    x1 = width - min(width * .22f, settings.right * dp)
+    y0 = min(height * .25f, max(decoration.margin, settings.top * dp))
+    val bottom = min(height * .25f, max(decoration.margin, settings.bottom * dp))
+    columnWidth = max(1, ((x1 - x0 - (columns - 1) * 24 * dp) / columns).toInt())
+    pageHeight = max(1, (height - y0 - bottom).toInt())
+    engine = null
+    window = null
+    paper = null
+    jump(location)
+  }
+
+  private fun stopMotion() {
+    scroller.forceFinished(true)
+    animation?.cancel()
+    animation = null
+    tracking = false
+    dragDirection = 0
+    pendingCorner = null
+    cornerFold = null
+    drag = 0f
+    selecting = null
+    selected = null
+  }
+
+  fun jump(position: Position) {
+    stopMotion()
+    if (location != position) {
+      pageClock.reset()
+    }
+    scroll = 0f
+    location = position
+    aligning = true
+    scheduleAuto()
+    request(position, true)
+  }
+
+  private fun request(position: Position, align: Boolean) {
+    val book = source ?: return
+    val config = settings
+    val oldEngine = engine
+    val app = context.applicationContext
+    val w = columnWidth
+    val h = pageHeight
+    val continuous = scrolling
+    if (0 >= width || 0 >= height) {
+      return
+    }
+    load?.cancel()
+    load = scope?.launch {
+      try {
+        val result = withContext(Dispatchers.Default) {
+          layoutLock.withLock {
+            val typesetter = oldEngine ?: Typesetting(app, book, config, w, h)
+            val background = if (null == oldEngine) config.texture?.let { sampled(it, w, h) } else null
+            Triple(typesetter, typesetter.window(position, continuous), background)
+          }
+        }
+        engine = result.first
+        window = result.second
+        if (null == oldEngine) {
+          paper = result.third
+        }
+        if (align) {
+          aligning = false
+          scroll = if (scrolling) {
+            val bottom = scrollLimit(result.second.contentHeight, pageHeight)
+            result.second.page.y(position.offset).coerceIn(0, bottom).toFloat()
+          } else {
+            0f
+          }
+          updateHeading(position)
+          publish(position)
+        }
+        scheduleAuto()
+        invalidate()
+      } catch (x: Throwable) {
+        if (x is CancellationException || x is Error) {
+          throw x
+        }
+        // A failed layout from an earlier mode must not stop its replacement.
+        currentCoroutineContext().ensureActive()
+        aligning = false
+        if (null != autoMode) {
+          finishAuto()
+        }
+        onError(context.getString(R.string.reader_layout_failed))
+      }
+    }
+  }
+
+  private fun publish(position: Position) {
+    if (location.chapter != position.chapter) {
+      updateHeading(position)
+    }
+    location = position
+    onLocation(position)
+  }
+
+  private fun updateHeading(position: Position) {
+    val chapter = source?.chapters?.getOrNull(position.chapter) ?: return
+    decoration.updateHeading(chapter.title, x1 - x0, settings.ink, settings.eink)
+  }
+
+  fun setAutoReading(mode: AutoMode?, secondsPerPage: Int, paused: Boolean) {
+    val changed = autoMode != mode
+    if (!changed && autoSeconds == secondsPerPage && autoPaused == paused) {
+      return
+    }
+    autoMode = mode
+    autoSeconds = secondsPerPage.coerceAtLeast(1)
+    autoPaused = paused
+    if (changed || (paused && (tracking || null != cornerFold || null != animation))) {
+      stopMotion()
+    }
+    if (changed) {
+      pageClock.reset()
+      switchLayout(settings.pageLayout(width > height, mode))
+    }
+    scheduleAuto()
+    invalidate()
+  }
+
+  private fun switchLayout(next: PageLayout) {
+    if (next == pageLayout) {
+      return
+    }
+    val data = window
+    if (columns != next.columns || null == data || aligning) {
+      reset()
+      return
+    }
+    // Changing between a sweep and a vertical scroll does not change the text layout.
+    // Keep the exact source offset, including anchors inside the first displayed line.
+    pageLayout = next
+    scroll = 0f
+    if (scrolling) {
+      val bottom = scrollLimit(data.contentHeight, pageHeight)
+      scroll = data.page.y(location.offset).coerceIn(0, bottom).toFloat()
+      request(data.page.start, false)
+    }
+  }
+
+  private fun scheduleAuto() {
+    removeCallbacks(autoFrame)
+    val now = SystemClock.uptimeMillis()
+    val data = window
+    // A fast reader may exhaust prefetched sheets before the worker refills the window.
+    val ready = null != autoMode && !autoPaused && visibleToUser && !aligning && null != data &&
+      (atEnd || if (scrolling) scroll < scrollLimit(data.contentHeight, pageHeight) else data.after.size >= columns)
+    pageClock.setRunning(now, ready, autoSeconds)
+    if (ready) {
+      if (settings.eink && !atEnd) {
+        postDelayed(autoFrame, pageClock.remainingMillis(now))
+      } else {
+        postOnAnimation(autoFrame)
+      }
+    }
+  }
+
+  private fun advanceAuto() {
+    val data = window ?: return
+    val mode = autoMode ?: return
+    if (autoPaused || !visibleToUser || aligning) {
+      return
+    }
+    if (atEnd) {
+      finishAuto()
+      return
+    }
+    val now = SystemClock.uptimeMillis()
+    val fraction = pageClock.fraction(now)
+    if (scrolling) {
+      pageClock.consume(now)
+      moveScroll((pageHeight * fraction).toFloat())
+    } else if (1.0 <= fraction) {
+      val target = data.after.getOrNull(columns - 1)
+      if (null != target) {
+        pageClock.consume(now)
+        promote(data, target)
+      }
+    } else if (!settings.eink) {
+      invalidate()
+    }
+    if (mode != autoMode || aligning || autoPaused) {
+      return
+    }
+    if (atEnd) {
+      finishAuto()
+    } else {
+      scheduleAuto()
+    }
+  }
+
+  private fun finishAuto() {
+    // The last lines may be in a second, short sheet when returning to paged reading.
+    val data = window
+    if (scrolling && Mode.SCROLL != settings.mode && atEnd && null != data && data.after.isNotEmpty()) {
+      scroll = 0f
+      promote(data, data.after.last())
+    }
+    setAutoReading(null, autoSeconds, false)
+    onAutoEnd()
+  }
+
+  private fun panes(data: Window, direction: Int): List<Sheet> = when {
+    0 > direction -> data.before.takeLast(columns)
+    0 < direction -> data.after.drop(columns - 1).take(columns)
+    else          -> listOf(data.page) + data.after.take(columns - 1)
+  }
+
+  fun turn(next: Boolean, animate: Boolean = true) = turnAt(next, animate, height * .5f)
+
+  private fun turnAt(next: Boolean, animate: Boolean, y: Float): Boolean {
+    val data = window ?: return false
+    if (null != animation || null != autoMode || null != cornerFold || aligning) {
+      return false
+    }
+    if (scrolling) {
+      val distance = (pageHeight * .85f).toInt() * if (next) 1 else -1
+      if (next && atEnd || !next && data.before.isEmpty() && 0f >= scroll) {
+        return false
+      }
+      if (animate && 0 < settings.duration) {
+        scroller.startScroll(0, 0, 0, distance, settings.duration)
+        lastScroll = 0
+        postInvalidateOnAnimation()
+      } else {
+        moveScroll(distance.toFloat())
+      }
+      return true
+    }
+    val target = panes(data, if (next) 1 else -1).firstOrNull() ?: return false
+    if (!animate || Mode.INSTANT == settings.mode || 0 == settings.duration) {
+      promote(data, target)
+    } else if (Mode.CURL == settings.mode) {
+      val corner = PageCorner.forTurn(next, y, height.toFloat())
+      val fold = createFold(corner, y)
+      cornerFold = fold
+      val lift = min(width * .4f, height * .18f)
+      animateTurn(1f, { fraction ->
+        fold.pull(2f * width * fraction, 4f * lift * fraction * (1f - fraction))
+      }) {
+        cornerFold = null
+        promote(data, target)
+      }
+    } else {
+      slide(if (next) -1f else 1f) { promote(data, target) }
+    }
+    return true
+  }
+
+  private fun promote(data: Window, target: Sheet) {
+    drag = 0f
+    // Display the cached destination on the final frame, without flashing the old page.
+    val cached = data.before + data.page + data.after
+    val index = cached.indexOf(target)
+    window = Window(cached.take(index).takeLast(2), target, cached.drop(index + 1).take(4))
+    request(target.start, false)
+    publish(target.start)
+    invalidate()
+  }
+
+  private fun createFold(corner: PageCorner, y: Float): CornerFold {
+    val straight = PageCorner.straight(y, height.toFloat())
+    return CornerFold(corner, width.toFloat(), height.toFloat(), straight)
+  }
+
+  private fun moveCorner(fold: CornerFold, x: Float, y: Float) {
+    fold.follow(gripX, x, y, dp)
+    invalidate()
+  }
+
+  private fun releaseCorner(fold: CornerFold, event: MotionEvent) {
+    val data = window
+    val released = MotionEvent.ACTION_UP == event.actionMasked
+    if (released) {
+      moveCorner(fold, event.x, event.y)
+    }
+    val travel = fold.corner.inward(event.x - gripX)
+    val commit = released && fold.corner.commits(travel, fold.width, velocityX, dp)
+    val target = if (commit && null != data) panes(data, fold.corner.direction).firstOrNull() else null
+    val startX = fold.reach
+    val startY = fold.lift
+    // The folded back must travel beyond the opposite edge before committing the position.
+    val end = if (null == target) 0f else 2f * fold.width
+    val remaining = abs(end - startX) / (2f * fold.width)
+    animateTurn(remaining, { fraction ->
+      fold.pull(startX + (end - startX) * fraction, startY * (1f - fraction))
+    }) {
+      cornerFold = null
+      if (null != target && null != data) {
+        promote(data, target)
+      }
+      invalidate()
+    }
+  }
+
+  private fun slide(end: Float, done: () -> Unit = {}) {
+    val start = drag
+    animateTurn(abs(end - start), { fraction -> drag = start + (end - start) * fraction }, done)
+  }
+
+  private fun animateTurn(remaining: Float, update: (Float) -> Unit, done: () -> Unit) {
+    if (0f == remaining || 0 == settings.duration) {
+      update(1f)
+      done()
+      invalidate()
+      return
+    }
+    val animator = ValueAnimator.ofFloat(0f, 1f)
+    animation = animator
+    animator.let {
+      it.duration = max(60L, (settings.duration * remaining).toLong())
+      it.interpolator = PathInterpolator(.2f, 0f, .1f, 1f)
+      it.addUpdateListener { value ->
+        update(value.animatedFraction)
+        invalidate()
+      }
+      it.addListener(object : android.animation.AnimatorListenerAdapter() {
+        override fun onAnimationCancel(animation: android.animation.Animator) {
+          this@ReaderView.animation = null
+        }
+
+        override fun onAnimationEnd(animation: android.animation.Animator) {
+          if (this@ReaderView.animation === animation) {
+            this@ReaderView.animation = null
+            done()
+          }
+        }
+      })
+      it.start()
+    }
+  }
+
+  private var lastScroll = 0
+
+  override fun computeScroll() {
+    if (scroller.computeScrollOffset()) {
+      val y = scroller.currY
+      moveScroll((y - lastScroll).toFloat())
+      lastScroll = y
+      postInvalidateOnAnimation()
+    }
+  }
+
+  private fun moveScroll(delta: Float) {
+    val old = window ?: return
+    val wasAtEnd = atEnd
+    var data = old
+    val bottom = scrollLimit(old.contentHeight, pageHeight).toFloat()
+    scroll = (scroll + delta).coerceAtMost(bottom)
+    while (0f > scroll && data.before.isNotEmpty()) {
+      val page = data.before.last()
+      data = Window(data.before.dropLast(1), page, listOf(data.page) + data.after)
+      scroll += page.height
+    }
+    while (scroll >= data.page.height && data.after.isNotEmpty()) {
+      scroll -= data.page.height
+      data = Window((data.before + data.page).takeLast(2), data.after.first(), data.after.drop(1))
+    }
+    scroll = scroll.coerceAtLeast(0f)
+    if (old !== data) {
+      window = data
+      request(data.page.start, false)
+    }
+    val first = scrollAnchor(location, data.page.start.chapter, data.page.lineStart(scroll), 0f <= delta)
+    if (location != first || wasAtEnd != atEnd) {
+      publish(first)
+    }
+    invalidate()
+  }
+
+  private fun background(canvas: Canvas) {
+    canvas.drawColor(settings.paper)
+    paper?.let { bitmap ->
+      rect.set(0, 0, width, height)
+      canvas.drawBitmap(bitmap, null, rect, null)
+    }
+  }
+
+  override fun onDraw(canvas: Canvas) {
+    val data = window
+    if (null == data) {
+      background(canvas)
+      return
+    }
+    val fold = cornerFold
+    when {
+      scrolling || AutoMode.COVER == autoMode     -> {
+        background(canvas)
+        canvas.save()
+        canvas.clipRect(0f, y0, width.toFloat(), y0 + pageHeight)
+        when {
+          scrolling                                    -> drawScroll(canvas, data)
+          !settings.eink && data.after.isNotEmpty()    -> drawSweep(canvas, data)
+          else                                         -> drawSheets(canvas, panes(data, 0))
+        }
+        canvas.restore()
+        decoration.draw(canvas, x0, x1, y0, y0 + pageHeight, height, batteryPercent)
+      }
+      null != fold                                -> {
+        drawPage(canvas, data, 0)
+        cornerRenderer.draw(canvas, fold, settings.paper) { drawPage(canvas, data, it) }
+      }
+      0f == drag || Mode.INSTANT == settings.mode -> drawPage(canvas, data, 0)
+      else                                        -> drawMovingPage(canvas, data)
+    }
+  }
+
+  private fun drawScroll(canvas: Canvas, data: Window) {
+    var y = y0 - scroll
+    for (index in 0..data.after.size) {
+      val sheet = if (0 == index) data.page else data.after[index - 1]
+      sheet.draw(canvas, x0, y, selected)
+      y += sheet.height
+      if (y >= y0 + pageHeight) {
+        break
+      }
+    }
+  }
+
+  private fun drawMovingPage(canvas: Canvas, data: Window) {
+    val forward = 0f > drag
+    val dx = drag * width
+    if (Mode.SLIDE == settings.mode) {
+      val direction = if (forward) 1 else -1
+      drawPage(canvas, data, direction, dx + direction * width)
+      drawPage(canvas, data, 0, dx)
+      return
+    }
+    // Only the top sheet translates. The page underneath stays at its reading position.
+    val edge = if (forward) width + dx else dx
+    drawPage(canvas, data, if (forward) 1 else 0)
+    drawPage(canvas, data, if (forward) 0 else -1, edge - width)
+    cornerRenderer.cover(canvas, edge, height.toFloat())
+  }
+
+  private fun drawPage(canvas: Canvas, data: Window, direction: Int, shift: Float = 0f) {
+    canvas.save()
+    canvas.translate(shift, 0f)
+    canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
+    background(canvas)
+    canvas.save()
+    canvas.clipRect(0f, y0, width.toFloat(), y0 + pageHeight)
+    val pages = panes(data, direction)
+    drawSheets(canvas, pages)
+    canvas.restore()
+    val labels = if (0 == direction || pages.isEmpty()) decoration else previewFor(pages)
+    labels.draw(canvas, x0, x1, y0, y0 + pageHeight, height, batteryPercent)
+    canvas.restore()
+  }
+
+  private fun previewFor(pages: List<Sheet>): PageDecoration {
+    val start = pages.first().start
+    if (previewPosition != start) {
+      val chapter = source?.chapters?.getOrNull(start.chapter) ?: return decoration
+      preview.let {
+        it.updateHeading(chapter.title, x1 - x0, settings.ink, settings.eink)
+        it.updateProgress(if (endsBook(pages.last())) 100f else percentAt(start))
+        it.updateTime()
+      }
+      previewPosition = start
+    }
+    return preview
+  }
+
+  private fun drawSweep(canvas: Canvas, data: Window) {
+    val split = y0 + (pageHeight * pageClock.fraction(SystemClock.uptimeMillis())).toFloat()
+    // Both sheets stay at their own page origin. Only their clipping boundaries move.
+    canvas.save()
+    canvas.clipRect(0f, y0, width.toFloat(), split)
+    data.after.first().draw(canvas, x0, y0, null)
+    canvas.restore()
+    canvas.save()
+    canvas.clipRect(0f, split, width.toFloat(), y0 + pageHeight)
+    data.page.draw(canvas, x0, y0, null)
+    canvas.restore()
+    paint.apply {
+      this.shader = null
+      this.color = settings.ink
+      this.alpha = 128
+      this.strokeWidth = dp
+    }
+    canvas.drawLine(0f, split, width.toFloat(), split, paint)
+  }
+
+  private fun drawSheets(canvas: Canvas, pages: List<Sheet>) {
+    pages.forEachIndexed { index, sheet ->
+      sheet.draw(canvas, x0 + index * (columnWidth + 24 * dp), y0, selected)
+    }
+  }
+
+  private fun hit(x: Float, y: Float): Pair<Sheet, Int>? {
+    val data = window ?: return null
+    var top = y0 - scroll
+    val sheets = if (scrolling) listOf(data.page) + data.after else panes(data, 0)
+    for ((index, sheet) in sheets.withIndex()) {
+      val left = x0 + if (scrolling) 0f else index * (columnWidth + 24 * dp)
+      if (x in left..left + columnWidth && y in top..top + sheet.height) {
+        return sheet to sheet.at(x - left, y - top)
+      }
+      if (scrolling) {
+        top += sheet.height
+      }
+    }
+    return null
+  }
+
+  fun excerpt(): Selection? {
+    val sheet = window?.page ?: return null
+    return selection(sheet, location.offset, location.offset + 40)
+  }
+
+  private fun selection(sheet: Sheet, from: Int, to: Int): Selection {
+    val text = sheet.source.text
+    val start = min(from, to).coerceIn(0, text.length)
+    val end = max(from, to).coerceIn(start, text.length)
+    return Selection(sheet.start.copy(offset = start), end, text.substring(start, end))
+  }
+
+  private val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+    override fun onDown(e: MotionEvent): Boolean {
+      vertical = false
+      dragDirection = 0
+      light = false
+      selected = null
+      scroller.forceFinished(true)
+      return true
+    }
+
+    override fun onSingleTapUp(e: MotionEvent): Boolean {
+      val pair = hit(e.x, e.y)
+      if (null != pair) {
+        val link = pair.first.source.styles.firstOrNull { "link" == it.type && pair.second in it.start until it.end }
+        if (null != link) {
+          source?.link(link.value)?.let { jump(it) }
+          return true
+        }
+      }
+      when {
+        e.x < width * .3f -> turnAt(false, true, e.y)
+        e.x > width * .7f -> turnAt(true, true, e.y)
+        else              -> performClick()
+      }
+      return true
+    }
+
+    override fun onLongPress(e: MotionEvent) {
+      if (!tracking || !isAttachedToWindow) {
+        return
+      }
+      pendingCorner = null
+      val pair = hit(e.x, e.y) ?: return
+      selecting = pair
+      val text = pair.first.source.text
+      val end = text.indexOfAny(charArrayOf('。', '！', '？', '\n'), pair.second).takeIf { 0 <= it } ?: text.length
+      selected = selection(pair.first, pair.second, min(end + 1, pair.second + 80))
+      invalidate()
+      performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+    }
+
+    override fun onScroll(e1: MotionEvent?, e2: MotionEvent, distanceX: Float, distanceY: Float): Boolean {
+      if (null == e1) {
+        return false
+      }
+      val dx = e2.x - e1.x
+      val dy = e2.y - e1.y
+      val corner = pendingCorner
+      pendingCorner = null
+      if (0 == dragDirection && !vertical && null == cornerFold) {
+        val side = PageCorner.forTurn(0f > dx, e1.y, height.toFloat())
+        val fromCorner = null != corner && corner.startsFold(dx, dy)
+        val curl = Mode.CURL == settings.mode && side.startsFold(dx, dy) && e1.x >= width * .15f
+        vertical = !fromCorner && !curl && abs(dy) > abs(dx)
+        light = vertical && e1.x < width * .15f
+        if (!vertical && !scrolling && !aligning) {
+          val data = window
+          if (null == data || panes(data, side.direction).isEmpty()) {
+            // A reversal at the first or last page must not start a second turn.
+            vertical = true
+            return true
+          }
+          if (fromCorner || Mode.CURL == settings.mode) {
+            cornerFold = createFold(side, e1.y)
+          } else {
+            dragDirection = side.direction
+          }
+        }
+      }
+      val fold = cornerFold
+      when {
+        light              -> onLight(distanceY / height)
+        scrolling          -> moveScroll(distanceY)
+        null != fold       -> moveCorner(fold, e2.x, e2.y)
+        0 != dragDirection -> {
+          val progress = (-dragDirection * dx / width).coerceIn(0f, 1f)
+          drag = -dragDirection * progress
+          invalidate()
+        }
+      }
+      return true
+    }
+
+    override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+      if (null != cornerFold || 0 != dragDirection) {
+        this@ReaderView.velocityX = velocityX
+      } else if (scrolling && !light) {
+        lastScroll = 0
+        scroller.fling(0, 0, 0, -velocityY.toInt(), 0, 0, -pageHeight * 4, pageHeight * 4)
+        postInvalidateOnAnimation()
+      }
+      return true
+    }
+  })
+
+  override fun performClick(): Boolean {
+    super.performClick()
+    onMenu()
+    return true
+  }
+
+  override fun onTouchEvent(event: MotionEvent): Boolean {
+    if (null != animation) {
+      return true
+    }
+    if (MotionEvent.ACTION_DOWN == event.actionMasked) {
+      onInteraction()
+    }
+    if (null != autoMode) {
+      return super.onTouchEvent(event)
+    }
+    if (MotionEvent.ACTION_DOWN == event.actionMasked) {
+      tracking = true
+      gripX = event.x
+      velocityX = 0f
+      pendingCorner = if (aligning) null else PageCorner.hit(gripX, event.y, width.toFloat(), height.toFloat(), dp, settings.mode, settings.eink)
+      // A long hold on the blank corner can still start a drag. Keep text selection on the body.
+      val overText = null != pendingCorner && gripX in x0..x1 && event.y in y0..(y0 + pageHeight) && null != hit(gripX, event.y)
+      detector.setIsLongpressEnabled(null == pendingCorner || overText)
+    }
+    if (!tracking) {
+      return true
+    }
+    if (MotionEvent.ACTION_POINTER_DOWN == event.actionMasked && !scrolling) {
+      val cancel = MotionEvent.obtain(event)
+      cancel.action = MotionEvent.ACTION_CANCEL
+      detector.onTouchEvent(cancel)
+      cancel.recycle()
+      stopMotion()
+      invalidate()
+      return true
+    }
+    detector.onTouchEvent(event)
+    val anchor = selecting
+    if (null != anchor && MotionEvent.ACTION_MOVE == event.actionMasked) {
+      hit(event.x, event.y)?.let { (sheet, end) ->
+        if (sheet === anchor.first && end != anchor.second) {
+          selected = selection(sheet, anchor.second, end)
+          invalidate()
+        }
+      }
+    }
+    if (MotionEvent.ACTION_UP == event.actionMasked || MotionEvent.ACTION_CANCEL == event.actionMasked) {
+      tracking = false
+      pendingCorner = null
+      cornerFold?.let {
+        releaseCorner(it, event)
+        return true
+      }
+      val commit = MotionEvent.ACTION_UP == event.actionMasked
+      if (null != anchor && commit) {
+        selected?.let(onSelection)
+      }
+      selecting = null
+      selected = null
+      invalidate()
+      if (null == animation && 0 != dragDirection) {
+        val next = 0 < dragDirection
+        val side = PageCorner.forTurn(next, event.y, height.toFloat())
+        val distance = side.inward(event.x - gripX)
+        dragDirection = 0
+        if (!commit || !side.commits(distance, width.toFloat(), velocityX, dp) || !turn(next)) {
+          slide(0f)
+        }
+      }
+    }
+    return true
+  }
+}

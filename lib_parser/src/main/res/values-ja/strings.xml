@@ -1,0 +1,8 @@
+<resources>
+  <string name="parse_encoding">文字コードを判別できません。手動で選択してください</string>
+  <string name="parse_too_many">章の数が上限を超えています</string>
+  <string name="parse_empty">読み取れる本文がありません</string>
+  <string name="parse_missing">EPUB のリソースがありません · %1$s</string>
+  <string name="parse_entry_size">EPUB 内のファイルが大きすぎます</string>
+  <string name="parse_book_size">展開後の EPUB が大きすぎます</string>
+</resources>

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.CAMERA" />
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
+  <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+  <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.TTS_SERVICE" />
+    </intent>
+  </queries>
+
+  <application
+    android:name=".App"
+    android:localeConfig="@xml/locales_config"
+    android:allowBackup="false"
+    android:icon="@drawable/reader_icon"
+    android:roundIcon="@drawable/reader_icon"
+    android:label="@string/app_name"
+    android:supportsRtl="true"
+    android:theme="@style/Theme.Reader"
+    android:enableOnBackInvokedCallback="true">
+    <activity
+      android:name=".modules.main.MainActivity"
+      android:exported="true"
+      android:launchMode="singleTask"
+      android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="content" />
+        <data android:mimeType="text/plain" />
+        <data android:mimeType="application/epub+zip" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+        <data android:mimeType="application/epub+zip" />
+      </intent-filter>
+    </activity>
+    <activity android:name=".modules.detail.BookDetailActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.reading.ReadingActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.reading.ContentsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.reading.SearchActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.scanner.ScannerActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.library.ArchiveActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.library.GroupBooksActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.history.HistoryActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.notes.NotesActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.statistics.StatisticsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.groups.GroupsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.settings.SettingsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.settings.ReadingSettingsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.settings.FontActivity" android:exported="false" />
+    <activity android:name=".modules.settings.LicensesActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.theme.ThemeActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.importing.ImportActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <activity android:name=".modules.transfer.TransferActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    <service android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
+      android:enabled="false" android:exported="false">
+      <meta-data android:name="autoStoreLocales" android:value="true" />
+    </service>
+    <service android:name=".modules.speech.SpeechService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+    <receiver android:name=".widgets.ReaderWidget" android:exported="false" android:label="@string/widget_title">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/reader_widget" />
+    </receiver>
+  </application>
+</manifest>

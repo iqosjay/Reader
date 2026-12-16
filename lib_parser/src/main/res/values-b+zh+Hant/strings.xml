@@ -1,0 +1,8 @@
+<resources>
+  <string name="parse_encoding">檔案編碼異常，請手動選擇編碼</string>
+  <string name="parse_too_many">目錄過長</string>
+  <string name="parse_empty">找不到可閱讀的內文</string>
+  <string name="parse_missing">EPUB 資源遺失：%1$s</string>
+  <string name="parse_entry_size">EPUB 單一資源過大</string>
+  <string name="parse_book_size">EPUB 解壓縮後過大</string>
+</resources>

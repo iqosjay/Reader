@@ -1,0 +1,54 @@
+package com.roy.android.reader.modules.transfer
+
+import android.content.Intent
+import android.os.Build
+import androidx.activity.result.contract.ActivityResultContracts
+import com.roy.android.reader.R
+import com.roy.android.reader.modules.library.Row
+import com.roy.android.reader.modules.library.RowsActivity
+import com.roy.android.reader.modules.scanner.ScannerActivity
+import com.roy.android.reader.repo
+
+class TransferActivity : RowsActivity<TransferViewModel>() {
+  override val model = TransferViewModel::class.java
+  override val heading = R.string.wifi_title
+
+  private val scanner = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+    viewModel.scanning = false
+  }
+
+  private val network = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    if (granted && !isFinishing) {
+      repo.transfer.start()
+    } else if (!granted) {
+      repo.notice(getString(R.string.network_denied))
+    }
+  }
+
+  override suspend fun perform(row: Row, long: Boolean) {
+    when (row.key) {
+      "scan"       -> if (repo.transfer.status.value.startsWith("http://") && !viewModel.scanning) {
+        viewModel.scanning = true
+        try {
+          scanner.launch(Intent(this, ScannerActivity::class.java))
+        } catch (x: Throwable) {
+          viewModel.scanning = false
+          throw x
+        }
+      }
+      "wifiToggle" -> when {
+        repo.transfer.status.value.isNotEmpty() -> repo.transfer.stop()
+        37 <= Build.VERSION.SDK_INT             -> network.launch("android.permission.ACCESS_LOCAL_NETWORK")
+        else                                    -> repo.transfer.start()
+      }
+    }
+  }
+
+  override fun onStop() {
+    // The scanner temporarily takes ownership while the browser waits for approval.
+    if (!isChangingConfigurations && (!viewModel.scanning || isFinishing)) {
+      repo.transfer.stop()
+    }
+    super.onStop()
+  }
+}

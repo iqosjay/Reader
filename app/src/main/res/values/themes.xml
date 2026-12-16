@@ -1,0 +1,37 @@
+<resources>
+  <style name="Base.Theme.Reader" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <item name="colorPrimary">@color/brand</item>
+    <item name="colorPrimaryVariant">@color/brand</item>
+    <item name="colorPrimaryDark">@color/brand</item>
+    <item name="colorOnPrimary">#000000</item>
+    <item name="colorSecondary">@color/secondary</item>
+    <item name="colorSecondaryVariant">?attr/colorSecondary</item>
+    <item name="colorOnSecondary">@color/on_secondary</item>
+    <item name="colorControlActivated">?attr/colorSecondary</item>
+    <item name="colorAccent">@color/secondary</item>
+    <item name="android:colorAccent">@color/secondary</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowBackground">@color/paper</item>
+    <item name="android:fontFamily">@font/noto_sc</item>
+    <item name="fontFamily">@font/noto_sc</item>
+    <item name="android:windowActivityTransitions">true</item>
+    <item name="android:windowContentTransitions">true</item>
+    <item name="android:windowActionModeOverlay">true</item>
+  </style>
+  <style name="Theme.Reader" parent="Base.Theme.Reader" />
+  <style name="Icon">
+    <item name="android:layout_width">48dp</item>
+    <item name="android:layout_height">48dp</item>
+    <item name="android:gravity">center</item>
+    <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+    <item name="android:fontFamily">@font/material_icons</item>
+    <item name="fontFamily">@font/material_icons</item>
+    <item name="android:textSize">24sp</item>
+    <item name="android:clickable">true</item>
+    <item name="android:focusable">true</item>
+  </style>
+  <style name="Tool" parent="Icon">
+    <item name="android:layout_width">0dp</item>
+    <item name="android:layout_weight">1</item>
+  </style>
+</resources>

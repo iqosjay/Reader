@@ -1,0 +1,5 @@
+<resources>
+  <string name="reader_layout_failed">ページのレイアウトに失敗しました</string>
+  <string name="reader_progress">%1$.2f%%</string>
+  <string name="reader_clock">%1$02d:%2$02d</string>
+</resources>

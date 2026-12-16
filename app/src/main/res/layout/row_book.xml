@@ -1,0 +1,29 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+  android:gravity="center_vertical" android:background="?attr/selectableItemBackground"
+  android:paddingStart="16dp" android:paddingEnd="4dp">
+  <com.roy.android.reader.widgets.BookCover android:id="@+id/cover" android:layout_width="56dp"
+    android:layout_height="84dp" android:layout_marginTop="10dp" android:layout_marginBottom="10dp" android:layout_marginEnd="16dp"
+    android:elevation="2dp" android:importantForAccessibility="no" />
+  <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+    android:orientation="vertical" android:paddingTop="12dp">
+    <TextView android:id="@+id/label" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:textSize="18sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end" />
+    <TextView android:id="@+id/detail" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:layout_marginTop="4dp" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:gravity="center_vertical" android:layout_marginTop="8dp" android:orientation="horizontal">
+      <ProgressBar android:id="@+id/meter" style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="0dp" android:layout_weight="1" android:layout_height="4dp" android:max="100" />
+      <TextView android:id="@+id/percent" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:minWidth="44dp" android:gravity="end" android:textSize="12sp" />
+    </LinearLayout>
+    <View android:id="@+id/divider" android:layout_width="match_parent" android:layout_height="1dp"
+      android:layout_marginTop="16dp" android:background="?attr/colorControlNormal" android:alpha="0.16" />
+  </LinearLayout>
+  <TextView android:id="@+id/more" style="@style/Icon" android:text="@string/icon_more"
+    android:contentDescription="@string/book_options" />
+  <android.widget.CheckBox android:id="@+id/check_box" android:layout_width="32dp" android:layout_height="48dp"
+    android:layout_marginStart="8dp" android:layout_marginEnd="8dp" android:gravity="center" android:visibility="gone"
+    android:clickable="false" android:focusable="false" android:importantForAccessibility="no" android:saveEnabled="false" />
+</LinearLayout>
