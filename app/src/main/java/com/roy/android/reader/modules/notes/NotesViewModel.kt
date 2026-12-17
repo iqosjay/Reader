@@ -8,10 +8,14 @@ import com.roy.android.reader.data.Repository
 import com.roy.android.reader.database.Mark
 import com.roy.android.reader.modules.library.ListViewModel
 import com.roy.android.reader.modules.library.Row
+import com.roy.android.reader.parser.ChapterIndex
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -100,8 +104,10 @@ class NotesViewModel : ListViewModel() {
     }
   }
 
-  override fun rows(repo: Repository, args: Bundle) =
-    combine(repo.db.library(), repo.db.annotations(), this.query) { books, marks, text ->
+  override fun rows(repo: Repository, args: Bundle): Flow<List<Row>> {
+    // Reuse each book's mapping across all marks and searches while this list is open.
+    val indices = mutableMapOf<String, ChapterIndex?>()
+    return combine(repo.db.library(), repo.db.annotations(), this.query) { books, marks, text ->
       val context = repo.strings
       val id = args.getString("book").orEmpty()
       val query = text.trim()
@@ -113,8 +119,14 @@ class NotesViewModel : ListViewModel() {
         val label = if (0 == mark.color) context.getString(R.string.bookmark) else if (mark.note.isBlank()) context.getString(R.string.highlight) else context.getString(R.string.notes)
         val name = catalog[mark.book]?.title.orEmpty()
         val title = mark.note.ifBlank { mark.excerpt }.trim()
-        val detail = context.getString(R.string.annotated_excerpt, label, name, mark.chapter + 1, mark.excerpt)
+        if (mark.book !in indices) {
+          currentCoroutineContext().ensureActive()
+          indices[mark.book] = repo.splitChapters(mark.book)
+        }
+        val ordinal = indices[mark.book]?.ordinal(mark.chapter)?.takeIf { 0 <= it } ?: mark.chapter
+        val detail = context.getString(R.string.annotated_excerpt, label, name, ordinal + 1, mark.excerpt)
         Row("mark:${mark.id}", title, detail, context.getString(R.string.icon_bookmark), color = mark.color.takeIf { 0 != it })
       }
     }
+  }
 }

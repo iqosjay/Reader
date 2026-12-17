@@ -9,11 +9,13 @@ import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.documentfile.provider.DocumentFile
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.MyLogger
 import com.roy.android.reader.database.Book
 import com.roy.android.reader.database.Library
 import com.roy.android.reader.database.Options
 import com.roy.android.reader.database.Settings
 import com.roy.android.reader.modules.transfer.Transfer
+import com.roy.android.reader.parser.ChapterIndex
 import com.roy.android.reader.parser.LocalNovel
 import com.roy.android.reader.parser.ParseFailure
 import com.roy.android.reader.parser.parseNovel
@@ -121,6 +123,18 @@ class Repository(val app: Application) {
     if (!epub && 0 == index) strings.getString(R.string.main_text) else strings.getString(R.string.chapter_number, index + 1)
   }
 
+  // Details and notes must remain accessible even when the text index needs rebuilding.
+  internal fun splitChapters(id: String): ChapterIndex? = try {
+    val source = novel(id)
+    source.chapterIndex.takeIf { it.starts.isNotEmpty() && it.starts.size < source.chapters.size }
+  } catch (x: Throwable) {
+    if (x is CancellationException || x is Error) {
+      throw x
+    }
+    MyLogger.warn("Repository", "Unable to read the chapter index. Using stored section numbers.", x)
+    null
+  }
+
   fun errorText(x: Throwable, fallback: Int): String = when (x) {
     is ParseFailure                           -> strings.getString(x.messageId, x.detail)
     is java.util.regex.PatternSyntaxException -> strings.getString(R.string.bad_pattern)
@@ -152,6 +166,7 @@ class Repository(val app: Application) {
           notice(strings.getString(R.string.task_cancelled))
           throw x
         }
+        MyLogger.error("Repository", "Library operation failed", x)
         notice(errorText(x, R.string.operation_failed))
       } finally {
         task.value = null

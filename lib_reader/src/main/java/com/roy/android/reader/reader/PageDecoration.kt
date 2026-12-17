@@ -2,8 +2,10 @@ package com.roy.android.reader.reader
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.Shader
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.TypedValue
@@ -21,6 +23,18 @@ internal class PageDecoration(private val context: Context) {
   private val baseline = -(text.ascent() + text.descent()) / 2f
   private val lineHeight = text.descent() - text.ascent()
   val margin = max(32f * dp, lineHeight + 16f * dp)
+  val halfGutter = 12f * dp
+  // The crease darkens the existing grain. The two soft highlights keep it visible on black paper too.
+  private val spine by lazy(LazyThreadSafetyMode.NONE) {
+    Paint(Paint.DITHER_FLAG).apply {
+      this.shader = LinearGradient(
+        0f, 0f, halfGutter, 0f,
+        intArrayOf(0x64000000, 0x42000000, 0x2b000000, 0x14000000, 0, 0x00ffffff, 0x14ffffff, 0x00ffffff),
+        floatArrayOf(0f, .04f, .11f, .26f, .49f, .5f, .67f, 1f),
+        Shader.TileMode.MIRROR
+      )
+    }
+  }
   private var heading = ""
   private var progress = context.getString(R.string.reader_progress, 0f)
   private var time = ""
@@ -44,6 +58,13 @@ internal class PageDecoration(private val context: Context) {
   fun updateTime() {
     val now = Calendar.getInstance()
     time = context.getString(R.string.reader_clock, now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE))
+  }
+
+  fun drawSpine(canvas: Canvas, center: Float, height: Float) {
+    canvas.save()
+    canvas.translate(center, 0f)
+    canvas.drawRect(-halfGutter, 0f, halfGutter, height, spine)
+    canvas.restore()
   }
 
   fun draw(canvas: Canvas, left: Float, right: Float, top: Float, bottom: Float, viewport: Rect, charge: Int) {

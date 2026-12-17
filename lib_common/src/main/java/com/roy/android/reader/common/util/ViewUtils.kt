@@ -23,7 +23,7 @@ import java.util.WeakHashMap
 import kotlin.math.abs
 
 object ViewUtils {
-  const val CLICK_INTERVAL = 600L
+  const val CLICK_INTERVAL = 200L
   private const val DEFAULT_DURATION = 600L
   private const val DEFAULT_STYLE_ANIMATION_DURATION = 180L
 

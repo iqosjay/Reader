@@ -6,13 +6,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 data class Position(val chapter: Int = 0, val offset: Int = 0)
-data class Chapter(val title: String, val start: Long, val bytes: Int, val length: Int, val path: String)
+data class Chapter(val title: String, val start: Long, val bytes: Int, val length: Int, val path: String, val continuation: Boolean = false)
 data class Style(val start: Int, val end: Int, val type: String, val value: String = "")
 data class Section(val text: String, val styles: List<Style>)
 data class Metadata(val title: String, val author: String, val encoding: String, val chapters: Int)
 
 interface Novel {
   val chapters: List<Chapter>
+  val chapterIndex: ChapterIndex get() = ChapterIndex(chapters)
   fun read(index: Int): Section
   fun link(target: String): Position?
   fun image(key: String): File?
@@ -25,13 +26,67 @@ class LocalNovel(
   fallback: (Int, Boolean) -> String = { index, _ -> (index + 1).toString() }
 ) : Novel {
   private val data = JSONObject(File(directory, "index.json").readText())
-  override val chapters: List<Chapter> = data.getJSONArray("chapters").let { array ->
-    List(array.length()) { index ->
-      val row = array.getJSONArray(index)
-      val path = row.getString(4)
-      val title = row.getString(0).ifBlank { fallback(index, path.isNotEmpty()) }
-      Chapter(title, row.getLong(1), row.getInt(2), row.getInt(3), path)
+  override val chapters = readChapters(data.getJSONArray("chapters"), fallback)
+  override val chapterIndex = ChapterIndex(chapters)
+
+  private fun readChapters(rows: JSONArray, fallback: (Int, Boolean) -> String): List<Chapter> {
+    val input = lazy(LazyThreadSafetyMode.NONE) { RandomAccessFile(File(directory, "text"), "r") }
+    val sections = ArrayList<Chapter>(rows.length())
+    var first = 0
+    var ordinal = -1
+    try {
+      for (index in 0 until rows.length()) {
+        val row = rows.getJSONArray(index)
+        val part = Chapter(row.getString(0), row.getLong(1), row.getInt(2), row.getInt(3), row.getString(4))
+        val continuation = when {
+          0 == index       -> false
+          5 < row.length() -> row.getBoolean(5)
+          else             -> part.legacyContinuation(sections.last(), rows.getJSONArray(first).getString(0), index - first + 1, input)
+        }
+        if (continuation) {
+          sections.add(part.copy(title = sections[first].title, continuation = true))
+        } else {
+          first = index
+          ++ordinal
+          sections.add(if (part.title.isBlank()) part.copy(title = fallback(ordinal, part.path.isNotEmpty())) else part)
+        }
+      }
+    } finally {
+      if (input.isInitialized()) {
+        input.value.close()
+      }
     }
+    return sections
+  }
+
+  private fun Chapter.legacyContinuation(previous: Chapter, original: String, part: Int, input: Lazy<RandomAccessFile>): Boolean {
+    // EPUB split at a newline in the second half. TXT buffered at most one more 8,193-unit line.
+    val minimum = if (path.isEmpty()) 24000 - 8193 else 12001
+    if (previous.path != path || start != previous.start + previous.bytes || previous.length !in minimum..24000) {
+      return false
+    }
+    if (original.isBlank()) {
+      return path.isNotEmpty() && title.isBlank()
+    }
+    if (title != "$original · $part".take(150)) {
+      return false
+    }
+    if (path.isNotEmpty()) {
+      return true
+    }
+    // Legacy TXT kept real headings in the body. Inspect only a candidate's first line
+    // so an author's own " · 2" survives even after a long chapter with a matching title.
+    val heading = title.toByteArray()
+    if (bytes < heading.size) {
+      return true
+    }
+    val expected = if (bytes == heading.size) heading else heading + '\n'.code.toByte()
+    val prefix = ByteArray(expected.size)
+    input.value.let {
+      it.seek(start)
+      it.readFully(prefix)
+    }
+    return !prefix.contentEquals(expected)
   }
 
   override fun read(index: Int): Section {
@@ -78,7 +133,7 @@ internal class BookWriter(val directory: File) : AutoCloseable {
   private var bytes = 0L
   val count get() = chapters.length()
 
-  fun add(title: String, body: String, path: String = "", styles: List<Style> = emptyList()) {
+  fun add(title: String, body: String, path: String = "", styles: List<Style> = emptyList(), continuation: Boolean = false) {
     if (body.isBlank()) {
       return
     }
@@ -97,7 +152,7 @@ internal class BookWriter(val directory: File) : AutoCloseable {
       }
       File(directory, "$count.json").writeText(spans.toString())
     }
-    chapters.put(JSONArray().put(title.take(150)).put(bytes).put(content.size).put(body.length).put(path))
+    chapters.put(JSONArray().put(title.take(150)).put(bytes).put(content.size).put(body.length).put(path).put(continuation))
     output.write(content)
     bytes += content.size
   }

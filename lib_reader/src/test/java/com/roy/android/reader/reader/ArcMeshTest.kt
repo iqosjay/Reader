@@ -14,24 +14,55 @@ class ArcMeshTest {
   private fun y(column: Int, row: Int) = mesh.vertices[2 * (row * (columns + 1) + column) + 1]
 
   @Test
-  fun boundPageKeepsTheSpineFixedWhileTheFreeEdgeMoves() {
+  fun spreadRollCoversTheOppositePageBeforeTheFreeEdgeCrossesTheBinding() {
     val width = 600.5f
     val height = 720f
-    for (step in 0..100) {
-      val edge = step * width / 100f
-      mesh.project(width, height, edge, hinged = true)
-      for (row in 0..rows) {
-        assertEquals(0f, x(0, row), 0f)
-        assertEquals(height * row / rows, y(0, row), .001f)
-        assertEquals(edge, x(columns, row), 0f)
+    val arc = SpreadArc(width, .25f)
+    mesh.projectSpread(arc, height)
+    assertTrue(x(0, 0) < -.15f * width)
+    assertEquals(.5f * width, x(columns, 0), .001f)
+    val crest = (0..columns).minBy { y(it, 0) }
+    assertTrue(crest in 1 until columns)
+    assertTrue(y(crest, 0) < y(0, 0))
+    assertTrue(y(crest, 0) < y(columns, 0))
+    assertTrue(y(crest, rows) > y(columns, rows))
+
+    // The outgoing face still covers the opposite page at mid-turn.
+    mesh.projectSpread(SpreadArc(width, .5f), height)
+    assertTrue(x(0, 0) < -.4f * width)
+    assertEquals(0f, x(columns, 0), 0f)
+    val outerQuarter = x(columns, 0) - x(columns * 3 / 4, 0)
+    assertEquals(width * .25f, outerQuarter, .001f)
+  }
+
+  @Test
+  fun spreadRollStaysOrderedThroughTheSpineAndRetracesOnCancel() {
+    for (width in listOf(600.5f, 1188f, 1536f)) {
+      val height = 1080f
+      var previous = 0f
+      for (step in 0..100) {
+        val arc = SpreadArc(width, step / 100f)
+        mesh.projectSpread(arc, height)
+        assertEquals(arc.tangent, x(0, 0), .001f)
+        assertTrue(arc.tangent <= previous)
+        assertTrue(arc.tangent <= arc.edge)
+        previous = arc.tangent
+        for (row in 0..rows) {
+          assertEquals(arc.edge, x(columns, row), .001f)
+          for (column in 0..columns) {
+            if (0 < column) {
+              assertTrue(x(column - 1, row) <= x(column, row))
+            }
+            assertTrue(y(column, 0) <= 0f && y(column, rows) >= height)
+            assertEquals(height * .5f, y(column, rows / 2), .001f)
+          }
+        }
       }
-      for (column in 1..columns) {
-        assertTrue(x(column - 1, 0) <= x(column, 0))
-      }
-      if (0 < step && 100 > step) {
-        assertTrue(0f > y(columns, 0))
-        assertTrue(height < y(columns, rows))
-      }
+      mesh.projectSpread(SpreadArc(width, .2f), height)
+      val before = mesh.vertices.copyOf()
+      mesh.projectSpread(SpreadArc(width, .8f), height)
+      mesh.projectSpread(SpreadArc(width, .2f), height)
+      assertArrayEquals(before, mesh.vertices, 0f)
     }
   }
 
@@ -55,7 +86,7 @@ class ArcMeshTest {
   }
 
   @Test
-  fun spineHoldsWhileTheSheetBowsThenSlidesOffscreen() {
+  fun innerEdgeHoldsWhileTheSheetBowsThenSlidesOffscreen() {
     mesh.project(1000f, 2000f, 900f)
     assertEquals(0f, x(0, 0), .001f)
     assertTrue(y(columns / 4, 0) < y(0, 0))
@@ -70,7 +101,7 @@ class ArcMeshTest {
 
   @Test
   fun edgeTracksTheDragWithoutGapsOrInvertedText() {
-    for ((width, height) in listOf(1080f to 2376f, 2376f to 1080f, 1536f to 2048f)) {
+    for ((width, height) in listOf(1080f to 2376f, 2376f to 1080f, 1536f to 2048f, 600.5f to 720f)) {
       for (step in 0..100) {
         val edge = width * step / 100f
         mesh.project(width, height, edge)

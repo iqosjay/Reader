@@ -2,6 +2,7 @@ package com.roy.android.reader.modules.reading
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -75,37 +76,99 @@ class SpreadTurnTest {
     }
   }
 
+  @Test
+  fun arcPassesOverTheSpineAndUncoversItInBothDirections() = runBlocking(Dispatchers.Main) {
+    val ready = CompletableDeferred<Unit>()
+    val reader = ReaderView(InstrumentationRegistry.getInstrumentation().targetContext).apply {
+      layout(0, 0, 1201, 720)
+      this.onLocation = { ready.complete(Unit) }
+    }
+    val frame = Bitmap.createBitmap(reader.width, reader.height, Bitmap.Config.ARGB_8888)
+    val style = ReadingStyle(mode = Mode.ARC, spread = true, duration = 0, paper = Color.WHITE, ink = Color.WHITE)
+    try {
+      reader.bind(this, book, Position(2), style)
+      withTimeout(5.seconds) { ready.await() }
+      val canvas = Canvas(frame)
+      reader.draw(canvas)
+      val middle = frame.width / 2
+      val spine = IntArray(frame.height) { y -> frame.getPixel(middle, y) }
+      assertTrue("Missing center crease", Color.WHITE != spine[frame.height / 2])
+      for (forward in listOf(true, false)) {
+        val down = SystemClock.uptimeMillis()
+        reader.touch(down, MotionEvent.ACTION_DOWN, .95f, forward)
+        for (progress in listOf(.25f, .5f, .75f)) {
+          reader.touch(down, MotionEvent.ACTION_MOVE, .95f - progress, forward)
+          assertFalse("A key turn interrupted the drag", reader.turn(!forward))
+          frame.eraseColor(Color.MAGENTA)
+          reader.draw(canvas)
+          val center = IntArray(frame.height) { y -> frame.getPixel(middle, y) }
+          if (.25f == progress) {
+            assertTrue("Spine drawn through moving paper", center.all { 245 < Color.red(it) })
+          } else if (.75f == progress) {
+            assertArrayEquals("Spine failed to reappear", spine, center)
+          }
+          checkRoll(frame, forward, progress)
+        }
+        reader.touch(down, MotionEvent.ACTION_CANCEL, .20f, forward)
+        assertEquals(Position(2), reader.location)
+        reader.draw(canvas)
+        assertArrayEquals("Cancellation moved the spine", spine, IntArray(frame.height) { y -> frame.getPixel(middle, y) })
+      }
+    } finally {
+      reader.close()
+      frame.recycle()
+    }
+  }
+
+  private fun checkRoll(frame: Bitmap, forward: Boolean, progress: Float) {
+    val pixels = IntArray(frame.width)
+    for (y in listOf(frame.height / 12, frame.height / 2, frame.height * 11 / 12)) {
+      frame.getPixels(pixels, 0, pixels.size, 0, y, pixels.size, 1)
+      assertTrue("Gap under the leaf at y=$y", pixels.all { Color.red(it) == Color.green(it) })
+      if (!forward) {
+        pixels.reverse()
+      }
+      // At mid-turn the free edge reaches the center, while the bend already
+      // casts its own shadow well into the opposite half.
+      val bend = ((1f - progress) * frame.width * .5f).toInt()
+      val region = bend until bend + frame.width / 16
+      assertTrue("Missing roll across the spine at $progress", region.any { 235 > Color.red(pixels[it]) })
+      val edge = ((1f - progress) * frame.width).toInt()
+      assertTrue("Missing free edge at $progress", (edge..edge + 3).any { 240 > Color.red(pixels[it]) })
+    }
+  }
+
+  private fun ReaderView.touch(down: Long, action: Int, fraction: Float, forward: Boolean) {
+    val x = width * if (forward) fraction else 1f - fraction
+    val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, height * .5f, 0)
+    try {
+      assertTrue(dispatchTouchEvent(event))
+    } finally {
+      event.recycle()
+    }
+  }
+
   private fun ReaderView.drag(frame: Bitmap, mode: Mode, forward: Boolean, cancel: Boolean = false) {
     val down = SystemClock.uptimeMillis()
-    fun touch(action: Int, fraction: Float) {
-      val x = width * if (forward) fraction else 1f - fraction
-      val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, height * .5f, 0)
-      try {
-        assertTrue(dispatchTouchEvent(event))
-      } finally {
-        event.recycle()
-      }
-    }
-
     // Compare the actual paper across a strip, independent of glyph metrics and footer time.
     fun sample(): IntArray {
       draw(Canvas(frame))
       return IntArray(width).also { frame.getPixels(it, 0, width, 0, height / 2, width, 1) }
     }
     val before = sample()
-    touch(MotionEvent.ACTION_DOWN, .95f)
-    touch(MotionEvent.ACTION_MOVE, .80f)
+    touch(down, MotionEvent.ACTION_DOWN, .95f, forward)
+    touch(down, MotionEvent.ACTION_MOVE, .80f, forward)
     val during = sample()
     val start = if (forward) 0 else width * 3 / 4
     val end = start + width / 4
     assertFalse("No visible $mode drag", before.contentEquals(during))
     assertArrayEquals("Opposite leaf moved in $mode", before.copyOfRange(start, end), during.copyOfRange(start, end))
     if (cancel) {
-      touch(MotionEvent.ACTION_CANCEL, .80f)
+      touch(down, MotionEvent.ACTION_CANCEL, .80f, forward)
       assertArrayEquals("Cancellation changed $mode spread", before, sample())
     } else {
-      touch(MotionEvent.ACTION_MOVE, .25f)
-      touch(MotionEvent.ACTION_UP, .25f)
+      touch(down, MotionEvent.ACTION_MOVE, .25f, forward)
+      touch(down, MotionEvent.ACTION_UP, .25f, forward)
     }
   }
 }

@@ -72,7 +72,6 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   private var tracking = false
   private var dragDirection = 0
   private var vertical = false
-  private var light = false
   private var selection: TextSelection? = null
   val textSelection get() = selection?.value
   private var animation: ValueAnimator? = null
@@ -133,7 +132,6 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   var onLocation: (Position) -> Unit = {}
   var onBookmarkChanged: (Boolean) -> Unit = {}
   var onPaperChanged: (() -> Unit)? = null
-  var onLight: (Float) -> Unit = {}
   var onTextSelectionChanged: (Selection?, RectF?, RectF?) -> Unit = { _, _, _ -> }
   var onError: (String) -> Unit = {}
   var onInteraction: () -> Unit = {}
@@ -225,7 +223,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     x1 = viewport.right - min(safeWidth * .22f, settings.right * dp)
     // Asymmetric cutouts and side navigation must not move the gutter away from the spine.
     val outside = max(x0, width - x1)
-    pageLayout = settings.pageLayout(safeWidth > safeHeight && width * .5f > outside + 12f * dp, autoMode)
+    pageLayout = settings.pageLayout(safeWidth > safeHeight && width * .5f > outside + decoration.halfGutter, autoMode)
     if (2 == columns) {
       x0 = outside
       x1 = width - outside
@@ -233,7 +231,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     val top = min(safeHeight * .25f, max(decoration.margin, settings.top * dp))
     val bottom = min(safeHeight * .25f, max(decoration.margin, settings.bottom * dp))
     y0 = viewport.top + top
-    columnWidth = max(1, ((x1 - x0 - (columns - 1) * 24 * dp) / columns).toInt())
+    columnWidth = max(1, ((x1 - x0 - (columns - 1) * 2f * decoration.halfGutter) / columns).toInt())
     pageHeight = max(1, (safeHeight - top - bottom).toInt())
     engine = null
     window = null
@@ -462,7 +460,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
 
   private fun turnAt(next: Boolean, animate: Boolean, y: Float): Boolean {
     val data = window ?: return false
-    if (null != animation || null != autoMode || null != cornerFold || aligning) {
+    if (null != animation || null != autoMode || null != cornerFold || 0 != dragDirection || aligning) {
       return false
     }
     clearTextSelection()
@@ -668,8 +666,28 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     val data = window
     if (null == data) {
       background(canvas)
+      drawSpine(canvas)
       return
     }
+    drawPages(canvas, data)
+    selection?.draw(canvas, viewport) { lens ->
+      background(lens)
+      clipText(lens)
+      if (scrolling) {
+        drawScroll(lens, data)
+      } else {
+        drawSheets(lens, panes(data, 0))
+      }
+    }
+  }
+
+  private fun drawSpine(canvas: Canvas) {
+    if (2 == columns) {
+      decoration.drawSpine(canvas, width * .5f, height.toFloat())
+    }
+  }
+
+  private fun drawPages(canvas: Canvas, data: Window) {
     val fold = cornerFold
     val sweeping = AutoMode.COVER == autoMode && !settings.eink && data.after.isNotEmpty()
     when {
@@ -684,21 +702,21 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       sweeping                                    -> drawSweep(canvas, data)
       null != fold                                -> {
         drawPage(canvas, data, 0)
-        cornerRenderer.draw(canvas, fold, settings.paper, { background(canvas) }) { drawContent(canvas, data, it) }
+        drawSpine(canvas)
+        cornerRenderer.draw(canvas, fold, settings.paper, { background(canvas) }, { drawSpine(canvas) }) {
+          drawContent(canvas, data, it)
+        }
+        return
       }
       0f == drag || Mode.INSTANT == settings.mode -> drawPage(canvas, data, 0)
+      2 == columns && Mode.ARC == settings.mode   -> {
+        drawSpreadArc(canvas, data)
+        return
+      }
       2 == columns                                -> drawSpreadTurn(canvas, data)
       else                                        -> drawMovingPage(canvas, data)
     }
-    selection?.draw(canvas, viewport) { lens ->
-      background(lens)
-      clipText(lens)
-      if (scrolling) {
-        drawScroll(lens, data)
-      } else {
-        drawSheets(lens, panes(data, 0))
-      }
-    }
+    drawSpine(canvas)
   }
 
   private fun clipText(canvas: Canvas) {
@@ -745,39 +763,61 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     if (0f >= visible) {
       return
     }
-    val curved = Mode.ARC == settings.mode
     canvas.save()
     canvas.clipRect(min(spine, edge), 0f, max(spine, edge), h)
-    if (!curved || !drawArcLeaf(canvas, data, face, right, visible)) {
-      drawPage(canvas, data, face, side * (visible - spine))
-    }
+    drawPage(canvas, data, face, side * (visible - spine))
     canvas.restore()
     if (!slide) {
       canvas.save()
       canvas.translate(spine, 0f)
       canvas.scale(side, 1f)
-      cornerRenderer.cover(canvas, visible, spine, h, arc = curved)
+      cornerRenderer.cover(canvas, visible, spine, h)
       canvas.restore()
     }
   }
 
-  private fun drawArcLeaf(canvas: Canvas, data: Window, direction: Int, right: Boolean, visible: Float): Boolean {
+  private fun drawSpreadArc(canvas: Canvas, data: Window) {
     val spine = width * .5f
-    val pixels = (width + 1) / 2
-    val renderer = arcRenderer ?: ArcRenderer(pixels, height).also { arcRenderer = it }
-    // The mesh runs outwards from the spine. Mirror both canvas and capture on the left
-    // so the lettering stays readable, including on odd-width windows.
-    val scale = (if (right) spine else -spine) / pixels
+    val h = height.toFloat()
+    val forward = 0f > drag
+    val side = if (forward) 1f else -1f
+    val arc = SpreadArc(spine, abs(drag))
+
+    // The reverse of the turning sheet settles onto the other page behind its
+    // free edge. The crease belongs to this backing spread, never to the roll.
+    val split = spine + side * min(0f, arc.edge)
+    canvas.save()
+    canvas.clipRect(if (forward) 0f else split, 0f, if (forward) split else width.toFloat(), h)
+    drawPage(canvas, data, 0)
+    canvas.restore()
+    canvas.save()
+    canvas.clipRect(if (forward) split else 0f, 0f, if (forward) width.toFloat() else split, h)
+    drawPage(canvas, data, if (forward) 1 else -1)
+    canvas.restore()
+    drawSpine(canvas)
+    if (arc.tangent >= arc.edge) {
+      return
+    }
+
+    // Mirror both the capture and the projection so the letters stay upright.
+    val renderer = arcRenderer ?: ArcRenderer(spine, height).also { arcRenderer = it }
     canvas.save()
     canvas.translate(spine, 0f)
-    canvas.scale(scale, 1f)
-    val drawn = renderer.draw(canvas, visible / abs(scale), if (right) ArcFace.RIGHT else ArcFace.LEFT) {
-      it.scale(1f / scale, 1f)
+    canvas.scale(side, 1f)
+    val drawn = renderer.drawSpread(canvas, arc) {
+      it.scale(side, 1f)
       it.translate(-spine, 0f)
-      drawPage(it, data, direction)
+      drawPage(it, data, 0)
     }
+    if (!drawn) {
+      canvas.save()
+      canvas.clipRect(arc.tangent, 0f, arc.edge, h)
+      canvas.scale(side, 1f)
+      drawPage(canvas, data, 0, -spine - side * 2f * arc.travel)
+      canvas.restore()
+    }
+    cornerRenderer.shadeSpread(canvas, arc, h)
     canvas.restore()
-    return drawn
   }
 
   private fun drawMovingPage(canvas: Canvas, data: Window) {
@@ -797,7 +837,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       return
     }
     if (Mode.ARC == settings.mode && edge < width) {
-      val renderer = arcRenderer ?: ArcRenderer(width, height).also { arcRenderer = it }
+      val renderer = arcRenderer ?: ArcRenderer(width.toFloat(), height).also { arcRenderer = it }
       if (renderer.draw(canvas, edge) { drawPage(it, data, upper) }) {
         cornerRenderer.cover(canvas, edge, width.toFloat(), height.toFloat(), arc = true)
         return
@@ -991,7 +1031,6 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     override fun onDown(e: MotionEvent): Boolean {
       vertical = false
       dragDirection = 0
-      light = false
       scroller.forceFinished(true)
       return true
     }
@@ -1033,10 +1072,8 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       if (0 == dragDirection && !vertical && null == cornerFold) {
         val side = PageCorner.forTurn(0f > dx, e1.y, height.toFloat())
         val fromCorner = null != corner && corner.startsFold(dx, dy)
-        val brightnessZone = e1.x < viewport.left + viewport.width() * .15f
-        val curl = Mode.CURL == settings.mode && side.startsFold(dx, dy) && !brightnessZone
+        val curl = Mode.CURL == settings.mode && side.startsFold(dx, dy)
         vertical = !fromCorner && !curl && abs(dy) > abs(dx)
-        light = vertical && brightnessZone
         if (!vertical && !scrolling && !aligning) {
           val data = window
           if (null == data || panes(data, side.direction).isEmpty()) {
@@ -1053,7 +1090,6 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       }
       val fold = cornerFold
       when {
-        light              -> onLight(distanceY / height)
         scrolling          -> moveScroll(distanceY)
         null != fold       -> moveCorner(fold, e2.x, e2.y)
         0 != dragDirection -> {
@@ -1068,7 +1104,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
       if (null != cornerFold || 0 != dragDirection) {
         this@ReaderView.velocityX = velocityX
-      } else if (scrolling && !light) {
+      } else if (scrolling) {
         lastScroll = 0
         scroller.fling(0, 0, 0, -velocityY.toInt(), 0, 0, -pageHeight * 4, pageHeight * 4)
         postInvalidateOnAnimation()
@@ -1121,12 +1157,14 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       invalidate()
       return true
     }
+    // A tap can start a new CURL inside the detector. Only finish a fold the finger was already dragging.
+    val draggedFold = cornerFold
     detector.onTouchEvent(event)
     if (MotionEvent.ACTION_UP == event.actionMasked || MotionEvent.ACTION_CANCEL == event.actionMasked) {
       tracking = false
       pendingCorner = null
-      cornerFold?.let {
-        releaseCorner(it, event)
+      if (null != draggedFold && draggedFold === cornerFold) {
+        releaseCorner(draggedFold, event)
         return true
       }
       val commit = MotionEvent.ACTION_UP == event.actionMasked

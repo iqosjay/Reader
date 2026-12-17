@@ -78,7 +78,7 @@ internal class FloatingMenu(private val binding: ActivityMainBinding, owner: Lif
       views.menuFab.let {
         it.addOnShowAnimationListener(fabListener)
         it.addOnHideAnimationListener(fabListener)
-        it.setClickAction { setExpanded(!expanded) }
+        it.setClickAction(1L) { setExpanded(!expanded) }
       }
       views.menuScrim.setClickAction { collapse() }
     }

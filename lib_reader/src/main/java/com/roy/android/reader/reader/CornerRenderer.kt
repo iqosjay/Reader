@@ -121,6 +121,34 @@ internal class CornerRenderer(private val density: Float) {
       return
     }
     val span = if (arc) min(width * .13f, 60f * density) * (.6f + .4f * depth) else density * (4f + 14f * depth)
+    castEdge(canvas, edge, height, span, depth)
+  }
+
+  fun shadeSpread(canvas: Canvas, arc: SpreadArc, height: Float) {
+    val span = min(arc.width * .13f, 60f * density) * (.6f + .4f * arc.depth)
+    val bend = min(2f * arc.radius, arc.edge - arc.tangent)
+    if (0f >= bend) {
+      return
+    }
+    // Both the rounded leading edge and the free edge hover above the open book.
+    // Their shadows point away from each other and stay visible across the spine.
+    canvas.save()
+    canvas.scale(-1f, 1f)
+    castEdge(canvas, -arc.tangent, height, span, arc.depth)
+    canvas.restore()
+    castEdge(canvas, arc.edge, height, span, arc.depth)
+    canvas.save()
+    canvas.translate(arc.tangent, 0f)
+    canvas.scale(bend, 1f)
+    paint.let {
+      it.shader = roll
+      it.alpha = (255f * arc.depth).toInt()
+    }
+    canvas.drawRect(0f, 0f, 1f, height, paint)
+    canvas.restore()
+  }
+
+  private fun castEdge(canvas: Canvas, edge: Float, height: Float, span: Float, depth: Float) {
     canvas.save()
     canvas.translate(edge, 0f)
     // A glint on the top sheet keeps its edge visible against dark paper.
@@ -151,7 +179,7 @@ internal class CornerRenderer(private val density: Float) {
     canvas.restore()
   }
 
-  inline fun draw(canvas: Canvas, fold: CornerFold, paper: Int, drawPaper: () -> Unit, drawContent: (Int) -> Unit) {
+  inline fun draw(canvas: Canvas, fold: CornerFold, paper: Int, drawPaper: () -> Unit, drawSpine: () -> Unit, drawContent: (Int) -> Unit) {
     if (.4f > fold.distance) {
       return
     }
@@ -159,6 +187,7 @@ internal class CornerRenderer(private val density: Float) {
     if (.4f > remaining) {
       drawPaper()
       drawContent(fold.corner.direction)
+      drawSpine()
       return
     }
     val depth = shadowDepth(fold.distance / (2f * fold.width))
@@ -175,6 +204,7 @@ internal class CornerRenderer(private val density: Float) {
     canvas.clipPath(exposed)
     drawPaper()
     drawContent(fold.corner.direction)
+    drawSpine()
     gradient(canvas, cast, fold.creaseX, fold.creaseY, -dx, -dy)
     canvas.restore()
 

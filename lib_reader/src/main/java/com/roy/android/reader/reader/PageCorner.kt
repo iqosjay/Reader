@@ -13,7 +13,6 @@ internal enum class PageCorner(val right: Boolean, val bottom: Boolean) {
   val direction get() = if (right) 1 else -1
   fun inward(dx: Float) = if (right) -dx else dx
 
-  // Predominantly vertical motion on the left edge remains a brightness gesture.
   fun startsFold(dx: Float, dy: Float) = inward(dx) > .5f * abs(dy)
 
   fun commits(distance: Float, width: Float, velocityX: Float, density: Float): Boolean {

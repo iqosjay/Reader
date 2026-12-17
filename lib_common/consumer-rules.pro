@@ -1,4 +1,7 @@
 # JNI resolves the Java owner and method names through exported C symbols.
+-keep class com.roy.android.reader.common.util.MyLogger {
+  private static native boolean isNativeLogcatEnabled();
+}
 -keep class com.roy.android.reader.common.transfer.TransferServer {
   private native <methods>;
   private byte[] pair();

@@ -3,6 +3,7 @@ package com.roy.android.reader.modules.reading
 import androidx.lifecycle.viewModelScope
 import com.roy.android.reader.R
 import com.roy.android.reader.common.BaseViewModel
+import com.roy.android.reader.common.util.MyLogger
 import com.roy.android.reader.data.Repository
 import com.roy.android.reader.data.UserMessage
 import com.roy.android.reader.database.Options
@@ -49,6 +50,7 @@ class ReadingViewModel : BaseViewModel() {
         if (x is CancellationException || x is Error) {
           throw x
         }
+        MyLogger.error("ReadingViewModel", "Unable to open book", x)
         repo.notice(repo.errorText(x, R.string.open_failed))
         failed.value = true
       } finally {

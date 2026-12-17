@@ -119,7 +119,6 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
     val eink = owner.repo.options.value.flag("eink")
     val adapter = pages ?: createPages(!eink)
     views.pager.setCurrentItem(adapter.contentsIndex, false)
-    adapter.chapters.current(chapter)
     layout.let {
       it.eink = eink
       it.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED, this)
@@ -158,17 +157,17 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
     val repo = owner.repo
     val model = ViewModelProvider(owner)[ReadingViewModel::class.java]
     // Reuse the reader's parsed index, which can contain tens of thousands of chapters.
-    val chapters = model.novel.filterNotNull().first().chapters
-    views.title.text = repo.db.find(book)?.title ?: resources.getString(R.string.contents)
+    val novel = model.novel.filterNotNull().first()
+    val chapters = novel.chapters
+    val index = novel.chapterIndex
     if (0 == adapter.chapters.rows.itemCount) {
       val rows = withContext(Dispatchers.Default) {
-        chapters.mapIndexed { index, entry -> CatalogRow(index, entry.title) }
+        index.starts.map { start -> CatalogRow(start, chapters[start].title) }
       }
-      adapter.chapters.let {
-        it.update(rows)
-        it.current(chapter)
-      }
+      adapter.chapters.update(rows)
     }
+    adapter.chapters.current(index.ordinal(chapter))
+    views.title.text = repo.db.find(book)?.title ?: resources.getString(R.string.contents)
     repo.db.marks(book).collect { marks ->
       val (bookmarks, thoughts) = withContext(Dispatchers.Default) {
         marks.map { mark ->

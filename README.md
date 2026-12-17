@@ -56,12 +56,13 @@ Reader 是一款 Android 离线小说阅读器，支持 **TXT 和无 DRM 的 EPU
 - 点正文中央打开菜单，点两侧翻页。长按文字选中一个字，拖动两端的手柄时可用放大镜微调选区。松开后可划线、写笔记、添加书签、复制或分享。点选区外或按返回取消选择。
 - 点顶部空心书签保存当前位置，点实心书签取消当前页的第一个书签。同一页还有其他书签时，图标保持实心。右上角菜单可搜索全文。
 - 在「书签与笔记」中左滑条目即可删除。底部提示会显示 5 秒倒计时，结束前可点按「撤销」恢复最近一次删除的条目。
-- 点进度条左右的图标切换到上一章或下一章。长按图标可查看当前语言的操作提示。
+- 点进度条左右的图标切换到上一章或下一章，长按可查看操作提示。长章节在目录中只显示一次。读到同一章的后半段时，打开目录仍会选中原章名，点「下一章」可直接跳到下一章。
 - 章首标题默认使用 30 sp，已手动设置的字号会保留。阅读时会把「第一章你好 GPT」显示为「第一章 你好 GPT」，书籍原文和标注位置保持不变。
 - 仿真翻页时，从页面上部或下部横拖会卷起对应页角，从中部横拖会出现竖直折页。覆盖翻页时，上层纸张连同页眉、正文和页脚一起移动，底下的页面保持原位。
 - 选择「弧面」后，从正文中部横拖，纸纹和文字会随上层书页一起弯曲，底页保持原位。仿真、覆盖、平移和弧面都可从四角向内拖出折页，拖回原处再松手可取消。
-- 横屏双页以屏幕中线为书脊。点右页向后翻一组，点左页回到上一组，点书脊附近打开菜单。翻到书末只剩一页时，右侧留空。
-- 点底部「目录」打开侧边抽屉，可切换书签、想法与划线、章节列表，长按标注可修改或删除。点正文或按返回可关闭抽屉。屏幕左侧上下滑动临时调亮度，亮度面板中的设置会保存。
+- 横屏双页下，书脊固定在屏幕正中。点右页翻到下一组，点左页回到上一组，点书脊附近打开菜单。选择「弧面」时，右页会卷起，越过书脊盖住左页，回翻时方向相反。翻到书末只剩一页时，右侧留空。
+- 点底部「目录」打开侧边抽屉，可切换书签、想法与划线、章节列表，长按标注可修改或删除。点正文或按返回可关闭抽屉。
+- 点正文中央，再点底部「亮度」，可选择跟随系统或手动调整阅读亮度。设置会自动保存。
 - 设置第一页可修改字号、字体、简繁转换、间距与背景。选择「字体」可导入本地字体并切回系统字体。在「更多背景」中可选择暖白、自定义颜色、导入本地图片，或还原进入面板时的配色与图片。
 - 点背景行第一格即可切换到羊皮纸，正文采用深棕色。纸纹延伸到状态栏和导航栏，展开阅读菜单时，上下工具栏沿用对应位置的纸纹。
 - 向左滑到设置第二页，可选择手动翻页效果、启动自动翻页或朗读、进入更多设置。净化规则每行一条，填写 `原文=>替换内容` 或单独填写要隐藏的文本。朗读使用设备上的离线语音包，可从此页或通知栏停止。
@@ -101,7 +102,7 @@ Copy-Item -LiteralPath .\app\build\outputs\apk\release\app-release.apk -Destinat
 Get-FileHash -LiteralPath .\app_1.0.0.apk -Algorithm SHA256
 ```
 
-当前下载包的 SHA-256 为 `BDFEB23CD5517875D10A4E87FDB39604F95946A06E280E8D55ECF4E7F6E09989`。
+当前下载包的 SHA-256 为 `6E316193E218434598EABCD8CE2BBDEF2BB8304D8AC7B81AC2FE6F375F16BC24`。
 
 Release 启用 R8 代码优化、混淆和资源缩减。排查崩溃时，请使用对应版本的 `mapping.txt` 还原堆栈。
 
@@ -116,14 +117,16 @@ Reader 使用 Kotlin、Java 和 Android 原生 View，界面遵循 Material Desi
 | 模块 | 负责内容 |
 | --- | --- |
 | app | App、MainActivity、业务页面、书库、偏好、备份、朗读、传书、桌面组件 |
-| lib_common | BaseActivity、Actionbar、RecyclerListView、EmptyView、基础适配器、SQLite JNI、基于 epoll 的传书服务 |
-| lib_parser | TXT 和 EPUB 解析、章节索引、按需读取 |
+| lib_common | BaseActivity、Actionbar、RecyclerListView、EmptyView、基础适配器、MyLogger、SQLite JNI、基于 epoll 的传书服务 |
+| lib_parser | TXT 和 EPUB 解析、原始章节与内部分段的索引、按需读取 |
 | lib_reader | 排版、正文绘制、翻页、手势、简繁字形转换 |
 | lib_theme | 配色、字体与对比度 |
 
 各功能页由 Android 原生 Activity 承载，只有书架 `MainActivity` 作为外部入口。`BaseActivity<VM, Binding>` 继承 `AppCompatActivity`，通过抽象属性 `layout` 和 `model` 绑定布局与 ViewModel。`ReaderActivity` 统一处理配色和语言，列表页复用 `ListActivity`。阅读页通过内嵌面板定位目录、书签和标注，通过 Activity Result 接收全文搜索返回的位置。
 
-`App.onCreate` 统一加载 `libreader.so`。新增的 C 或 C++ 文件加入 [CMakeLists.txt](lib_common/src/main/cpp/CMakeLists.txt) 中的 `reader` 目标。JNI 方法由 SQLiteDatabase、SQLiteStatement、SQLiteCursor 和 TransferServer 分别声明，相关混淆规则在 [consumer-rules.pro](lib_common/consumer-rules.pro) 中维护。
+`App.onCreate` 统一加载 `libreader.so`。新增的 C 或 C++ 文件加入 [CMakeLists.txt](lib_common/src/main/cpp/CMakeLists.txt) 中的 `reader` 目标。SQLiteDatabase、SQLiteStatement、SQLiteCursor、TransferServer 和 MyLogger 各自声明 JNI 方法，相关混淆规则在 [consumer-rules.pro](lib_common/consumer-rules.pro) 中维护。
+
+Java 和 Kotlin 通过 [MyLogger](lib_common/src/main/java/com/roy/android/reader/common/util/MyLogger.java) 输出日志，与 C++ 共用 CMake 的 `LOGCAT_ENABLED` 开关。`App` 加载原生库后读取一次开关。Debug 默认开启，传入 CMake 参数 `-DLOGCAT_ENABLED=OFF` 可关闭。Release 始终关闭这套日志输出。
 
 点书架右上角的三点菜单，选择「关于」查看当前版本。点作者邮箱可打开邮件应用并填好收件人，点 GitHub 地址可在浏览器中查看项目。进入「开源许可」后可按组件查看许可证名称和全文。SQLite 的版本、来源与校验信息见 [SOURCE.md](lib_common/src/main/cpp/third_party/sqlite/SOURCE.md)。
 
@@ -136,6 +139,7 @@ Reader 使用 Kotlin、Java 和 Android 原生 View，界面遵循 Material Desi
 - 在详情页修改书名和作者，确认书架列表和「最近阅读」卡片同步更新。检查长作者名是否单行省略、空书名是否有提示。
 - 切换应用语言和配色，检查重启后保留设置、四种语言下的显示，以及电子墨水屏模式下的动画降级。
 - 在飞行模式下，分别导入 UTF-8、UTF-16、GB18030、Big5、无分章长文、100 MB 以上 TXT 和含图片及内部跳转的 EPUB。检查章节顺序、重复文件、无效文件、存储不足和中途取消。
+- 在长章节的后半段添加书签，检查详情页目录和阅读抽屉是否选中同一章。切换上下章后，从书签返回并核对正文位置。
 - 分别检查仿真、覆盖、平移、弧面、连续滚动和无动画模式。验证跨章、拖动撤销、横屏双页、自动翻页和音量键翻页。切换羊皮纸，检查状态栏和导航栏区域的纸纹与翻页阴影是否连续。
 - 检查不同系统字号下的 A+ 和 A− 对齐。测试两页设置的滑动、目录抽屉开关、标签滑动、章节定位和长按标注。切换亮色、暗色、自定义纸张和护眼模式，检查状态栏图标及正文位置。
 - 分别开启覆盖和滚屏，检查暂停、调速、切后台、恢复、跨短章节和书末停止。确认退出后恢复原来的手动翻页模式和音量键行为。

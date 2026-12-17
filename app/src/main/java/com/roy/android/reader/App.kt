@@ -3,10 +3,11 @@ package com.roy.android.reader
 import android.app.Application
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
+import com.roy.android.reader.common.util.MyLogger
+import com.roy.android.reader.data.Repository
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import com.roy.android.reader.data.Repository
 
 val Context.repo: Repository get() = (applicationContext as App).repository
 
@@ -17,6 +18,7 @@ class App : Application() {
   override fun onCreate() {
     super.onCreate()
     System.loadLibrary("reader")
+    MyLogger.initialize()
     repository = Repository(this)
     repository.scope.launch {
       repository.options.map { it.number("night") }.distinctUntilChanged().collect { night ->

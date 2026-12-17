@@ -176,7 +176,7 @@ internal class EpubParser(private val file: File, private val writer: BookWriter
     }
     visit(root, 0)
     var offset = 0
-    var part = 1
+    val first = writer.count
     while (offset < text.length) {
       var end = (offset + 24000).coerceAtMost(text.length)
       if (end < text.length) {
@@ -189,9 +189,8 @@ internal class EpubParser(private val file: File, private val writer: BookWriter
       }
       val ranges = styles.filter { it.start < end && (offset < it.end || "anchor" == it.type && offset == it.start) }
         .map { it.copy(start = maxOf(0, it.start - offset), end = minOf(end, it.end) - offset) }
-      writer.add(if (1 == part || title.isBlank()) title else "$title · $part", text.substring(offset, end), path, ranges)
+      writer.add(title, text.substring(offset, end), path, ranges, continuation = first < writer.count)
       offset = end
-      ++part
     }
   }
 }

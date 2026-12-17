@@ -26,6 +26,7 @@ import com.roy.android.reader.common.util.ViewUtils
 import com.roy.android.reader.modules.main.MainActivity
 import com.roy.android.reader.modules.settings.SettingsActivity
 import com.roy.android.reader.modules.settings.palette
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -90,12 +91,33 @@ class ActivityNavigationTest {
   }
 
   @Test
+  fun mainFabCanReverseBeforeTheDefaultClickInterval() {
+    ActivityScenario.launch(MainActivity::class.java).use {
+      // Separate Espresso clicks can wait for the entire animation between taps.
+      onView(withId(R.id.menu_fab)).perform(object : ViewAction {
+        override fun getConstraints() = isDisplayed()
+        override fun getDescription() = "Reverse the import menu on the next frame"
+
+        override fun perform(controller: UiController, view: View) = view.run {
+          performClick()
+          assertEquals(resources.getString(R.string.close_menu), contentDescription)
+          controller.loopMainThreadForAtLeast(16L)
+          performClick()
+          assertEquals(resources.getString(R.string.open_menu), contentDescription)
+        }
+      })
+      onView(withId(R.id.menu_actions)).perform(awaitVisibility(false))
+      onView(withId(R.id.menu_scrim)).perform(awaitVisibility(false))
+    }
+  }
+
+  @Test
   fun importActionsCollapseAndOpenLocalImport() {
     ActivityScenario.launch(MainActivity::class.java).use {
       onView(withId(R.id.menu_fab)).perform(click())
       onView(withId(R.id.menu_network)).perform(awaitVisibility(true), click())
       onView(withId(R.id.menu_actions)).perform(awaitVisibility(false))
-      onView(withId(R.id.menu_fab)).perform(awaitClickInterval(), click())
+      onView(withId(R.id.menu_fab)).perform(click())
       onView(withId(R.id.menu_device)).perform(awaitVisibility(true), click())
       onView(withText(R.string.import_books)).check(matches(isDisplayed()))
       pressBack()

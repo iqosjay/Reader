@@ -45,12 +45,13 @@ internal suspend fun parseText(source: File, writer: BookWriter, name: String, e
   val title = Regex("""(?m)^\s*(?:书名[：:]\s*|《)([^》\r\n]{1,80})""").find(prefix)?.groupValues?.get(1) ?: name
   val author = Regex("""(?m)(?:作\s*者|著者)\s*[：:]\s*([^\r\n]{1,40})""").find(prefix)?.groupValues?.get(1).orEmpty()
   var section = ""
-  var part = 1
+  var continuation = false
   val body = StringBuilder()
   fun flush() {
     if (body.isNotEmpty()) {
-      writer.add(if (1 == part || section.isEmpty()) section else "$section · $part", body.toString().trimEnd())
-      ++part
+      writer.add(section, body.toString().trimEnd(), continuation = continuation)
+      // Without a heading, the numbered fallback sections are the only navigation available.
+      continuation = section.isNotEmpty()
       body.clear()
     }
   }
@@ -65,7 +66,7 @@ internal suspend fun parseText(source: File, writer: BookWriter, name: String, e
     if (100 >= value.length && matcher.containsMatchIn(value)) {
       flush()
       section = value
-      part = 1
+      continuation = false
     } else if (24000 < body.length + value.length) {
       flush()
     }

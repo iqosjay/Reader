@@ -25,7 +25,8 @@ class BookDetailViewModel : ListViewModel() {
     } else {
       context.getString(R.string.book_byline, fileSize, book.encoding)
     }
-    add(Row("#book", book.title, summary, book = book, color = book.coverColor(context)))
+    val count = repo.splitChapters(book.id)?.starts?.size ?: book.count
+    add(Row("#book", book.title, summary, book = book.copy(count = count), color = book.coverColor(context)))
     add(Row("read", context.getString(if (0L < book.updated) R.string.resume_reading else R.string.start_reading), icon = context.getString(R.string.icon_read)))
     add(Row("toc", context.getString(R.string.contents), icon = context.getString(R.string.icon_list)))
     add(Row("search", context.getString(R.string.full_search), icon = context.getString(R.string.icon_search)))

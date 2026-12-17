@@ -40,7 +40,6 @@ abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : Rea
   protected open val home = false
   protected open val searchHint = 0
   protected open val initiallySearching = false
-  protected open val firstItem = 0
   protected val args: Bundle by lazy { intent.extras ?: Bundle.EMPTY }
   protected val bookId get() = args.getString("book").orEmpty()
   protected open val pageTitle get() = getString(heading)
@@ -54,6 +53,7 @@ abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : Rea
   }
 
   protected open fun createAdapter() = RowAdapter(lifecycleScope, ::select)
+  protected open fun firstItem(rows: List<Row>) = 0
   protected open suspend fun perform(row: Row, long: Boolean) {}
   protected open fun onRows(rows: List<Row>) {}
 
@@ -134,8 +134,9 @@ abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : Rea
         // An unpopulated adapter is not an empty result until the first query completes.
         panel.list.isEmptyViewEnabled = true
         if (initial && rows.isNotEmpty()) {
-          if (0 < firstItem) {
-            manager.scrollToPositionWithOffset(firstItem.coerceIn(rows.indices), 0)
+          val first = firstItem(rows)
+          if (0 < first) {
+            manager.scrollToPositionWithOffset(first.coerceIn(rows.indices), 0)
           }
           initial = false
         }

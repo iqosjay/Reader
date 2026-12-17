@@ -46,6 +46,7 @@ class FullscreenPaperTest {
     edges: Rect,
     options: ReadingStyle = style,
     landscape: Boolean = false,
+    book: Novel = novel,
     check: (ReaderView, Bitmap) -> Unit
   ) {
     val ready = CompletableDeferred<Unit>()
@@ -58,13 +59,35 @@ class FullscreenPaperTest {
     }
     val frame = Bitmap.createBitmap(reader.width, reader.height, Bitmap.Config.ARGB_8888)
     try {
-      reader.bind(this, novel, Position(), options)
+      reader.bind(this, book, Position(), options)
       withTimeout(5.seconds) { ready.await() }
       reader.draw(Canvas(frame))
       check(reader, frame)
     } finally {
       reader.close()
       frame.recycle()
+    }
+  }
+
+  @Test
+  fun upwardSwipeAtTheLeftEdgeScrollsTheText() = runBlocking(Dispatchers.Main) {
+    val longBook = object : Novel by novel {
+      override val chapters = List(80) { novel.chapters.first() }
+    }
+    withReader(insets, style.copy(mode = Mode.SCROLL), book = longBook) { reader, _ ->
+      val down = SystemClock.uptimeMillis()
+      fun touch(action: Int, y: Float) {
+        val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, insets.left + 8f, y, 0)
+        try {
+          assertTrue(reader.dispatchTouchEvent(event))
+        } finally {
+          event.recycle()
+        }
+      }
+      touch(MotionEvent.ACTION_DOWN, reader.height * .8f)
+      touch(MotionEvent.ACTION_MOVE, reader.height * .2f)
+      assertTrue("Left edge consumed the scroll", Position() != reader.location)
+      touch(MotionEvent.ACTION_UP, reader.height * .2f)
     }
   }
 
@@ -81,6 +104,42 @@ class FullscreenPaperTest {
       frame.getPixels(actual, 0, 240, insets.left, insets.top, 240, 960)
       assertArrayEquals(reference, actual)
     }
+  }
+
+  @Test
+  fun spreadSpineStaysAtTheWindowCenterWithAsymmetricInsets() = runBlocking(Dispatchers.Main) {
+    // An odd window width puts the spine exactly at the center of a single pixel.
+    val edges = Rect(121, 48, 8, 24)
+    val modes = listOf(Mode.CURL, Mode.ARC, Mode.SLIDE, Mode.COVER, Mode.INSTANT)
+    val variants = modes.map { style.copy(mode = it) } + style.copy(eink = true) + style.copy(paper = Color.BLACK)
+    for (options in variants) {
+      withReader(edges, options.copy(ink = options.paper), landscape = true) { reader, frame ->
+        val center = frame.width / 2
+        val radius = 12f * reader.resources.displayMetrics.density + .5f
+        val row = IntArray(frame.width)
+        frame.getPixels(row, 0, frame.width, 0, frame.height / 2, frame.width, 1)
+        val left = row.indexOfFirst { options.paper != it }
+        val right = row.indexOfLast { options.paper != it }
+        assertTrue("Missing spine in ${options.mode}", left in 0 until center && right > center)
+        assertTrue("Spine outside gutter in ${options.mode}", center - left <= radius && right - center <= radius)
+        if (Color.WHITE == options.paper) {
+          assertEquals("Off-center fold in ${options.mode}", row.minOf { Color.red(it) }, Color.red(row[center]))
+        }
+      }
+    }
+  }
+
+  @Test
+  fun singlePageAndScrollingLayoutsHaveNoSpine() = runBlocking(Dispatchers.Main) {
+    val white = style.copy(ink = Color.WHITE)
+    val check = { _: ReaderView, frame: Bitmap ->
+      val row = IntArray(frame.width)
+      frame.getPixels(row, 0, frame.width, 0, frame.height / 2, frame.width, 1)
+      assertTrue("Unexpected spine", row.all { Color.WHITE == it })
+    }
+    withReader(insets, white, check = check)
+    withReader(insets, white.copy(spread = false), landscape = true, check = check)
+    withReader(insets, white.copy(mode = Mode.SCROLL), landscape = true, check = check)
   }
 
   @Test

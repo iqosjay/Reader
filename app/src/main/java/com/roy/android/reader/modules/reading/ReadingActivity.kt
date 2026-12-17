@@ -93,7 +93,6 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
   private var lastInteraction = 0L
   private var session = 0L
   private var lastSave = 0L
-  private var temporaryLight = -1f
   private var lightSetting: Int? = null
   private var paperColor: Int? = null
   private var immersive: Boolean? = null
@@ -155,7 +154,6 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
           lastInteraction = SystemClock.elapsedRealtime()
           updateAwake()
         }
-        view.onLight = ::changeLight
         view.onTextSelectionChanged = { selection, first, last ->
           backSelection.isEnabled = null != selection
           if (null == first || null == last) {
@@ -453,14 +451,8 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
     val level = options.setting("brightness")
     if (resumed && level != lightSetting) {
       lightSetting = level
-      temporaryLight = if (0 > level) -1f else level / 100f
-      brightness(temporaryLight)
+      brightness(if (0 > level) -1f else level / 100f)
     }
-  }
-
-  private fun changeLight(delta: Float) {
-    temporaryLight = ((if (0 > temporaryLight) .5f else temporaryLight) + delta).coerceIn(.04f, 1f)
-    brightness(temporaryLight)
   }
 
   private fun brightness(amount: Float) {
@@ -494,11 +486,9 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
   }
 
   private fun chapter(change: Int) {
-    val target = (viewModel.position?.chapter ?: 0) + change
     val source = viewModel.novel.value ?: return
-    if (target in source.chapters.indices) {
-      jump(Position(target))
-    }
+    val target = source.chapterIndex.adjacent(viewModel.position?.chapter ?: 0, change) ?: return
+    jump(Position(target))
   }
 
   private fun jump(position: Position) {
