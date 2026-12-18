@@ -32,6 +32,10 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
+private data class PageArea(val layout: PageLayout, val left: Float, val right: Float, val columnWidth: Int)
+private data class LayoutRequest(val area: PageArea, val jump: Boolean, val animate: Boolean = false)
+private data class ModeFrame(val area: PageArea, val data: Window, val scroll: Float, val engine: Typesetting?)
+
 class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) : View(context, attrs, style, res) {
   constructor(context: Context, attrs: AttributeSet?, style: Int) : this(context, attrs, style, 0)
   constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
@@ -53,13 +57,16 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   private val paperMatrix = Matrix()
   private val paperPaint = Paint(Paint.FILTER_BITMAP_FLAG)
   private val viewport = Rect()
-  private var pageLayout = PageLayout(false, 1)
-  private val columns get() = pageLayout.columns
-  private val scrolling get() = pageLayout.scrolling
-  private var columnWidth = 1
+  private var area = PageArea(PageLayout(false, 1), 0f, 0f, 1)
+  private var pendingLayout: LayoutRequest? = null
+  private var previousMode: ModeFrame? = null
+  private var modeFraction = 0f
+  private val columns get() = area.layout.columns
+  private val scrolling get() = area.layout.scrolling
+  private val columnWidth get() = area.columnWidth
   private var pageHeight = 1
-  private var x0 = 0f
-  private var x1 = 0f
+  private val x0 get() = area.left
+  private val x1 get() = area.right
   private var y0 = 0f
   private var scroll = 0f
   private var drag = 0f
@@ -84,7 +91,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   private var autoSeconds = 20
   private var autoPaused = false
   private var visibleToUser = false
-  private var aligning = false
+  private val aligning get() = null != pendingLayout
   private val autoFrame = Runnable { advanceAuto() }
   private val minute = object : Runnable {
     override fun run() {
@@ -115,7 +122,8 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       }
     }
 
-  val pageReady get() = null != window && !aligning
+  // During a width change the current frame still represents the active anchor and can be captured for closing.
+  val pageReady get() = null != window && !(pendingLayout?.jump ?: false)
 
   val atEnd: Boolean
     get() {
@@ -162,6 +170,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     pageClock.reset()
     load?.cancel()
     load = null
+    pendingLayout = null
     stopMotion()
     window = null
     bookmarks = BookmarkIndex(emptyList())
@@ -197,6 +206,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     scheduleAuto()
     load?.cancel()
     load = null
+    pendingLayout = null
     stopMotion()
     super.onDetachedFromWindow()
   }
@@ -212,26 +222,30 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     }
   }
 
+  private fun pageArea(): PageArea {
+    val safeWidth = viewport.width()
+    val left = viewport.left + min(safeWidth * .22f, settings.left * dp)
+    val right = viewport.right - min(safeWidth * .22f, settings.right * dp)
+    // Asymmetric cutouts and side navigation must not move the gutter away from the spine.
+    val outside = max(left, width - right)
+    val layout = settings.pageLayout(safeWidth > viewport.height() && width * .5f > outside + decoration.halfGutter, autoMode)
+    if (2 == layout.columns) {
+      val column = (width * .5f - outside - decoration.halfGutter).toInt()
+      return PageArea(layout, outside, width - outside, max(1, column))
+    }
+    return PageArea(layout, left, right, max(1, (right - left).toInt()))
+  }
+
   private fun reset() {
     if (null == source || viewport.isEmpty) {
       return
     }
     previewPosition = null
-    val safeWidth = viewport.width()
+    area = pageArea()
     val safeHeight = viewport.height()
-    x0 = viewport.left + min(safeWidth * .22f, settings.left * dp)
-    x1 = viewport.right - min(safeWidth * .22f, settings.right * dp)
-    // Asymmetric cutouts and side navigation must not move the gutter away from the spine.
-    val outside = max(x0, width - x1)
-    pageLayout = settings.pageLayout(safeWidth > safeHeight && width * .5f > outside + decoration.halfGutter, autoMode)
-    if (2 == columns) {
-      x0 = outside
-      x1 = width - outside
-    }
     val top = min(safeHeight * .25f, max(decoration.margin, settings.top * dp))
     val bottom = min(safeHeight * .25f, max(decoration.margin, settings.bottom * dp))
     y0 = viewport.top + top
-    columnWidth = max(1, ((x1 - x0 - (columns - 1) * 2f * decoration.halfGutter) / columns).toInt())
     pageHeight = max(1, (safeHeight - top - bottom).toInt())
     engine = null
     window = null
@@ -247,6 +261,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     scroller.forceFinished(true)
     animation?.cancel()
     animation = null
+    previousMode = null
     tracking = false
     dragDirection = 0
     pendingCorner = null
@@ -263,24 +278,27 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     }
     scroll = 0f
     location = position
-    aligning = true
-    scheduleAuto()
-    request(position, true)
+    request(position, LayoutRequest(pageArea(), jump = true))
   }
 
-  private fun request(position: Position, align: Boolean) {
+  private fun request(position: Position, layout: LayoutRequest? = null) {
     val book = source ?: return
     val config = settings
-    val oldEngine = engine
+    val target = layout?.area ?: area
+    val oldEngine = engine.takeIf { columnWidth == target.columnWidth }
     val cachedPaper = paper
     val app = context.applicationContext
-    val w = columnWidth
+    val w = target.columnWidth
     val h = pageHeight
-    val continuous = scrolling
+    val continuous = target.layout.scrolling
     if (0 >= width || 0 >= height) {
       return
     }
     load?.cancel()
+    pendingLayout = layout
+    if (null != layout) {
+      scheduleAuto()
+    }
     load = scope?.launch {
       try {
         val result = withContext(Dispatchers.Default) {
@@ -298,24 +316,21 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
             Triple(typesetter, typesetter.window(position, continuous), background)
           }
         }
+        val previous = if (null != layout && layout.animate) window?.let { ModeFrame(area, it, scroll, engine) } else null
         engine = result.first
         window = result.second
         if (paper !== result.third) {
           paper = result.third
           paper?.let { positionPaper(it) }
         }
-        if (align) {
-          aligning = false
-          scroll = if (scrolling) {
-            val bottom = scrollLimit(result.second.contentHeight, pageHeight)
-            result.second.page.y(position.offset).coerceIn(0, bottom).toFloat()
-          } else {
-            0f
-          }
-          updateHeading(position)
-          publish(position)
+        if (null != layout) {
+          pendingLayout = null
+          area = target
+          scroll = alignedScroll(result.second, position)
+          showLayout(previous)
+        } else {
+          updateBookmark()
         }
-        updateBookmark()
         scheduleAuto()
         invalidate()
       } catch (x: Throwable) {
@@ -324,7 +339,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
         }
         // A failed layout from an earlier mode must not stop its replacement.
         currentCoroutineContext().ensureActive()
-        aligning = false
+        pendingLayout = null
         if (null != autoMode) {
           finishAuto()
         }
@@ -346,6 +361,20 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     decoration.updateHeading(chapter.title, columnWidth.toFloat(), settings.ink, settings.eink)
   }
 
+  fun updateTurnMode(mode: Mode) {
+    if (settings.mode == mode) {
+      return
+    }
+    settings = settings.copy(mode = mode)
+    if (null != source && null == autoMode && !viewport.isEmpty) {
+      if (null == previousMode && (tracking || null != animation)) {
+        stopMotion()
+      }
+      switchLayout(animate = true)
+      invalidate()
+    }
+  }
+
   fun setAutoReading(mode: AutoMode?, secondsPerPage: Int, paused: Boolean) {
     val changed = autoMode != mode
     if (!changed && autoSeconds == secondsPerPage && autoPaused == paused) {
@@ -359,31 +388,74 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     }
     if (changed) {
       pageClock.reset()
-      switchLayout(settings.pageLayout(viewport.width() > viewport.height(), mode))
+      switchLayout(animate = false)
     }
     scheduleAuto()
     invalidate()
   }
 
-  private fun switchLayout(next: PageLayout) {
-    if (next == pageLayout) {
+  private fun alignedScroll(data: Window, position: Position): Float {
+    if (!scrolling) {
+      return 0f
+    }
+    val bottom = scrollLimit(data.contentHeight, pageHeight)
+    return data.page.y(position.offset).coerceIn(0, bottom).toFloat()
+  }
+
+  private fun showLayout(previous: ModeFrame?, start: Float = 0f) {
+    previewPosition = null
+    updateHeading(location)
+    if (null != previous) {
+      animateMode(previous, start)
+    }
+    publish(location)
+    updateBookmark()
+  }
+
+  private fun switchLayout(animate: Boolean) {
+    val next = pageArea()
+    val pending = pendingLayout
+    if (next == (pending?.area ?: area)) {
       return
     }
+    if (null != pending) {
+      if (pending.jump) {
+        jump(location)
+        return
+      }
+      // The user can return to the still-visible layout before the other width finishes.
+      load?.cancel()
+      pendingLayout = null
+      if (area == next) {
+        return
+      }
+    }
     val data = window
-    if (columns != next.columns || null == data || aligning) {
+    if (null == data) {
       reset()
       return
     }
-    // Changing between a sweep and a vertical scroll does not change the text layout.
-    // Keep the exact source offset, including anchors inside the first displayed line.
-    pageLayout = next
-    scroll = 0f
-    if (scrolling) {
-      val bottom = scrollLimit(data.contentHeight, pageHeight)
-      scroll = data.page.y(location.offset).coerceIn(0, bottom).toFloat()
-      request(data.page.start, false)
+    val reversing = previousMode?.takeIf { animate && it.area == next }
+    val previous = if (animate) ModeFrame(area, data, scroll, engine) else null
+    stopMotion()
+    if (null != reversing) {
+      // Both endpoints are still available during the blend. Swap them without reflowing again.
+      area = reversing.area
+      engine = reversing.engine
+      window = reversing.data
+      scroll = reversing.scroll
+      showLayout(previous, 1f - modeFraction)
+      return
     }
-    updateBookmark()
+    val needsMore = next.layout.scrolling && data.contentHeight - data.page.height < pageHeight && !endsBook(data.after.lastOrNull() ?: data.page)
+    if (columnWidth != next.columnWidth || needsMore) {
+      // Keep the visible sheets, paper and spine together until their replacement is ready.
+      request(location, LayoutRequest(next, jump = false, animate = animate))
+      return
+    }
+    area = next
+    scroll = alignedScroll(data, location)
+    showLayout(previous)
   }
 
   private fun scheduleAuto() {
@@ -505,7 +577,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     val cached = data.before + data.page + data.after
     val index = cached.indexOf(target)
     window = Window(cached.take(index).takeLast(2), target, cached.drop(index + 1).take(4))
-    request(target.start, false)
+    request(target.start)
     publish(target.start)
     updateBookmark()
     invalidate()
@@ -562,11 +634,36 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       invalidate()
       return
     }
+    animatePage(max(60L, (settings.duration * remaining).toLong()), PathInterpolator(.2f, 0f, .1f, 1f), update, done)
+  }
+
+  private fun animateMode(previous: ModeFrame, start: Float) {
+    if (1f <= start || !visibleToUser || !isAttachedToWindow || null != autoMode ||
+      settings.eink || 0 == settings.duration || !ReaderMotion.enabled(context)) {
+      return
+    }
+    if (previous.area.layout.columns != columns) {
+      val chapter = source?.chapters?.getOrNull(location.chapter) ?: return
+      preview.let {
+        it.updateHeading(chapter.title, previous.area.columnWidth.toFloat(), settings.ink, settings.eink)
+        it.updateProgress(readingPercent)
+        it.updateTime()
+      }
+    }
+    previousMode = previous
+    modeFraction = start
+    val duration = (ReaderMotion.MODE_DURATION * (1f - start)).toLong()
+    animatePage(duration, PathInterpolator(.4f, 0f, .2f, 1f), { modeFraction = start + (1f - start) * it }) {
+      previousMode = null
+    }
+  }
+
+  private fun animatePage(duration: Long, curve: PathInterpolator, update: (Float) -> Unit, done: () -> Unit) {
     val animator = ValueAnimator.ofFloat(0f, 1f)
     animation = animator
     animator.let {
-      it.duration = max(60L, (settings.duration * remaining).toLong())
-      it.interpolator = PathInterpolator(.2f, 0f, .1f, 1f)
+      it.duration = duration
+      it.interpolator = curve
       it.addUpdateListener { value ->
         update(value.animatedFraction)
         invalidate()
@@ -616,7 +713,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     scroll = scroll.coerceAtLeast(0f)
     if (old !== data) {
       window = data
-      request(data.page.start, false)
+      request(data.page.start)
     }
     val first = scrollAnchor(location, data.page.start.chapter, data.page.lineStart(scroll), 0f <= delta)
     if (location != first || wasAtEnd != atEnd) {
@@ -669,6 +766,10 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       drawSpine(canvas)
       return
     }
+    previousMode?.let {
+      drawModeChange(canvas, data, it)
+      return
+    }
     drawPages(canvas, data)
     selection?.draw(canvas, viewport) { lens ->
       background(lens)
@@ -679,6 +780,44 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
         drawSheets(lens, panes(data, 0))
       }
     }
+  }
+
+  private fun drawModeChange(canvas: Canvas, data: Window, previous: ModeFrame) {
+    val old = previous.area
+    if (old.layout.columns == columns) {
+      // Move the existing lines without publishing intermediate scroll positions.
+      val offset = previous.scroll + (scroll - previous.scroll) * modeFraction
+      val continuous = if (scrolling) modeFraction else 1f - modeFraction
+      val first = min(pageHeight, data.page.height)
+      val bottom = y0 + first + (pageHeight - first) * continuous
+      background(canvas)
+      canvas.save()
+      canvas.clipRect(viewport.left.toFloat(), y0, viewport.right.toFloat(), bottom)
+      drawScroll(canvas, data, x0, offset)
+      canvas.restore()
+      decoration.draw(canvas, x0, x1, y0, y0 + pageHeight, viewport, batteryPercent)
+      return
+    }
+
+    // Different line breaks cannot slide together. Blend the complete layouts, including the spine.
+    drawPages(canvas, data)
+    val alpha = (255f * (1f - modeFraction)).toInt()
+    canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), alpha)
+    background(canvas)
+    canvas.save()
+    clipText(canvas)
+    if (old.layout.scrolling) {
+      drawScroll(canvas, previous.data, old.left, previous.scroll)
+    } else {
+      previous.data.page.draw(canvas, old.left, y0, null)
+      previous.data.after.firstOrNull()?.draw(canvas, old.right - old.columnWidth, y0, null)
+    }
+    canvas.restore()
+    preview.draw(canvas, old.left, old.right, y0, y0 + pageHeight, viewport, batteryPercent)
+    if (2 == old.layout.columns) {
+      decoration.drawSpine(canvas, width * .5f, height.toFloat())
+    }
+    canvas.restore()
   }
 
   private fun drawSpine(canvas: Canvas) {
@@ -723,11 +862,11 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     canvas.clipRect(viewport.left.toFloat(), y0, viewport.right.toFloat(), y0 + pageHeight)
   }
 
-  private fun drawScroll(canvas: Canvas, data: Window) {
-    var y = y0 - scroll
+  private fun drawScroll(canvas: Canvas, data: Window, left: Float = x0, offset: Float = scroll) {
+    var y = y0 - offset
     for (index in 0..data.after.size) {
       val sheet = if (0 == index) data.page else data.after[index - 1]
-      sheet.draw(canvas, x0, y, textSelection, selection?.tint ?: 0)
+      sheet.draw(canvas, left, y, textSelection, selection?.tint ?: 0)
       y += sheet.height
       if (y >= y0 + pageHeight) {
         break
@@ -1116,7 +1255,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   override fun performClick(): Boolean = super.performClick()
 
   override fun onTouchEvent(event: MotionEvent): Boolean {
-    if (null != animation) {
+    if (null != animation || aligning) {
       return true
     }
     if (MotionEvent.ACTION_DOWN == event.actionMasked) {
@@ -1143,7 +1282,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       val safeHeight = viewport.height().toFloat()
       val x = (gripX - viewport.left).coerceIn(0f, safeWidth)
       val y = (event.y - viewport.top).coerceIn(0f, safeHeight)
-      pendingCorner = if (aligning) null else PageCorner.hit(x, y, safeWidth, safeHeight, dp, settings.mode, settings.eink)
+      pendingCorner = PageCorner.hit(x, y, safeWidth, safeHeight, dp, settings.mode, settings.eink)
       // A long hold on the blank corner can still start a drag. Keep text selection on the body.
       val overText = null != pendingCorner && gripX in x0..x1 && event.y in y0..(y0 + pageHeight) && null != hit(gripX, event.y)
       detector.setIsLongpressEnabled(null == pendingCorner || overText)

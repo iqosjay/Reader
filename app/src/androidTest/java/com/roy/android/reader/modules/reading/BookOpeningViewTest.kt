@@ -8,9 +8,13 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.view.View
+import android.view.ViewGroup
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.roy.android.reader.modules.about.AboutActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -19,6 +23,56 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BookOpeningViewTest {
+  @Test
+  fun backBeforePaginationKeepsTheShelfUntilStopAndFinishesOnce() {
+    ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+      scenario.onActivity { activity ->
+        val container = activity.window.findViewById<ViewGroup>(android.R.id.content)
+        val count = container.childCount
+        val bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        val shelf = BookFrames.Shelf(bitmap, bitmap, Rect(0, 0, 8, 8), container.width, container.height)
+        var closed = 0
+        BookTransition(activity).run {
+          play(shelf, { error("Unexpected opening completion") }) {
+            error("Pagination resumed after Back")
+          }
+          val overlay = container.getChildAt(count)
+          assertTrue(overlay is BookOpeningView)
+          assertTrue(reverseOpening { ++closed })
+          assertTrue(reverseOpening { ++closed })
+          onPause(activity)
+          assertEquals(1, closed)
+          assertTrue(returning)
+          assertSame(overlay, container.getChildAt(count))
+          onStop(activity)
+          assertEquals(count, container.childCount)
+          assertFalse(active)
+          assertFalse(reverseOpening { ++closed })
+          assertEquals(1, closed)
+        }
+      }
+    }
+  }
+
+  @Test
+  fun returnLeavesOnlyTheOriginalShelfAndItsShadow() {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    instrumentation.runOnMainSync {
+      val overlay = openingView(instrumentation.targetContext)
+      val frame = Bitmap.createBitmap(overlay.width, overlay.height, Bitmap.Config.ARGB_8888)
+      overlay.run {
+        setBackgroundColor(Color.BLUE)
+        render(.7f)
+        render(0f)
+        showShelf()
+        draw(Canvas(frame))
+        assertEquals(0f, elevation, 0f)
+      }
+      assertEquals(Color.BLUE, frame.getPixel(90, 215))
+      assertEquals(Color.BLUE, frame.getPixel(210, 260))
+    }
+  }
+
   @Test
   fun handoffIsBoundToTheBookAndConsumedOnce() {
     val instrumentation = InstrumentationRegistry.getInstrumentation()

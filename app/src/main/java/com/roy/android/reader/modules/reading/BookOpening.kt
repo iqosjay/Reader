@@ -1,11 +1,8 @@
 package com.roy.android.reader.modules.reading
 
-import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Rect
-import android.os.Build
-import android.provider.Settings
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -15,15 +12,21 @@ import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.modules.library.RowAdapter
 import com.roy.android.reader.modules.settings.readingStyle
 import com.roy.android.reader.reader.Mode
+import com.roy.android.reader.reader.ReaderMotion
 import com.roy.android.reader.reader.ReadingStyle
 import com.roy.android.reader.repo
 import com.roy.android.reader.widgets.BookCover
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToLong
 import kotlin.math.sin
 
 internal object OpeningMotion {
   const val DURATION = 670L
+
+  fun returnDuration(fraction: Float) = (DURATION * fraction.coerceIn(0f, 1f)).roundToLong()
+
+  fun returnFraction(from: Float, elapsed: Float) = from * (1f - elapsed)
 
   fun expansion(fraction: Float, closing: Boolean = false): Float {
     val time = if (closing) {
@@ -125,10 +128,7 @@ internal class BookOpening(private val host: AppCompatActivity, private val list
       if (style.eink || Mode.INSTANT == style.mode || 0 == style.duration) {
         return false
       }
-      if (Build.VERSION_CODES.O <= Build.VERSION.SDK_INT) {
-        return ValueAnimator.areAnimatorsEnabled()
-      }
-      return 0f < Settings.Global.getFloat(host.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+      return ReaderMotion.enabled(host)
     }
   }
 }

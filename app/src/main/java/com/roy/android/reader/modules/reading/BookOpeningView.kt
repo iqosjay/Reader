@@ -81,6 +81,14 @@ internal class BookOpeningView(context: Context, attrs: AttributeSet?, style: In
     invalidate()
   }
 
+  fun showShelf() {
+    // The shelf snapshot already contains the cover and its shadow.
+    page.setEmpty()
+    elevation = 0f
+    invalidateOutline()
+    invalidate()
+  }
+
   override fun onDraw(canvas: Canvas) {
     if (page.isEmpty) {
       return

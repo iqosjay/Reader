@@ -8,6 +8,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.roy.android.reader.common.BaseListAdapter
 import com.roy.android.reader.database.Options
+import com.roy.android.reader.modules.settings.turnMode
+import com.roy.android.reader.reader.Mode
 import com.roy.android.reader.theme.Palette
 
 internal data class SheetColors(val paper: Int, val ink: Int, val accent: Int) {
@@ -48,6 +50,8 @@ internal class ReadingSettingsAdapter(
 ) : BaseListAdapter<SettingsPage, ReadingSettingsAdapter.Holder>() {
   class Holder(view: ViewGroup) : RecyclerView.ViewHolder(view)
 
+  private var mode = Mode.COVER
+
   override fun key(data: SettingsPage) = data.index.toString()
   override fun getItemViewType(position: Int) = item(position).index
 
@@ -65,11 +69,34 @@ internal class ReadingSettingsAdapter(
     val data = item(position)
     when (val view = holder.itemView) {
       is TypographyPage -> view.render(data)
-      is PlaybackPage   -> view.render(data)
+      is PlaybackPage   -> view.render(data, mode)
     }
   }
 
-  fun render(options: Options, colors: SheetColors, speaking: Boolean) {
-    updateItems(listOf(SettingsPage(0, options, colors, speaking), SettingsPage(1, options, colors, speaking)))
+  override fun onBindViewHolder(holder: Holder, position: Int, payloads: MutableList<Any>) {
+    val view = holder.itemView
+    if (view is PlaybackPage && payloads.isNotEmpty() && payloads.all { it is Mode }) {
+      // Several taps can arrive before the next layout. Only the latest target matters.
+      view.selectMode(mode)
+    } else {
+      onBindViewHolder(holder, position)
+    }
+  }
+
+  /** Returns true when only the turn mode changed and the other panels can stay as they are. */
+  fun render(options: Options, colors: SheetColors, speaking: Boolean): Boolean {
+    // Keep the mode out of both page snapshots so its payload never replaces a page.
+    val next = options.turnMode
+    val changed = mode != next
+    mode = next
+    val playback = SettingsPage(1, Options(options.values - "mode"), colors, speaking)
+    if (1 < itemCount && item(1) == playback) {
+      if (changed) {
+        notifyItemChanged(1, next)
+      }
+      return changed
+    }
+    updateItems(listOf(playback.copy(index = 0), playback))
+    return false
   }
 }

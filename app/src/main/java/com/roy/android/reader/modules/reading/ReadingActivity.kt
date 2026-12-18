@@ -53,7 +53,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-private data class PageConfig(val style: ReadingStyle, val fontRevision: String, val textureRevision: String)
+private data class PageConfig(val style: ReadingStyle, val fontRevision: String, val textureRevision: String) {
+  fun sameTypesetting(other: PageConfig) = fontRevision == other.fontRevision && textureRevision == other.textureRevision &&
+    style.copy(mode = other.style.mode) == other.style
+}
 
 class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>() {
   override val layout = R.layout.activity_reading
@@ -163,8 +166,10 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
           }
         }
         view.onError = {
-          opening.cancel()
-          repo.notice(it)
+          if (!opening.returning && !isFinishing && !isDestroyed) {
+            opening.cancel()
+            repo.notice(it)
+          }
         }
       }
       position.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -225,7 +230,6 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
     }
   }
 
-  @Suppress("DEPRECATION")
   private fun closeBook() {
     if (isFinishing || isDestroyed) {
       return
@@ -234,13 +238,25 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
       finish()
       return
     }
+    // An interrupted opening closes in this window. Returning a page would play a second close.
+    if (opening.reverseOpening(::finishWithoutTransition)) {
+      return
+    }
     val style = repo.readingStyle(options)
-    if (!opening.active && !viewModel.failed.value && BookOpening.canAnimate(this, style)) {
+    if (!viewModel.failed.value && BookOpening.canAnimate(this, style)) {
       BookFrames.page(binding, style.paper)?.let { page ->
         val result = Intent().putExtra("book", id)
         BookFrames.put(result, page)
         setResult(RESULT_OK, result)
       }
+    }
+    finishWithoutTransition()
+  }
+
+  @Suppress("DEPRECATION")
+  private fun finishWithoutTransition() {
+    if (isFinishing || isDestroyed) {
+      return
     }
     if (Build.VERSION_CODES.UPSIDE_DOWN_CAKE <= Build.VERSION.SDK_INT) {
       overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
@@ -255,7 +271,9 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
     visible {
       launch {
         viewModel.failed.first { it }
-        finish()
+        if (!opening.returning) {
+          finish()
+        }
       }
       launch {
         repo.options.collect { prefs ->
@@ -300,11 +318,17 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
         combine(viewModel.novel.filterNotNull(), pages, highlights) { novel, page, marks ->
           novel to page.copy(style = page.style.copy(highlights = marks))
         }.collect { (novel, page) ->
-          if (boundNovel !== novel || boundConfig != page) {
+          val previous = boundConfig
+          if (boundNovel !== novel || previous != page) {
+            val modeOnly = boundNovel === novel && null != previous && previous.sameTypesetting(page)
             boundNovel = novel
             boundConfig = page
-            binding.reader.bind(lifecycleScope, novel, viewModel.position ?: Position(), page.style)
-            binding.position.progress = viewModel.percent()
+            if (modeOnly) {
+              binding.reader.updateTurnMode(page.style.mode)
+            } else {
+              binding.reader.bind(lifecycleScope, novel, viewModel.position ?: Position(), page.style)
+              binding.position.progress = viewModel.percent()
+            }
           }
         }
       }
@@ -472,7 +496,7 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
     if (resumed && (up || KeyEvent.KEYCODE_VOLUME_DOWN == event.keyCode)) {
       val automatic = null != controls.auto
       if (automatic || (!controls.paused && options.flag("volume", true))) {
-        if (KeyEvent.ACTION_DOWN == event.action) {
+        if (!opening.active && KeyEvent.ACTION_DOWN == event.action) {
           if (automatic) {
             panels.speed(up)
           } else {

@@ -209,7 +209,10 @@ internal class ReadingPanels(
       paint(scheme)
       dots()
     }
-    settings.render(o, scheme, speaking)
+    val onlyModeChanged = settings.render(o, scheme, speaking)
+    if (onlyModeChanged) {
+      return
+    }
     if (null != initialPage) {
       views.pages.setCurrentItem(initialPage, false)
     }

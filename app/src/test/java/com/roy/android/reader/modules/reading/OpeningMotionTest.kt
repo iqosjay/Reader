@@ -6,6 +6,23 @@ import org.junit.Test
 
 class OpeningMotionTest {
   @Test
+  fun interruptedOpeningRetracesOnlyTheElapsedTime() {
+    for (millis in 0L..OpeningMotion.DURATION) {
+      val from = millis.toFloat() / OpeningMotion.DURATION
+      val duration = OpeningMotion.returnDuration(from)
+      assertEquals(millis, duration)
+      if (0L < duration) {
+        for (step in 0L..duration) {
+          val elapsed = step.toFloat() / duration
+          val opening = (millis - step).toFloat() / OpeningMotion.DURATION
+          val returning = OpeningMotion.returnFraction(from, elapsed)
+          assertEquals(OpeningMotion.expansion(opening), OpeningMotion.expansion(returning), .000001f)
+        }
+      }
+    }
+  }
+
+  @Test
   fun closingRetracesOpeningFromFullPageToCover() {
     assertEquals(1f, OpeningMotion.expansion(0f, closing = true), 0f)
     assertEquals(0f, OpeningMotion.expansion(1f, closing = true), 0f)
