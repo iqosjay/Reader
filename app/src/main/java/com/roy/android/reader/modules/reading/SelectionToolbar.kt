@@ -53,12 +53,12 @@ class SelectionToolbar(context: Context, attrs: AttributeSet?, style: Int, res: 
     }
     val row = LinearLayout(context).apply {
       this.gravity = Gravity.CENTER_VERTICAL
-      setPaddingRelative(4.dpi, 0, 4.dpi, 0)
-      addView(action(R.id.selection_highlight, R.string.highlight, SelectionAction.HIGHLIGHT))
-      addView(action(R.id.selection_note, R.string.notes, SelectionAction.NOTE))
-      addView(action(R.id.selection_bookmark, R.string.bookmark, SelectionAction.BOOKMARK))
-      addView(action(R.id.selection_copy, R.string.selection_copy, SelectionAction.COPY))
-      addView(action(R.id.selection_share, R.string.selection_share, SelectionAction.SHARE))
+      this.setPaddingRelative(4.dpi, 0, 4.dpi, 0)
+      this.addView(action(R.id.selection_highlight, R.string.highlight, SelectionAction.HIGHLIGHT))
+      this.addView(action(R.id.selection_note, R.string.notes, SelectionAction.NOTE))
+      this.addView(action(R.id.selection_bookmark, R.string.bookmark, SelectionAction.BOOKMARK))
+      this.addView(action(R.id.selection_copy, R.string.selection_copy, SelectionAction.COPY))
+      this.addView(action(R.id.selection_share, R.string.selection_share, SelectionAction.SHARE))
     }
     actions.let {
       it.isHorizontalScrollBarEnabled = false
@@ -85,13 +85,13 @@ class SelectionToolbar(context: Context, attrs: AttributeSet?, style: Int, res: 
   fun show(first: RectF, last: RectF, eink: Boolean) {
     this.first.set(first)
     this.last.set(last)
-    paint.color = if (eink) Color.BLACK else 0xf2212121.toInt()
+    paint.color = if (eink) { Color.BLACK } else { 0xf2212121.toInt() }
     animate().cancel()
     actions.scrollTo(0, 0)
     visibility = VISIBLE
     requestLayout()
     invalidate()
-    alpha = if (eink) 1f else 0f
+    alpha = if (eink) { 1f } else { 0f }
     if (!eink) {
       animate().alpha(1f).setDuration(120L).setInterpolator(ease).start()
     }
@@ -134,11 +134,11 @@ class SelectionToolbar(context: Context, attrs: AttributeSet?, style: Int, res: 
 
     val inset = minOf(radius + tip, width * .5f)
     val center = (anchor - x).coerceIn(inset, width - inset)
-    val edge = if (placeAbove) height - tip.toFloat() else tip.toFloat()
+    val edge = if (placeAbove) { height - tip.toFloat() } else { tip.toFloat() }
     arrow.run {
       rewind()
       moveTo(center - tip, edge)
-      lineTo(center, if (placeAbove) height.toFloat() else 0f)
+      lineTo(center, if (placeAbove) { height.toFloat() } else { 0f })
       lineTo(center + tip, edge)
       close()
     }
@@ -146,8 +146,10 @@ class SelectionToolbar(context: Context, attrs: AttributeSet?, style: Int, res: 
 
   override fun onDraw(canvas: Canvas) {
     super.onDraw(canvas)
-    canvas.drawRoundRect(0f, tip.toFloat(), width.toFloat(), height - tip.toFloat(), radius, radius, paint)
-    canvas.drawPath(arrow, paint)
+    canvas.let {
+      it.drawRoundRect(0f, tip.toFloat(), width.toFloat(), height - tip.toFloat(), radius, radius, paint)
+      it.drawPath(arrow, paint)
+    }
   }
 
   override fun onDetachedFromWindow() {

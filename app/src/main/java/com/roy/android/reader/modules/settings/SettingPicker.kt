@@ -14,9 +14,9 @@ suspend fun AppCompatActivity.chooseSetting(key: String, owner: LifecycleOwner) 
     return
   }
   val spec = settings[key] ?: return
-  val colors = if (PreferenceKeys.PAPER == key) ReadingPaper.entries.map { it.color } else emptyList()
+  val colors = if (PreferenceKeys.PAPER == key) { ReadingPaper.entries.map { it.color } } else { emptyList() }
   val index = choose(owner, getString(spec.label), spec.choices(this), spec.values.indexOf(options.setting(key)), colors)
   val value = spec.values.getOrNull(index) ?: return
   val current = repo.options.value
-  repo.configure(if (PreferenceKeys.PAPER == key) current.withPaper(value) else current.change(key, value))
+  repo.configure(if (PreferenceKeys.PAPER == key) { current.withPaper(value) } else { current.change(key, value) })
 }

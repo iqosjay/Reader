@@ -57,7 +57,7 @@ class CurlTapTest {
 
     val ready = CompletableDeferred<Unit>()
     val reader = ReaderView(context).apply {
-      layout(0, 0, if (spread) 1200 else 720, if (spread) 720 else 1200)
+      this.layout(0, 0, if (spread) { 1200 } else { 720 }, if (spread) { 720 } else { 1200 })
       this.onLocation = { ready.complete(Unit) }
     }
     val style = ReadingStyle(mode = Mode.CURL, spread = spread, duration = 500, paper = Color.WHITE, ink = Color.WHITE)
@@ -65,7 +65,7 @@ class CurlTapTest {
     try {
       reader.bind(this, book, Position(), style)
       withTimeout(5.seconds) { ready.await() }
-      val next = Position(if (spread) 2 else 1)
+      val next = Position(if (spread) { 2 } else { 1 })
       reader.run {
         tap(strip, .9f, .5f, next)
         tap(strip, .1f, .5f, Position())
@@ -90,7 +90,7 @@ class CurlTapTest {
 
     // Ignore the fixed binding and compare the blank sheet against its own resting frame.
     val resting = sample().copyOf()
-    val radius = if (width > height) 12.dpi + 1 else 0
+    val radius = if (width > height) { 12.dpi + 1 } else { 0 }
     val spine = width / 2 - radius until width / 2 + radius
     val changes = mutableListOf<Position>()
     onLocation = { changes.add(it) }

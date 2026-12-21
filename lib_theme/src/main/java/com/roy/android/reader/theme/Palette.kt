@@ -12,11 +12,11 @@ class Palette(val primary: Int, val accent: Int, val dark: Boolean, val eink: Bo
     dark -> 0xff141817.toInt()
     else -> 0xfff8f9f6.toInt()
   }
-  val surface = if (dark && !eink) 0xff202523.toInt() else Color.WHITE
-  val text = if (dark && !eink) 0xfff1f4ef.toInt() else 0xff192621.toInt()
+  val surface = if (dark && !eink) { 0xff202523.toInt() } else { Color.WHITE }
+  val text = if (dark && !eink) { 0xfff1f4ef.toInt() } else { 0xff192621.toInt() }
   val muted = ColorUtils.blendARGB(text, background, .29f)
-  val brand = if (eink) Color.BLACK else primary
-  val action = if (eink) Color.BLACK else accent
+  val brand = if (eink) { Color.BLACK } else { primary }
+  val action = if (eink) { Color.BLACK } else { accent }
   val onBrand = onSwatch(brand)
   val onAction = onSwatch(action)
   val ink = readable(brand, background)
@@ -52,12 +52,16 @@ class Palette(val primary: Int, val accent: Int, val dark: Boolean, val eink: Bo
 
     fun onSwatch(color: Int): Int {
       val opaque = ColorUtils.setAlphaComponent(color, 255)
-      return if (4.5 <= ColorUtils.calculateContrast(Color.WHITE, opaque)) Color.WHITE else Color.BLACK
+      return if (4.5 <= ColorUtils.calculateContrast(Color.WHITE, opaque)) { Color.WHITE } else { Color.BLACK }
     }
 
     fun contrast(color: Int): Int {
       val opaque = ColorUtils.setAlphaComponent(color, 255)
-      return if (ColorUtils.calculateContrast(Color.BLACK, opaque) > ColorUtils.calculateContrast(Color.WHITE, opaque)) Color.BLACK else Color.WHITE
+      return if (ColorUtils.calculateContrast(Color.BLACK, opaque) > ColorUtils.calculateContrast(Color.WHITE, opaque)) {
+        Color.BLACK
+      } else {
+        Color.WHITE
+      }
     }
 
     fun readable(color: Int, background: Int): Int {

@@ -35,10 +35,10 @@ internal abstract class CatalogPage(context: Context, attrs: AttributeSet?, styl
       this.elevation = 4.dpf
       this.isDuplicateParentStateEnabled = true
       this.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-      setBackgroundResource(R.drawable.catalog_scroll_background)
-      setImageResource(R.drawable.ic_catalog_scroll)
+      this.setBackgroundResource(R.drawable.catalog_scroll_background)
+      this.setImageResource(R.drawable.ic_catalog_scroll)
     }
-    addView(grip, LayoutParams(24.dpi, 36.dpi, Gravity.CENTER))
+    this.addView(grip, LayoutParams(24.dpi, 36.dpi, Gravity.CENTER))
   }
   private val manager = LinearLayoutManager(context)
   private val scroller = CatalogScroller(list, handle, manager)
@@ -92,7 +92,12 @@ internal abstract class CatalogPage(context: Context, attrs: AttributeSet?, styl
     if (!animated) {
       list.itemAnimator = null
     }
-    handle.contentDescription = resources.getString(if (R.string.contents == label) R.string.catalog_current_chapter else R.string.catalog_back_to_top)
+    val description = if (R.string.contents == label) {
+      R.string.catalog_current_chapter
+    } else {
+      R.string.catalog_back_to_top
+    }
+    handle.contentDescription = resources.getString(description)
   }
 
   fun release() {

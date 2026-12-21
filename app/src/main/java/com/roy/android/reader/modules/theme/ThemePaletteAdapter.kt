@@ -2,12 +2,14 @@ package com.roy.android.reader.modules.theme
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.View.MeasureSpec
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -16,7 +18,9 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.withTranslation
 import androidx.core.view.ViewCompat
+import androidx.core.view.children
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
 import com.roy.android.reader.common.BaseListAdapter
@@ -34,7 +38,7 @@ class ThemePaletteAdapter(private val select: (Int, View) -> Unit) : BaseListAda
 
   fun isHeading(position: Int) = null == item(position).color
 
-  override fun getItemViewType(position: Int) = if (isHeading(position)) FAMILY else SWATCH
+  override fun getItemViewType(position: Int) = if (isHeading(position)) { FAMILY } else { SWATCH }
 
   fun updateSelection(index: Int, text: Int) {
     if (foreground != text) {
@@ -63,10 +67,10 @@ class ThemePaletteAdapter(private val select: (Int, View) -> Unit) : BaseListAda
       TextView(context).apply {
         this.gravity = Gravity.BOTTOM
         this.minHeight = 40.dpi
-        setPadding(8.dpi, 0, 8.dpi, 4.dpi)
+        this.setPadding(8.dpi, 0, 8.dpi, 4.dpi)
         val appearance = TypedValue()
         if (context.theme.resolveAttribute(com.google.android.material.R.attr.textAppearanceSubtitle2, appearance, true)) {
-          setTextAppearance(appearance.resourceId)
+          this.setTextAppearance(appearance.resourceId)
         }
         ViewCompat.setAccessibilityHeading(this, true)
       }
@@ -86,10 +90,43 @@ class ThemePaletteAdapter(private val select: (Int, View) -> Unit) : BaseListAda
       }
       is SwatchView -> {
         val color = entry.color ?: return
-        row.bind(entry.label, color, selected == position)
-        row.setClickAction(key(entry)) { select(color, it) }
+        row.let { itemView ->
+          itemView.bind(entry.label, color, selected == position)
+          itemView.setClickAction(key(entry)) { select(color, it) }
+        }
       }
     }
+  }
+
+  internal fun drawPreview(canvas: Canvas, list: RecyclerView, index: Int, swatch: View?): View? {
+    // Keep the tapped circle separate so its bounce continues across the reveal edge.
+    var selectedView: View? = null
+    for (row in list.children) {
+      val position = list.getChildAdapterPosition(row)
+      if (position !in 0 until itemCount) {
+        continue
+      }
+      val sample = if (row is SwatchView && (selected == position || index == position)) {
+        val entry = item(position)
+        SwatchView(list.context).apply {
+          this.bind(entry.label, requireNotNull(entry.color), index == position)
+        }
+      } else {
+        row
+      }
+      if (row === swatch && sample !== row) {
+        selectedView = sample
+        continue
+      }
+      if (sample !== row) {
+        sample.let {
+          it.measure(MeasureSpec.makeMeasureSpec(row.width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(row.height, MeasureSpec.EXACTLY))
+          it.layout(0, 0, row.width, row.height)
+        }
+      }
+      canvas.withTranslation(row.x, row.y) { sample.draw(canvas) }
+    }
+    return selectedView
   }
 
   private class SwatchView(
@@ -107,7 +144,7 @@ class ThemePaletteAdapter(private val select: (Int, View) -> Unit) : BaseListAda
       this.isDuplicateParentStateEnabled = true
       this.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
       val padding = 15.dpi
-      setPadding(padding, padding, padding, padding)
+      this.setPadding(padding, padding, padding, padding)
     }
 
     init {
@@ -121,12 +158,12 @@ class ThemePaletteAdapter(private val select: (Int, View) -> Unit) : BaseListAda
       val ink = Palette.onSwatch(color)
       val fill = GradientDrawable().apply {
         this.shape = GradientDrawable.OVAL
-        setColor(color)
-        setStroke(1.dpi.coerceAtLeast(1), ColorUtils.setAlphaComponent(ink, 76))
+        this.setColor(color)
+        this.setStroke(1.dpi.coerceAtLeast(1), ColorUtils.setAlphaComponent(ink, 76))
       }
       circle.let {
         it.background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 40)), fill, null)
-        it.setImageResource(if (checked) R.drawable.ic_palette_check else 0)
+        it.setImageResource(if (checked) { R.drawable.ic_palette_check } else { 0 })
         it.setColorFilter(ink)
       }
       isSelected = checked

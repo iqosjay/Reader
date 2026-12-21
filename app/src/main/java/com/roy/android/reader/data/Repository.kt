@@ -46,7 +46,7 @@ import kotlinx.coroutines.withContext
 
 class UserMessage(message: String) : RuntimeException(message)
 
-data class Task(val message: String, val percent: Int = -1)
+data class Task(val message: String, val percent: Int = -1, val importing: Boolean = false)
 internal data class ImportResult(val id: String, val fresh: Boolean)
 
 class Repository(val app: Application) {
@@ -68,7 +68,7 @@ class Repository(val app: Application) {
     val locales = context.resources.configuration.locales
     if (locales != lastLocales) {
       lastLocales = locales
-      strings = app.createConfigurationContext(Configuration().apply { setLocales(locales) })
+      strings = app.createConfigurationContext(Configuration().apply { this.setLocales(locales) })
       scope.launch { ReaderWidget.update(app) }
     }
   }
@@ -130,7 +130,11 @@ class Repository(val app: Application) {
   }
 
   fun novel(id: String) = LocalNovel(File(directory(id), BookFiles.CONTENT)) { index, epub ->
-    if (!epub && 0 == index) strings.getString(R.string.main_text) else strings.getString(R.string.chapter_number, index + 1)
+    if (!epub && 0 == index) {
+      strings.getString(R.string.main_text)
+    } else {
+      strings.getString(R.string.chapter_number, index + 1)
+    }
   }
 
   // Details and notes must remain accessible even when the text index needs rebuilding.
@@ -161,12 +165,13 @@ class Repository(val app: Application) {
     scope.launch { Toast.makeText(app, message, Toast.LENGTH_LONG).show() }
   }
 
-  fun launchTask(label: String, action: suspend () -> String): Boolean {
-    if (work?.isActive ?: false) {
+  fun launchTask(label: String, importing: Boolean = false, action: suspend () -> String): Boolean {
+    // Cancellation may still be cleaning up the previous task and its progress state.
+    if (work?.let { !it.isCompleted } ?: false) {
       notice(strings.getString(R.string.task_busy))
       return false
     }
-    task.value = Task(label)
+    task.value = Task(label, importing = importing)
     work = scope.launch {
       try {
         val message = withContext(Dispatchers.IO) { lock.withLock { action() } }
@@ -189,7 +194,9 @@ class Repository(val app: Application) {
     work?.cancel()
   }
 
-  fun importFiles(files: List<Uri>, tree: Uri? = null, openAfter: Boolean = false) = launchTask(strings.getString(R.string.scanning)) {
+  fun importFiles(files: List<Uri>, tree: Uri? = null, openAfter: Boolean = false) = launchTask(
+    strings.getString(if (null == tree) { R.string.import_preparing } else { R.string.scanning }), importing = true
+  ) {
     ready.first { it }
     val list = files.toMutableList()
     if (null != tree) {
@@ -225,14 +232,25 @@ class Repository(val app: Application) {
           throw UserMessage(strings.getString(R.string.file_permission))
         }
         val name = displayName(uri)
-        val label = strings.getString(R.string.import_progress, index + 1, list.size, name)
-        task.value = Task(label, index * 100 / list.size)
+        val item = strings.getString(R.string.import_progress, index + 1, list.size, name)
+        val label = strings.getString(R.string.import_copying, item)
+        val start = index * 100L
+        // Some document providers stream a file without reporting its length.
+        var percent = if (1 == list.size) { -1 } else { (start / list.size).toInt() }
+        task.value = Task(label, percent, importing = true)
         val result = requireNotNull(app.contentResolver.openAssetFileDescriptor(uri, READ_MODE)).use { asset ->
           val length = asset.length
           asset.createInputStream().use { input ->
-            importOne(input, name) { copied ->
+            importOne(input, name, onIndexing = {
+              percent = ((start + 99L) / list.size).toInt()
+              task.value = Task(strings.getString(R.string.import_indexing, item), percent, importing = true)
+            }) { copied ->
               if (0 < length) {
-                task.value = Task(label, ((index * 100 + minOf(99L, copied * 100 / length)) / list.size).toInt())
+                val next = ((start + minOf(99L, copied * 100 / length)) / list.size).toInt()
+                if (percent != next) {
+                  percent = next
+                  task.value = Task(label, percent, importing = true)
+                }
               }
             }
           }
@@ -258,17 +276,28 @@ class Repository(val app: Application) {
 
   private fun displayName(uri: Uri): String {
     val name = app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-      if (it.moveToFirst()) it.getString(0) else null
+      if (it.moveToFirst()) { it.getString(0) } else { null }
     }
-    return name ?: strings.getString(R.string.untitled) + if (MimeTypes.EPUB == app.contentResolver.getType(uri)) NovelFormat.EPUB_SUFFIX else NovelFormat.TXT_SUFFIX
+    if (null != name) {
+      return name
+    }
+    val suffix = if (MimeTypes.EPUB == app.contentResolver.getType(uri)) { NovelFormat.EPUB_SUFFIX } else { NovelFormat.TXT_SUFFIX }
+    return strings.getString(R.string.untitled) + suffix
   }
 
-  suspend fun receive(input: InputStream, name: String): Boolean = lock.withLock {
+  suspend fun receive(input: InputStream, name: String, expectedId: String? = null): Boolean = lock.withLock {
     ready.first { it }
-    importOne(input, name).fresh
+    importOne(input, name, expectedId = expectedId).fresh
   }
 
-  internal suspend fun importOne(input: InputStream, name: String, original: Book? = null, progress: (Long) -> Unit = {}): ImportResult {
+  internal suspend fun importOne(
+    input: InputStream,
+    name: String,
+    original: Book? = null,
+    expectedId: String? = null,
+    onIndexing: () -> Unit = {},
+    progress: (Long) -> Unit = {}
+  ): ImportResult {
     val stage = File(root, BookFiles.PENDING_PREFIX + UUID.randomUUID())
     if (!stage.mkdirs()) {
       throw UserMessage(strings.getString(R.string.directory_failed))
@@ -295,6 +324,9 @@ class Repository(val app: Application) {
       if (null != original && original.id != id) {
         throw UserMessage(strings.getString(R.string.backup_checksum))
       }
+      if (null != expectedId && expectedId != id) {
+        throw UserMessage(strings.getString(R.string.direct_corrupt))
+      }
       val existing = db.find(id)
       if (null != existing) {
         if (null == original) {
@@ -308,7 +340,8 @@ class Repository(val app: Application) {
         throw UserMessage(strings.getString(R.string.empty_file))
       }
       val epub = source.inputStream().use { 80 == it.read() && 75 == it.read() && 3 == it.read() && 4 == it.read() }
-      val filename = if (epub && !name.endsWith(NovelFormat.EPUB_SUFFIX, true)) name + NovelFormat.EPUB_SUFFIX else name
+      val filename = if (epub && !name.endsWith(NovelFormat.EPUB_SUFFIX, true)) { name + NovelFormat.EPUB_SUFFIX } else { name }
+      onIndexing()
       val metadata = parseNovel(
         source, File(stage, BookFiles.CONTENT), filename,
         original?.encoding ?: options.value.text(PreferenceKeys.ENCODING),
@@ -427,7 +460,7 @@ class Repository(val app: Application) {
       if (file == font || file == texture) {
         withContext(Dispatchers.Main) {
           val next = options.value.change(target, System.currentTimeMillis())
-          configure(if (file == texture) next.change(PreferenceKeys.READING_NIGHT, false) else next)
+          configure(if (file == texture) { next.change(PreferenceKeys.READING_NIGHT, false) } else { next })
         }
       } else {
         db.cover(target, System.currentTimeMillis())

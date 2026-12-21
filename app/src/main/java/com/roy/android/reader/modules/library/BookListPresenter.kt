@@ -39,7 +39,7 @@ abstract class BookListPresenter : BookPresenter() {
 
   fun toggle(id: String) {
     val current = selection.value
-    selection.value = if (id in current) current - id else current + id
+    selection.value = if (id in current) { current - id } else { current + id }
   }
 
   protected open fun accepts(book: Book, args: Bundle) = book.archived == archived
@@ -51,12 +51,12 @@ abstract class BookListPresenter : BookPresenter() {
       val matching = books.filter { book ->
         accepts(book, args) && (book.title.contains(needle, true) || book.author.contains(needle, true))
       }
-      val sorted = when (if (history) 0 else options.setting(PreferenceKeys.SORT)) {
+      val sorted = when (if (history) { 0 } else { options.setting(PreferenceKeys.SORT) }) {
         1           -> matching.sortedByDescending { it.added }
         2           -> matching.sortedBy { it.title }
         3           -> matching.sortedBy { it.author }
         4           -> matching.sortedByDescending { it.progress }
-        MANUAL_SORT -> if (supportsDrag) options.orderShelf(matching) else matching
+        MANUAL_SORT -> if (supportsDrag) { options.orderShelf(matching) } else { matching }
         else        -> matching
       }
       buildList {
@@ -66,11 +66,11 @@ abstract class BookListPresenter : BookPresenter() {
         } else if (needle.isBlank()) {
           addAll(header(repo, matching, options))
         }
-        val date = if (history) DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) else null
+        val date = if (history) { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) } else { null }
         val draggable = supportsDrag && 1 < sorted.size && needle.isEmpty() && ids.isEmpty()
         for (book in sorted) {
           add(Row(ShelfRowKeys.BOOK_PREFIX + book.id, book.title, date?.format(Date(book.updated)).orEmpty(),
-            book = book, color = book.coverColor(context), checked = if (ids.isEmpty()) null else book.id in ids, draggable = draggable))
+            book = book, color = book.coverColor(context), checked = if (ids.isEmpty()) { null } else { book.id in ids }, draggable = draggable))
         }
       }
     }
@@ -80,7 +80,7 @@ abstract class BookListPresenter : BookPresenter() {
 
 fun Book.displayAuthor(context: Context) = author.ifBlank { context.getString(R.string.unknown_author) }
 
-fun Book.formatName(context: Context) = context.getString(if (NovelFormat.EPUB == encoding) R.string.format_epub else R.string.format_txt)
+fun Book.formatName(context: Context) = context.getString(if (NovelFormat.EPUB == encoding) { R.string.format_epub } else { R.string.format_txt })
 
 fun Book.coverColor(context: Context): Int {
   val family = (id.take(2).toIntOrNull(16) ?: 0) % Palette.families.size

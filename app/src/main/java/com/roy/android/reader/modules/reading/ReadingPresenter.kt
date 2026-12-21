@@ -244,7 +244,7 @@ class ReadingPresenter(private val bookId: String) : BasePresenter<ReadingContra
 
   private fun tick() {
     val now = SystemClock.elapsedRealtime()
-    val refresh = now - lastSave >= 15000L
+    val refresh = 15000L <= now - lastSave
     if (refresh) {
       save(now)
     }
@@ -283,8 +283,10 @@ class ReadingPresenter(private val bookId: String) : BasePresenter<ReadingContra
     // Reflow can bring multiple bookmarks into view. Remove just the first in reading order.
     val mark = bookmarks.firstOrNull { it.chapter == position.chapter && it.start == position.offset } ?: return
     scope.launch {
-      repo.db.deleteMark(mark.id)
-      repo.notice(repo.strings.getString(R.string.bookmark_removed))
+      repo.let { repository ->
+        repository.db.deleteMark(mark.id)
+        repository.notice(repository.strings.getString(R.string.bookmark_removed))
+      }
     }
   }
 
@@ -292,8 +294,10 @@ class ReadingPresenter(private val bookId: String) : BasePresenter<ReadingContra
     val start = selection.start
     val mark = Mark(UUID.randomUUID().toString(), bookId, start.chapter, start.offset, selection.end, selection.text, note, color)
     scope.launch {
-      repo.db.annotate(mark)
-      repo.notice(repo.strings.getString(if (0 == color) R.string.bookmark_added else R.string.annotation_saved))
+      repo.let { repository ->
+        repository.db.annotate(mark)
+        repository.notice(repository.strings.getString(if (0 == color) { R.string.bookmark_added } else { R.string.annotation_saved }))
+      }
     }
   }
 
@@ -421,7 +425,7 @@ class ReadingPresenter(private val bookId: String) : BasePresenter<ReadingContra
   }
 
   fun speed(faster: Boolean) {
-    val seconds = (options.setting(PreferenceKeys.AUTO_INTERVAL) + if (faster) -5 else 5).coerceIn(5, 120)
+    val seconds = (options.setting(PreferenceKeys.AUTO_INTERVAL) + if (faster) { -5 } else { 5 }).coerceIn(5, 120)
     if (seconds != options.setting(PreferenceKeys.AUTO_INTERVAL)) {
       repo.configure(PreferenceKeys.AUTO_INTERVAL, seconds)
     }

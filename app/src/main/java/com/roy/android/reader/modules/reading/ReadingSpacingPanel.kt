@@ -18,12 +18,14 @@ internal class ReadingSpacingPanel(host: AppCompatActivity, private val views: R
   private val adapter = ReadingSpacingAdapter(presenter::setSpacing)
 
   init {
-    views.spacingOptions.let {
-      it.layoutManager = LinearLayoutManager(host)
-      it.itemAnimator = null
-    }
-    views.spacingReset.setClickAction {
-      presenter.resetSpacing(keys)
+    views.let { panel ->
+      panel.spacingOptions.let {
+        it.layoutManager = LinearLayoutManager(host)
+        it.itemAnimator = null
+      }
+      panel.spacingReset.setClickAction {
+        presenter.resetSpacing(keys)
+      }
     }
   }
 
@@ -39,7 +41,9 @@ internal class ReadingSpacingPanel(host: AppCompatActivity, private val views: R
   }
 
   fun release() {
-    views.spacingReset.clearClickAction()
-    views.spacingOptions.adapter = null
+    views.let { panel ->
+      panel.spacingReset.clearClickAction()
+      panel.spacingOptions.adapter = null
+    }
   }
 }

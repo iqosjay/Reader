@@ -38,8 +38,10 @@ abstract class BaseListAdapter<T, VH : RecyclerView.ViewHolder> : RecyclerView.A
       override fun areItemsTheSame(old: Int, new: Int) = key(items[old]) == key(next[new])
       override fun areContentsTheSame(old: Int, new: Int) = items[old] == next[new]
     }, false)
-    items.clear()
-    items.addAll(next)
+    items.let {
+      it.clear()
+      it.addAll(next)
+    }
     diff.dispatchUpdatesTo(this)
   }
 }

@@ -27,7 +27,7 @@ class SettingsActivity : RowsActivity<SettingsPresenter>() {
   override fun onResume() {
     super.onResume()
     val locales = AppCompatDelegate.getApplicationLocales()
-    presenter.syncLanguage(if (locales.isEmpty) null else locales[0])
+    presenter.syncLanguage(if (locales.isEmpty) { null } else { locales[0] })
   }
 
   override suspend fun perform(row: Row, long: Boolean) {

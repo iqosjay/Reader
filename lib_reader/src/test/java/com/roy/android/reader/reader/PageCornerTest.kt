@@ -94,8 +94,8 @@ class PageCornerTest {
   fun leftCornersGoBackAndRightCornersGoForwardOnlyWhenPulledInward() {
     for (corner in PageCorner.entries) {
       val right = PageCorner.TOP_RIGHT == corner || PageCorner.BOTTOM_RIGHT == corner
-      val inward = if (right) -1f else 1f
-      assertEquals(if (right) 1 else -1, corner.direction)
+      val inward = if (right) { -1f } else { 1f }
+      assertEquals(if (right) { 1 } else { -1 }, corner.direction)
       near(1f, corner.inward(inward))
       near(-1f, corner.inward(-inward))
       assertTrue(corner.startsFold(inward, 0f))
@@ -111,7 +111,7 @@ class PageCornerTest {
   @Test
   fun distanceThresholdYieldsToAnInwardFlingOrAReversal() {
     for (corner in PageCorner.entries) {
-      val fling = if (corner.right) -1000f else 1000f
+      val fling = if (corner.right) { -1000f } else { 1000f }
       assertFalse(corner.commits(0f, width, fling, flingThreshold))
       assertFalse(corner.commits(95f, width, 0f, flingThreshold))
       assertTrue(corner.commits(96f, width, 0f, flingThreshold))
@@ -137,15 +137,15 @@ class PageCornerTest {
   @Test
   fun aFullyEngagedGripFollowsTheFingerAndMirrorsTheRoundedCrease() {
     for (corner in PageCorner.entries) {
-      val grip = if (corner.right) 380f else 20f
-      val x = if (corner.right) 280f else 120f
-      val y = if (corner.bottom) 480f else 160f
+      val grip = if (corner.right) { 380f } else { 20f }
+      val x = if (corner.right) { 280f } else { 120f }
+      val y = if (corner.bottom) { 480f } else { 160f }
       CornerFold(corner, width, height).run {
         follow(grip, x, y, minimumGrip)
         near(x, tipX)
         near(y, tipY)
-        near(if (corner.right) 218.33333f else 181.66667f, creaseX)
-        near(if (corner.bottom) 620f else 20f, creaseY)
+        near(if (corner.right) { 218.33333f } else { 181.66667f }, creaseX)
+        near(if (corner.bottom) { 620f } else { 20f }, creaseY)
         near(125f, sideControl)
         assertReflection()
       }
@@ -235,17 +235,17 @@ class PageCornerTest {
       val bottom = PageCorner.BOTTOM_LEFT == corner || PageCorner.BOTTOM_RIGHT == corner
       CornerFold(corner, width, height).run {
         pull(120f, 160f)
-        near(if (right) width else 0f, originX)
-        near(if (bottom) height else 0f, originY)
-        near(if (right) 280f else 120f, tipX)
-        near(if (bottom) 480f else 160f, tipY)
+        near(if (right) { width } else { 0f }, originX)
+        near(if (bottom) { height } else { 0f }, originY)
+        near(if (right) { 280f } else { 120f }, tipX)
+        near(if (bottom) { 480f } else { 160f }, tipY)
         near(200f, distance)
-        near(if (right) -.6f else .6f, normalX)
-        near(if (bottom) -.8f else .8f, normalY)
-        near(if (right) 233.33333f else 166.66667f, startX)
+        near(if (right) { -.6f } else { .6f }, normalX)
+        near(if (bottom) { -.8f } else { .8f }, normalY)
+        near(if (right) { 233.33333f } else { 166.66667f }, startX)
         assertFalse(crossesPage)
         near(originX, endX)
-        near(if (bottom) 515f else 125f, endY)
+        near(if (bottom) { 515f } else { 125f }, endY)
         assertReflection()
       }
     }
@@ -333,7 +333,7 @@ class PageCornerTest {
     for (corner in PageCorner.entries) {
       val fold = CornerFold(corner, leaf, 720f, spread = true)
       fold.run {
-        val outer = if (corner.right) 2f * leaf else 0f
+        val outer = if (corner.right) { 2f * leaf } else { 0f }
         near(outer, originX)
         for (step in 0..100) {
           pull(2f * leaf * step / 100f, 120f)
@@ -364,7 +364,7 @@ class PageCornerTest {
           pull(dx, 40f)
           near(800f, reach)
           near(0f, lift)
-          near(if (corner.right) -400f else 800f, tipX)
+          near(if (corner.right) { -400f } else { 800f }, tipX)
           near(originY, tipY)
           assertTrue(crossesPage)
           near(width - originX, startX)

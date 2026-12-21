@@ -37,7 +37,7 @@ class CornerPaperTest {
   fun curvedBackHidesTheUnderlyingShadowAtEveryCorner() = runBlocking(Dispatchers.Main) {
     val ready = CompletableDeferred<Unit>()
     val reader = ReaderView(InstrumentationRegistry.getInstrumentation().targetContext).apply {
-      layout(0, 0, 382, 841)
+      this.layout(0, 0, 382, 841)
       this.onLocation = { ready.complete(Unit) }
     }
     val frame = Bitmap.createBitmap(reader.width, reader.height, Bitmap.Config.ARGB_8888)
@@ -59,8 +59,8 @@ class CornerPaperTest {
   private fun ReaderView.checkBend(frame: Bitmap, right: Boolean, bottom: Boolean) {
     val down = SystemClock.uptimeMillis()
     fun touch(action: Int, x: Int, y: Int) {
-      val px = if (right) x else width - x
-      val py = if (bottom) y else height - y
+      val px = if (right) { x } else { width - x }
+      val py = if (bottom) { y } else { height - y }
       val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, px.toFloat(), py.toFloat(), 0)
       try {
         assertTrue(dispatchTouchEvent(event))
@@ -68,7 +68,7 @@ class CornerPaperTest {
         event.recycle()
       }
     }
-    fun shade(x: Int, y: Int) = Color.green(frame.getPixel(if (right) x else width - 1 - x, if (bottom) y else height - 1 - y))
+    fun shade(x: Int, y: Int) = Color.green(frame.getPixel(if (right) { x } else { width - 1 - x }, if (bottom) { y } else { height - 1 - y }))
 
     touch(MotionEvent.ACTION_DOWN, 381, 840)
     touch(MotionEvent.ACTION_MOVE, 55, 756)

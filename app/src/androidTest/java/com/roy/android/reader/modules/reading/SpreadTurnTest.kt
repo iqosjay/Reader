@@ -40,8 +40,8 @@ class SpreadTurnTest {
   @Test
   fun landscapeTurnsKeepTheOppositeLeafStillAndAdvanceOneSpread() = runBlocking(Dispatchers.Main) {
     val reader = ReaderView(InstrumentationRegistry.getInstrumentation().targetContext).apply {
-      setPadding(72, 24, 0, 24)
-      layout(0, 0, 1200, 720)
+      this.setPadding(72, 24, 0, 24)
+      this.layout(0, 0, 1200, 720)
     }
     val frame = Bitmap.createBitmap(reader.width, reader.height, Bitmap.Config.ARGB_8888)
     try {
@@ -80,7 +80,7 @@ class SpreadTurnTest {
   fun arcPassesOverTheSpineAndUncoversItInBothDirections() = runBlocking(Dispatchers.Main) {
     val ready = CompletableDeferred<Unit>()
     val reader = ReaderView(InstrumentationRegistry.getInstrumentation().targetContext).apply {
-      layout(0, 0, 1201, 720)
+      this.layout(0, 0, 1201, 720)
       this.onLocation = { ready.complete(Unit) }
     }
     val frame = Bitmap.createBitmap(reader.width, reader.height, Bitmap.Config.ARGB_8888)
@@ -139,7 +139,7 @@ class SpreadTurnTest {
   }
 
   private fun ReaderView.touch(down: Long, action: Int, fraction: Float, forward: Boolean) {
-    val x = width * if (forward) fraction else 1f - fraction
+    val x = width * if (forward) { fraction } else { 1f - fraction }
     val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, height * .5f, 0)
     try {
       assertTrue(dispatchTouchEvent(event))
@@ -159,7 +159,7 @@ class SpreadTurnTest {
     touch(down, MotionEvent.ACTION_DOWN, .95f, forward)
     touch(down, MotionEvent.ACTION_MOVE, .80f, forward)
     val during = sample()
-    val start = if (forward) 0 else width * 3 / 4
+    val start = if (forward) { 0 } else { width * 3 / 4 }
     val end = start + width / 4
     assertFalse("No visible $mode drag", before.contentEquals(during))
     assertArrayEquals("Opposite leaf moved in $mode", before.copyOfRange(start, end), during.copyOfRange(start, end))

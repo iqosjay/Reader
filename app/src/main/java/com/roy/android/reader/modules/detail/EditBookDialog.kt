@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.text.InputType
 import android.util.AttributeSet
-import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.inputmethod.EditorInfo
@@ -17,6 +16,7 @@ import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.roy.android.reader.R
 import com.roy.android.reader.common.util.Dimensions.dpi
+import com.roy.android.reader.common.util.ViewUtils.centerInputText
 import com.roy.android.reader.database.Book
 import com.roy.android.reader.modules.settings.palette
 import com.roy.android.reader.repo
@@ -88,9 +88,9 @@ internal class EditBookDialog private constructor(builder: Builder) {
       titleInput.nextFocusForwardId = R.id.author_input
       val fields = LinearLayout(context).apply {
         this.orientation = LinearLayout.VERTICAL
-        setPaddingRelative(24.dpi, 8.dpi, 24.dpi, 8.dpi)
-        addView(titleBox, MATCH_PARENT, WRAP_CONTENT)
-        addView(authorBox, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+        this.setPaddingRelative(24.dpi, 8.dpi, 24.dpi, 8.dpi)
+        this.addView(titleBox, MATCH_PARENT, WRAP_CONTENT)
+        this.addView(authorBox, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
           this.topMargin = 16.dpi
         })
       }
@@ -107,12 +107,11 @@ internal class EditBookDialog private constructor(builder: Builder) {
       val field = TextInputEditText(this.context).apply {
         this.id = viewId
         this.minHeight = 48.dpi
-        this.gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        this.includeFontPadding = false
         this.imeOptions = action or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         this.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
         this.textSize = 16f
-        setSingleLine(true)
+        this.setSingleLine(true)
+        this.centerInputText()
       }
       addView(field, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
       return field

@@ -127,7 +127,7 @@ class ReadingModeChangeTest {
     val reads = AtomicInteger()
     val frame = Bitmap.createBitmap(pageWidth, pageHeight, Bitmap.Config.ARGB_8888)
     val reader = ReaderView(InstrumentationRegistry.getInstrumentation().targetContext).apply {
-      layout(0, 0, frame.width, frame.height)
+      this.layout(0, 0, frame.width, frame.height)
       this.onError = { throw AssertionError(it) }
       this.onLocation = { assertEquals(anchor, it) }
     }

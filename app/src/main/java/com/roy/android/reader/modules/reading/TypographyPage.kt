@@ -132,12 +132,12 @@ internal class TypographyPage(context: Context, attrs: AttributeSet?, style: Int
     smaller.isEnabled = currentSize > sizes.first()
     larger.isEnabled = currentSize < sizes.last()
     listOf(smaller, larger, font, moreSpacing, morePapers).forEach { colors.paint(it) }
-    conversion.setText(if (2 == script) R.string.reader_simplified else R.string.reader_conversion)
+    conversion.setText(if (2 == script) { R.string.reader_simplified } else { R.string.reader_conversion })
     colors.paint(conversion, 0 != script)
     val preset = SpacingPreset(o.setting(PreferenceKeys.LINE_SPACING), o.setting(PreferenceKeys.PARAGRAPH_SPACING), o.setting(PreferenceKeys.LETTER_SPACING))
     presets.forEach { (button, value) -> colors.paint(button, value == preset) }
     quickParchment.isEnabled = !o.flag(PreferenceKeys.E_INK)
-    val active = if (o.flag(PreferenceKeys.READING_NIGHT) || o.flag(PreferenceKeys.E_INK)) null else o.paperPreset
+    val active = if (o.flag(PreferenceKeys.READING_NIGHT) || o.flag(PreferenceKeys.E_INK)) { null } else { o.paperPreset }
     swatches.forEach { (button, paper) ->
       colors.swatch(button, active == paper, paper.color)
     }

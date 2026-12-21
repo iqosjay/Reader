@@ -4,7 +4,16 @@ import android.os.Bundle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.roy.android.reader.R
+import com.roy.android.reader.modules.transfer.DirectInvitation
+import com.roy.android.reader.modules.transfer.HotspotInfo
 import com.roy.android.reader.repo
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -42,9 +51,42 @@ class ScannerPresenterTest {
     }
   }
 
+  @Test
+  fun phoneModeAcceptsOnlyInvitationsAndReturnsOnceWhileResumed() = runBlocking(Dispatchers.Main) {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    val hotspot = HotspotInfo("Reader 📚", "room-1234", false, "192.168.1.2")
+    val code = DirectInvitation(hotspot, 40321, 155L, "a".repeat(64), ByteArray(32) { 1 }).encode()
+    val view = ScannerView()
+    ScannerPresenter().use { presenter ->
+      presenter.initialize(context.repo, ScannerActivity(direct = true).args)
+      presenter.attach(view)
+      assertTrue(presenter.canScan)
+      assertEquals(R.string.direct_scan_hint, view.hint)
+      presenter.cameraStateChanged(true)
+      presenter.cameraStateChanged(false)
+      assertEquals(R.string.direct_scan_hint, view.hint)
+
+      presenter.onQRDecoded(code)
+      val scanning = launch(start = CoroutineStart.UNDISPATCHED) { presenter.scanWhileResumed() }
+      presenter.onQRDecoded("reader://transfer/" + "b".repeat(64))
+      yield()
+      assertEquals(R.string.direct_invalid_code, view.hint)
+      assertTrue(view.results.isEmpty())
+
+      presenter.onQRDecoded(code)
+      presenter.onQRDecoded(code)
+      withTimeout(2.seconds) {
+        scanning.join()
+        presenter.scanWhileResumed()
+      }
+      assertEquals(listOf(code), view.results)
+    }
+  }
+
   private class ScannerView : ScannerContract.IView {
     var galleryAvailable = false
     var hint = 0
+    val results = mutableListOf<String?>()
 
     override fun showHint(message: Int) {
       hint = message
@@ -58,8 +100,8 @@ class ScannerPresenterTest {
       error("Unexpected feedback")
     }
 
-    override fun closeScanner() {
-      error("Unexpected close")
+    override fun closeScanner(invitation: String?) {
+      results.add(invitation)
     }
   }
 }

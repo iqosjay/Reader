@@ -53,15 +53,17 @@ class ArcMeshTest {
             if (0 < column) {
               assertTrue(x(column - 1, row) <= x(column, row))
             }
-            assertTrue(y(column, 0) <= 0f && y(column, rows) >= height)
+            assertTrue(0f >= y(column, 0) && y(column, rows) >= height)
             assertEquals(height * .5f, y(column, rows / 2), .001f)
           }
         }
       }
       mesh.projectSpread(SpreadArc(width, .2f), height)
       val before = mesh.vertices.copyOf()
-      mesh.projectSpread(SpreadArc(width, .8f), height)
-      mesh.projectSpread(SpreadArc(width, .2f), height)
+      mesh.let {
+        it.projectSpread(SpreadArc(width, .8f), height)
+        it.projectSpread(SpreadArc(width, .2f), height)
+      }
       assertArrayEquals(before, mesh.vertices, 0f)
     }
   }
@@ -78,8 +80,10 @@ class ArcMeshTest {
     }
     mesh.project(1080f, 2376f, 800f)
     val partial = mesh.vertices.copyOf()
-    mesh.project(1080f, 2376f, 20f)
-    mesh.project(1080f, 2376f, 800f)
+    mesh.let {
+      it.project(1080f, 2376f, 20f)
+      it.project(1080f, 2376f, 800f)
+    }
     assertArrayEquals(partial, mesh.vertices, 0f)
     mesh.project(1080f, 2376f, 1080f)
     assertArrayEquals(flat, mesh.vertices, 0f)

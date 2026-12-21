@@ -8,7 +8,6 @@ import android.graphics.Color
 import android.os.Bundle
 import android.util.AttributeSet
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -30,21 +29,26 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.snackbar.Snackbar
 import com.roy.android.reader.R
 import com.roy.android.reader.base.BaseActivity
-import com.roy.android.reader.common.util.Dimensions.dpf
 import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
-import com.roy.android.reader.common.util.ViewUtils.setMenuClickAction
-import com.roy.android.reader.common.util.ViewUtils.setNavigationClickAction
+import com.roy.android.reader.common.widgets.MenuDrawable
 import com.roy.android.reader.theme.Palette
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 
-class ScannerActivity : BaseActivity<ScannerContract.IView, ScannerPresenter>(), ScannerContract.IView {
+class ScannerActivity(direct: Boolean = false) : BaseActivity<ScannerContract.IView, ScannerPresenter>(
+  if (direct) { Bundle().apply { this.putBoolean(EXTRA_DIRECT, true) } } else { Bundle.EMPTY }
+), ScannerContract.IView {
+  companion object {
+    const val EXTRA_DIRECT = "direct"
+    const val EXTRA_INVITATION = "invitation"
+  }
+
   private val content get() = contentView as ScannerContentView
 
   override fun createPresenter() = ScannerPresenter()
@@ -78,15 +82,10 @@ class ScannerActivity : BaseActivity<ScannerContract.IView, ScannerPresenter>(),
     super.onViewCreated(savedInstanceState)
     analysisExecutor = Executors.newSingleThreadExecutor()
     content.let { views ->
-      views.scannerToolbar.let { toolbar ->
-        toolbar.setNavigationClickAction { finish() }
-        toolbar.setMenuClickAction { item ->
-          if (R.id.scanner_menu_gallery != item.itemId) {
-            return@setMenuClickAction false
-          }
-          openGallery()
-          true
-        }
+      useActionbar(views.scannerToolbarContainer, getString(R.string.scanner_title))
+      actionbar.let {
+        it.navigation(MenuDrawable.Icon.BACK, getString(R.string.scanner_back)) { finish() }
+        it.action(R.id.scanner_menu_gallery, R.drawable.ic_scanner_gallery, getString(R.string.scanner_gallery_open), ::openGallery)
       }
       views.scannerGuide.torchButton.setClickAction { toggleTorch() }
       views.scannerPreview.previewStreamState.observe(viewLifecycleOwner) { state ->
@@ -95,13 +94,17 @@ class ScannerActivity : BaseActivity<ScannerContract.IView, ScannerPresenter>(),
     }
     viewLifecycleOwner.lifecycleScope.launch {
       viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        // A gallery result may already be queued while KTV is still dispatching onResume.
+        yield()
         presenter.scanWhileResumed()
       }
     }
   }
 
-  override fun closeScanner() {
-    finish()
+  override fun closeScanner(invitation: String?) {
+    finish(result = invitation?.let { code ->
+      Bundle().apply { this.putString(EXTRA_INVITATION, code) }
+    })
   }
 
   override fun showHint(@StringRes message: Int) {
@@ -109,7 +112,7 @@ class ScannerActivity : BaseActivity<ScannerContract.IView, ScannerPresenter>(),
   }
 
   override fun setGalleryEnabled(enabled: Boolean) {
-    content.scannerToolbar.menu.findItem(R.id.scanner_menu_gallery).isEnabled = enabled
+    actionbar.actionEnabled = enabled
   }
 
   override fun showFeedback(@StringRes message: Int) {
@@ -133,15 +136,7 @@ class ScannerActivity : BaseActivity<ScannerContract.IView, ScannerPresenter>(),
   }
 
   override fun onPalette(colors: Palette) {
-    content.let { views ->
-      views.scannerToolbarContainer.setBackgroundColor(colors.brand)
-      views.scannerGuide.setPrimary(colors.brand)
-      views.scannerToolbar.let { bar ->
-        bar.setTitleTextColor(colors.onBrand)
-        bar.setNavigationIconTint(colors.onBrand)
-        bar.menu.findItem(R.id.scanner_menu_gallery).icon?.mutate()?.setTint(colors.onBrand)
-      }
-    }
+    content.scannerGuide.setPrimary(colors.brand)
   }
 
   override fun onStart() {
@@ -154,7 +149,7 @@ class ScannerActivity : BaseActivity<ScannerContract.IView, ScannerPresenter>(),
 
   override fun onResume() {
     super.onResume()
-    if (!presenter.transferRunning) {
+    if (!presenter.canScan) {
       finish()
       return
     }
@@ -216,7 +211,7 @@ class ScannerActivity : BaseActivity<ScannerContract.IView, ScannerPresenter>(),
       return
     }
     cameraRequested = true
-    presenter.showMessage(R.string.scanner_message_ready)
+    presenter.showReady()
     viewLifecycleOwner.lifecycleScope.launch {
       try {
         val provider = ProcessCameraProvider.awaitInstance(context.applicationContext)
@@ -328,15 +323,6 @@ class ScannerActivity : BaseActivity<ScannerContract.IView, ScannerPresenter>(),
 
     val scannerToolbarContainer = FrameLayout(context).apply {
       this.id = R.id.scanner_toolbar_container
-      this.elevation = 4.dpf
-    }
-    val scannerToolbar = MaterialToolbar(context).apply {
-      this.id = R.id.scanner_toolbar
-      setBackgroundColor(Color.TRANSPARENT)
-      setNavigationIcon(R.drawable.ic_scanner_back)
-      setNavigationContentDescription(R.string.scanner_back)
-      setTitle(R.string.scanner_title)
-      inflateMenu(R.menu.scanner_toolbar)
     }
     val scannerPreview = PreviewView(context).apply {
       this.id = R.id.scanner_preview
@@ -350,18 +336,11 @@ class ScannerActivity : BaseActivity<ScannerContract.IView, ScannerPresenter>(),
 
     init {
       orientation = VERTICAL
-      val sizes = context.obtainStyledAttributes(intArrayOf(androidx.appcompat.R.attr.actionBarSize))
-      val height = try {
-        sizes.getDimensionPixelSize(0, 56.dpi)
-      } finally {
-        sizes.recycle()
-      }
-      scannerToolbarContainer.addView(scannerToolbar, MATCH_PARENT, height)
-      addView(scannerToolbarContainer, MATCH_PARENT, WRAP_CONTENT)
+      addView(scannerToolbarContainer, MATCH_PARENT, 56.dpi)
       val preview = FrameLayout(context).apply {
-        setBackgroundColor(Color.BLACK)
-        addView(scannerPreview, MATCH_PARENT, MATCH_PARENT)
-        addView(scannerGuide, MATCH_PARENT, MATCH_PARENT)
+        this.setBackgroundColor(Color.BLACK)
+        this.addView(scannerPreview, MATCH_PARENT, MATCH_PARENT)
+        this.addView(scannerGuide, MATCH_PARENT, MATCH_PARENT)
       }
       addView(preview, LayoutParams(MATCH_PARENT, 0, 1f))
     }

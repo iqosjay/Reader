@@ -62,8 +62,10 @@ public final class SQLiteDatabase implements Closeable {
 
   public <T> List<T> query(final String sql, final Object[] args, final Function<SQLiteCursor, T> mapper) {
     final List<T> result = new ArrayList<>();
-    try (final SQLiteStatement statement = compile(sql);
-         final SQLiteCursor cursor = statement.query(args)) {
+    try (
+      final SQLiteStatement statement = compile(sql);
+      final SQLiteCursor cursor = statement.query(args)
+    ) {
       while (cursor.next()) {
         result.add(mapper.apply(cursor));
       }
@@ -72,11 +74,11 @@ public final class SQLiteDatabase implements Closeable {
   }
 
   public boolean hasTable(final String name) {
-    return !query("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", new Object[]{name}, cursor -> true).isEmpty();
+    return !query("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", new Object[]{name}, (final SQLiteCursor cursor) -> true).isEmpty();
   }
 
   public int getVersion() {
-    return query(PRAGMA_USER_VERSION, cursor -> cursor.getInt32(0)).get(0);
+    return query(PRAGMA_USER_VERSION, (final SQLiteCursor cursor) -> cursor.getInt32(0)).get(0);
   }
 
   public void setVersion(final int version) {

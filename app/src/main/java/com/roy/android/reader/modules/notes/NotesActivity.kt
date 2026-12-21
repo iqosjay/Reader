@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.os.Bundle
 import android.view.View
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.withSave
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -49,7 +50,7 @@ class NotesActivity(bookId: String = "") : RowsActivity<NotesPresenter>(bookArgs
   }
   private val swipe = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT) {
     override fun getSwipeDirs(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
-      return if (null == notesAdapter.markId(viewHolder)) 0 else ItemTouchHelper.LEFT
+      return if (null == notesAdapter.markId(viewHolder)) { 0 } else { ItemTouchHelper.LEFT }
     }
 
     override fun onMove(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder) = false
@@ -58,13 +59,13 @@ class NotesActivity(bookId: String = "") : RowsActivity<NotesPresenter>(bookArgs
       dX: Float, dY: Float, actionState: Int, isCurrentlyActive: Boolean) {
       if (ItemTouchHelper.ACTION_STATE_SWIPE == actionState && 0f > dX) {
         viewHolder.itemView.let { row ->
-          canvas.save()
-          canvas.clipRect(row.right + dX, row.top.toFloat(), row.right.toFloat(), row.bottom.toFloat())
-          canvas.drawColor(if (repo.options.value.flag(PreferenceKeys.E_INK)) Color.BLACK else 0xffc62828.toInt())
-          val x = row.right - 32.dpf
-          val y = (row.top + row.bottom - iconPaint.ascent() - iconPaint.descent()) / 2f
-          canvas.drawText(deleteIcon, x, y, iconPaint)
-          canvas.restore()
+          canvas.withSave {
+            clipRect(row.right + dX, row.top.toFloat(), row.right.toFloat(), row.bottom.toFloat())
+            drawColor(if (repo.options.value.flag(PreferenceKeys.E_INK)) { Color.BLACK } else { 0xffc62828.toInt() })
+            val x = row.right - 32.dpf
+            val y = (row.top + row.bottom - iconPaint.ascent() - iconPaint.descent()) / 2f
+            drawText(deleteIcon, x, y, iconPaint)
+          }
         }
       }
       super.onChildDraw(canvas, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
@@ -125,8 +126,10 @@ class NotesActivity(bookId: String = "") : RowsActivity<NotesPresenter>(bookArgs
       bar.show()
       action.secondsLeft.drop(1).collect { seconds ->
         // Let TalkBack announce the initial message without interrupting it for every tick.
-        bar.view.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
-        bar.setText(message(seconds))
+        bar.let {
+          it.view.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_NONE
+          it.setText(message(seconds))
+        }
       }
     } finally {
       bar.removeCallback(callback).dismiss()

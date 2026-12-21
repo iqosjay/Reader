@@ -49,7 +49,7 @@ internal class ReadingThemePanel(
   fun render(options: Options, colors: SheetColors) {
     // Keep the selected swatch stable when contrast correction or the eye-care tint changes the displayed RGB.
     val fixed = options.flag(PreferenceKeys.READING_NIGHT) || options.flag(PreferenceKeys.E_INK)
-    val foreground = if (fixed) colors.ink else options.inkColor
+    val foreground = if (fixed) { colors.ink } else { options.inkColor }
     val parchment = ReadingPaper.PARCHMENT
     val selected = !fixed && parchment == options.paperPreset
     val background = when {
@@ -59,14 +59,16 @@ internal class ReadingThemePanel(
     }
     inks.render(foreground, colors.paper, colors.accent)
     backgrounds.render(background, colors.paper, colors.accent)
-    views.parchment.let {
-      it.isEnabled = !options.flag(PreferenceKeys.E_INK)
-      colors.swatch(it, selected, parchment.color)
-      it.setTextColor(parchment.ink)
-      it.iconTint = ColorStateList.valueOf(parchment.ink)
-      it.setIconResource(if (selected) R.drawable.ic_palette_check else 0)
+    views.let { panel ->
+      panel.parchment.let {
+        it.isEnabled = !options.flag(PreferenceKeys.E_INK)
+        colors.swatch(it, selected, parchment.color)
+        it.setTextColor(parchment.ink)
+        it.iconTint = ColorStateList.valueOf(parchment.ink)
+        it.setIconResource(if (selected) { R.drawable.ic_palette_check } else { 0 })
+      }
+      panel.themeRestore.isEnabled = presenter.canRestoreTheme(options)
     }
-    views.themeRestore.isEnabled = presenter.canRestoreTheme(options)
   }
 
   private fun choose(kind: ReadingColor, color: Int?) {

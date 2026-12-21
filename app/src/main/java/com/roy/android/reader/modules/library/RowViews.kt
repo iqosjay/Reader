@@ -36,7 +36,7 @@ internal fun Context.rowText(
   this.textSize = sp.toFloat()
   this.includeFontPadding = !compact
   if (bold) {
-    setTypeface(typeface, Typeface.BOLD)
+    this.setTypeface(this.typeface, Typeface.BOLD)
   }
   if (0 < lines) {
     this.maxLines = lines
@@ -52,7 +52,7 @@ internal fun Context.rowIcon(viewId: Int, glyph: Int = 0) = TextView(this, null,
   this.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
   this.background = null
   if (0 != glyph) {
-    setText(glyph)
+    this.setText(glyph)
   }
 }
 
@@ -78,7 +78,7 @@ internal fun Context.bookMeter() = ProgressBar(this, null, android.R.attr.progre
 }
 
 internal fun Context.bookSeparator() = rowText(R.id.separator, 14, compact = true).apply {
-  setText(R.string.book_separator)
+  this.setText(R.string.book_separator)
   this.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
   this.layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
     this.marginStart = 6.dpi
@@ -90,13 +90,13 @@ internal fun Context.cardIllustration(image: Int) = ImageView(this).apply {
   this.id = R.id.illustration
   this.scaleType = ImageView.ScaleType.FIT_XY
   this.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-  setImageResource(image)
+  this.setImageResource(image)
 }
 
 internal fun Context.cardAction() = rowText(R.id.action, 14).apply {
   this.gravity = Gravity.CENTER
   this.minHeight = 40.dpi
-  setPaddingRelative(16.dpi, 0, 16.dpi, 0)
+  this.setPaddingRelative(16.dpi, 0, 16.dpi, 0)
 }
 
 internal class ItemRowView(context: Context, attrs: AttributeSet?, style: Int, res: Int) : LinearLayout(context, attrs, style, res) {
@@ -111,7 +111,7 @@ internal class ItemRowView(context: Context, attrs: AttributeSet?, style: Int, r
     this.id = R.id.selected_mark
     this.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     this.visibility = GONE
-    setImageResource(R.drawable.ic_palette_check)
+    this.setImageResource(R.drawable.ic_palette_check)
   }
   val checkBox = context.rowCheckBox()
 
@@ -127,9 +127,9 @@ internal class ItemRowView(context: Context, attrs: AttributeSet?, style: Int, r
     })
     val labels = LinearLayout(context).apply {
       this.orientation = VERTICAL
-      setPadding(0, 12.dpi, 0, 12.dpi)
-      addView(label, MATCH_PARENT, WRAP_CONTENT)
-      addView(detail, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+      this.setPadding(0, 12.dpi, 0, 12.dpi)
+      this.addView(label, MATCH_PARENT, WRAP_CONTENT)
+      this.addView(detail, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
         this.topMargin = 4.dpi
       })
     }

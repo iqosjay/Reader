@@ -14,10 +14,15 @@ import com.roy.android.reader.modules.library.coverColor
 import com.roy.android.reader.modules.library.withShelfOrder
 import com.roy.android.reader.modules.settings.setting
 import com.roy.android.reader.modules.settings.settings
+import com.roy.android.reader.modules.statistics.today
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
+
+internal data class DrawerStats(val minutes: Long = 0, val books: Int = 0, val archived: Int = 0)
 
 class MainPresenter : BookListPresenter() {
   override val supportsDrag = true
@@ -27,6 +32,13 @@ class MainPresenter : BookListPresenter() {
   fun importBooks(files: List<Uri>, tree: Uri? = null, openAfter: Boolean = false) {
     repo.importFiles(files, tree, openAfter)
   }
+
+  internal fun drawerStats() = combine(repo.books, repo.days) { books, days ->
+    val date = today()
+    val seconds = days.firstOrNull { date == it.day }?.seconds ?: 0L
+    val archived = books.count { it.archived }
+    DrawerStats(seconds / 60, books.size - archived, archived)
+  }.distinctUntilChanged()
 
   fun networkWarning() = repo.notice(repo.strings.getString(R.string.network_warning))
 
@@ -60,7 +72,7 @@ class MainPresenter : BookListPresenter() {
     val context = repo.strings
     val recent = books.firstOrNull { 0 < it.updated }
     if (null == recent) {
-      val title = if (books.isEmpty()) R.string.first_book else R.string.between_pages
+      val title = if (books.isEmpty()) { R.string.first_book } else { R.string.between_pages }
       add(Row(ShelfRowKeys.HERO, context.getString(title), icon = context.getString(R.string.local_label)))
     } else {
       // The shelf must stay usable while a book is being reindexed.

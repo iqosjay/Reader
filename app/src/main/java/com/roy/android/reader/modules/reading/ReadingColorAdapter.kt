@@ -105,21 +105,23 @@ internal class ReadingColorAdapter(
       } else {
         this.cornerRadius = 4.dpf
       }
-      setColor(fill)
-      val stroke = if (checked) 2.dpi else 1.dpi
-      val border = if (checked) accent else ColorUtils.setAlphaComponent(ink, if (null == preset) 88 else 32)
-      setStroke(stroke.coerceAtLeast(1), border)
+      this.setColor(fill)
+      val stroke = if (checked) { 2.dpi } else { 1.dpi }
+      val border = if (checked) { accent } else { ColorUtils.setAlphaComponent(ink, if (null == preset) { 88 } else { 32 }) }
+      this.setStroke(stroke.coerceAtLeast(1), border)
     }
-    holder.swatch.let {
-      it.background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 40)), background, null)
-      it.setImageResource(if (null == preset) R.drawable.ic_add else 0)
-      it.setColorFilter(ink)
-    }
-    holder.itemView.let {
-      it.isSelected = checked
-      it.contentDescription = label
-      TooltipCompat.setTooltipText(it, label)
-      it.setClickAction(key(preset)) { choose(kind, preset) }
+    holder.let { views ->
+      views.swatch.let {
+        it.background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 40)), background, null)
+        it.setImageResource(if (null == preset) { R.drawable.ic_add } else { 0 })
+        it.setColorFilter(ink)
+      }
+      views.itemView.let {
+        it.isSelected = checked
+        it.contentDescription = label
+        TooltipCompat.setTooltipText(it, label)
+        it.setClickAction(key(preset)) { choose(kind, preset) }
+      }
     }
   }
 }

@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -16,15 +17,15 @@ import com.roy.android.reader.R
 import com.roy.android.reader.base.BaseActivity
 import com.roy.android.reader.repo
 import java.util.UUID
-import lib.roy.ktv.navigation.VirtualActivityStack
-import lib.roy.ktv.widget.ActivityLayout
+import lib.roy.android.ktv.navigation.VirtualActivityStack
+import lib.roy.android.ktv.widget.ActivityLayout
 
 class LauncherActivity : AppCompatActivity() {
   private lateinit var activities: ActivityLayout
   private lateinit var stack: VirtualActivityStack
   private lateinit var session: String
   internal val current: BaseActivity<*, *>?
-    get() = if (::activities.isInitialized) activities.currentActivity as? BaseActivity<*, *> else null
+    get() = if (::activities.isInitialized) { activities.currentActivity as? BaseActivity<*, *> } else { null }
 
   private var navigationColor = 0
   private var enforceContrast = false
@@ -34,7 +35,10 @@ class LauncherActivity : AppCompatActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     activities = ActivityLayout(this).apply { this.id = R.id.activities }
-    setContentView(activities)
+    val stage = FrameLayout(this)
+    stage.addView(activities, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+    activities.transitionListener = ActionbarHost(stage)
+    setContentView(stage)
     repo.syncLanguage(this)
     // Each virtual root handles its own insets, including full-bleed book pages.
     if (Build.VERSION_CODES.Q <= Build.VERSION.SDK_INT) {
@@ -79,8 +83,10 @@ class LauncherActivity : AppCompatActivity() {
   }
 
   override fun onSaveInstanceState(outState: Bundle) {
-    outState.putString(SESSION, session)
-    outState.putBundle(STACK, activities.saveState())
+    outState.let {
+      it.putString(SESSION, session)
+      it.putBundle(STACK, activities.saveState())
+    }
     super.onSaveInstanceState(outState)
   }
 

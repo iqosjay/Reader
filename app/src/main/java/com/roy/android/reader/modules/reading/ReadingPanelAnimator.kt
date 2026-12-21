@@ -34,19 +34,29 @@ internal class ReadingPanelAnimator(private val views: ReadingSurface) {
       views.catalogPanel.hide(animated)
     }
     val page = ReadingPanel.PAGE == next
-    views.reader.importantForAccessibility = if (page) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-    views.outside.isVisible = !page
+    views.let { panel ->
+      panel.reader.importantForAccessibility = if (page) {
+        View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+      } else {
+        View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+      }
+      panel.outside.isVisible = !page
+    }
     val offsets = mutableMapOf<View, Pair<Float, Float>>()
     sheets.forEach { (view, panel) ->
       val entering = panel == next
       if (entering || view.isVisible) {
-        val hidden = if (view === views.topSheet) -view.height.toFloat() else view.height.toFloat()
-        val start = if (view.isVisible) view.translationY else hidden
-        val end = if (entering) 0f else hidden
+        val hidden = if (view === views.topSheet) { -view.height.toFloat() } else { view.height.toFloat() }
+        val start = if (view.isVisible) { view.translationY } else { hidden }
+        val end = if (entering) { 0f } else { hidden }
         view.let {
           it.visibility = View.VISIBLE
           it.translationY = start
-          it.importantForAccessibility = if (entering) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+          it.importantForAccessibility = if (entering) {
+            View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+          } else {
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+          }
         }
         offsets[view] = start to end
       }
@@ -55,7 +65,7 @@ internal class ReadingPanelAnimator(private val views: ReadingSurface) {
     fun finishTransition() {
       sheets.forEach { (view, panel) ->
         view.let {
-          it.visibility = if (panel == next) View.VISIBLE else View.INVISIBLE
+          it.visibility = if (panel == next) { View.VISIBLE } else { View.INVISIBLE }
           it.translationY = 0f
         }
       }

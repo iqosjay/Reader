@@ -18,7 +18,11 @@ import com.roy.android.reader.theme.R as ThemeR
 import com.roy.android.reader.theme.Typography
 
 internal fun View.readingRipple(borderless: Boolean = false) {
-  val attr = if (borderless) androidx.appcompat.R.attr.selectableItemBackgroundBorderless else androidx.appcompat.R.attr.selectableItemBackground
+  val attr = if (borderless) {
+    androidx.appcompat.R.attr.selectableItemBackgroundBorderless
+  } else {
+    androidx.appcompat.R.attr.selectableItemBackground
+  }
   val value = TypedValue()
   if (context.theme.resolveAttribute(attr, value, true)) {
     setBackgroundResource(value.resourceId)

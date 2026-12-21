@@ -31,7 +31,7 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
       ShelfRowKeys.HERO   -> HERO
       ShelfRowKeys.QUICK  -> QUICK
       PreferenceKeys.SORT -> SORT
-      else                -> if (null == row.book) 0 else BOOK
+      else                -> if (null == row.book) { 0 } else { BOOK }
     }
   }
 
@@ -83,11 +83,16 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
     when (val views = holder.itemView) {
       is HeroRowView  -> views.run {
         val book = row.book
-        val surface = if (palette.eink) palette.surface else ColorUtils.blendARGB(palette.surface, 0xffecd5a6.toInt(), if (palette.dark) .06f else .22f)
+        val surface = if (palette.eink) {
+          palette.surface
+        } else {
+          val tint = if (palette.dark) { .06f } else { .22f }
+          ColorUtils.blendARGB(palette.surface, 0xffecd5a6.toInt(), tint)
+        }
         round(surface, 8)
         illustration.let {
           it.isVisible = !palette.eink
-          it.alpha = if (palette.dark) .5f else 1f
+          it.alpha = if (palette.dark) { .5f } else { 1f }
         }
         cover.let {
           it.isVisible = null != book
@@ -108,7 +113,7 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
           it.showLabel(row.detail, palette.muted)
         }
         action.let {
-          it.setText(if (null == book) R.string.import_action else R.string.continue_action)
+          it.setText(if (null == book) { R.string.import_action } else { R.string.continue_action })
           it.round(palette.brand, 4)
           it.setTextColor(palette.onBrand)
         }
@@ -133,7 +138,7 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
           click(row, true)
           true
         }
-        label.showLabel(row.title, if (checked) palette.ink else palette.text)
+        label.showLabel(row.title, if (checked) { palette.ink } else { palette.text })
         author.showLabel(book.displayAuthor(context), palette.muted)
         separator.setTextColor(palette.muted)
         format.showLabel(book.formatName(context), palette.muted)

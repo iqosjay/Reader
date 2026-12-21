@@ -8,6 +8,11 @@
 #include <utility>
 
 namespace roy {
+namespace {
+
+constexpr int kPollTimeoutMs = 1000;
+
+} // namespace
 
 event_looper::event_looper() : poller_(std::make_shared<epoll>()), fd_wakeup_(eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK)) {
   if (0 <= fd_wakeup_) {
@@ -40,7 +45,7 @@ bool event_looper::start(const task& after_dispatch) {
     if (stopped_.load()) {
       return true;
     }
-    if (!poller_->wait(1000)) {
+    if (!poller_->wait(kPollTimeoutMs)) {
       return false;
     }
     after_dispatch();

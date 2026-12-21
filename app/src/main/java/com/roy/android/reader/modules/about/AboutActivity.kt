@@ -24,10 +24,8 @@ import androidx.core.net.toUri
 import com.google.android.material.button.MaterialButton
 import com.roy.android.reader.R
 import com.roy.android.reader.base.BaseActivity
-import com.roy.android.reader.base.paint
 import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
-import com.roy.android.reader.common.widgets.Actionbar
 import com.roy.android.reader.theme.Palette
 
 private const val MAILTO_SCHEME = "mailto:"
@@ -50,7 +48,7 @@ class AboutActivity : BaseActivity<AboutContract.IView, AboutPresenter>(), About
   override fun onViewCreated(savedInstanceState: Bundle?) {
     super.onViewCreated(savedInstanceState)
     content.let { views ->
-      views.bar.navigation(R.drawable.ic_scanner_back, getString(R.string.back)) { finish() }
+      useActionbar(views.barSlot, getString(R.string.about))
       val address = getString(R.string.about_email_address)
       views.aboutEmail.let { button ->
         button.contentDescription = getString(R.string.about_email_action, address)
@@ -65,7 +63,7 @@ class AboutActivity : BaseActivity<AboutContract.IView, AboutPresenter>(), About
         button.contentDescription = getString(R.string.about_github_action, repositoryURL)
         button.setClickAction {
           val browser = Intent(Intent.ACTION_VIEW, repositoryURL.toUri()).apply {
-            addCategory(Intent.CATEGORY_BROWSABLE)
+            this.addCategory(Intent.CATEGORY_BROWSABLE)
             // Resolve a generic HTTPS handler so a GitHub app link cannot take over the browser action.
             this.selector = Intent(Intent.ACTION_VIEW, HTTPS_SCHEME.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
           }
@@ -91,7 +89,6 @@ class AboutActivity : BaseActivity<AboutContract.IView, AboutPresenter>(), About
 
   override fun onPalette(colors: Palette) {
     content.let { views ->
-      views.bar.paint(colors)
       views.aboutScroll.setBackgroundColor(colors.background)
       views.aboutName.setTextColor(colors.text)
       views.aboutVersion.setTextColor(colors.muted)
@@ -117,10 +114,7 @@ class AboutActivity : BaseActivity<AboutContract.IView, AboutPresenter>(), About
     constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
     constructor(context: Context) : this(context, null)
 
-    val bar = Actionbar(context).apply {
-      this.id = R.id.bar
-      setTitle(context.getString(R.string.about))
-    }
+    val barSlot = FrameLayout(context)
     val aboutScroll = ScrollView(context).apply {
       this.id = R.id.about_scroll
       this.isFillViewport = true
@@ -128,14 +122,14 @@ class AboutActivity : BaseActivity<AboutContract.IView, AboutPresenter>(), About
     private val body = LinearLayout(context).apply {
       this.orientation = VERTICAL
       this.gravity = Gravity.CENTER_HORIZONTAL
-      setPadding(16.dpi, 48.dpi, 16.dpi, 24.dpi)
+      this.setPadding(16.dpi, 48.dpi, 16.dpi, 24.dpi)
     }
     val aboutName = TextView(context).apply {
       this.id = R.id.about_name
       this.gravity = Gravity.CENTER
       this.textSize = 24f
-      setTypeface(typeface, Typeface.BOLD)
-      setText(R.string.app_name)
+      this.setTypeface(this.typeface, Typeface.BOLD)
+      this.setText(R.string.app_name)
     }
     val aboutVersion = TextView(context).apply {
       this.id = R.id.about_version
@@ -148,13 +142,13 @@ class AboutActivity : BaseActivity<AboutContract.IView, AboutPresenter>(), About
 
     init {
       orientation = VERTICAL
-      addView(bar, MATCH_PARENT, 56.dpi)
+      addView(barSlot, MATCH_PARENT, 56.dpi)
       addView(aboutScroll, LayoutParams(MATCH_PARENT, 0, 1f))
       aboutScroll.addView(body, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
       val icon = ImageView(context).apply {
         this.id = R.id.about_icon
         this.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-        setImageResource(R.drawable.reader_icon)
+        this.setImageResource(R.drawable.reader_icon)
       }
       body.let {
         it.addView(icon, 96.dpi, 96.dpi)
@@ -169,7 +163,7 @@ class AboutActivity : BaseActivity<AboutContract.IView, AboutPresenter>(), About
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
       // Keep contact rows at most 480 dp wide after the two 16 dp margins.
       val available = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
-      body.layoutParams.width = if (available > 512.dpi) 512.dpi else MATCH_PARENT
+      body.layoutParams.width = if (available > 512.dpi) { 512.dpi } else { MATCH_PARENT }
       super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
@@ -180,8 +174,8 @@ class AboutActivity : BaseActivity<AboutContract.IView, AboutPresenter>(), About
     private fun action(@IdRes actionId: Int, @StringRes label: Int, @DrawableRes iconId: Int) =
       MaterialButton(ContextThemeWrapper(context, R.style.AboutActionTheme)).apply {
         this.id = actionId
-        setText(label)
-        setIconResource(iconId)
+        this.setText(label)
+        this.setIconResource(iconId)
         if (R.id.about_licenses != actionId) {
           this.textDirection = TEXT_DIRECTION_LTR
         }

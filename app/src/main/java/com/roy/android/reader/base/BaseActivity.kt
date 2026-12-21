@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.widget.FrameLayout
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
@@ -18,7 +19,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.roy.android.reader.common.widgets.Actionbar
+import com.roy.android.reader.R
+import com.roy.android.reader.common.util.Dimensions.dpf
+import com.roy.android.reader.common.widgets.ActionbarState
+import com.roy.android.reader.common.widgets.MenuDrawable
 import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.modules.main.LauncherActivity
 import com.roy.android.reader.modules.settings.palette
@@ -31,7 +35,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
-import lib.roy.ktv.base.VirtualActivity
+import lib.roy.android.ktv.base.VirtualActivity
 
 private const val RESULT_KEY_PREFIX = "reader"
 
@@ -42,6 +46,7 @@ abstract class BaseActivity<IV : IBaseView, P : BasePresenter<IV>>(args: Bundle 
     retained { createPresenter().also { it.initialize(repo, args) } }
   }
   internal val pagePresenter get() = presenter
+  internal val pageRoot get() = contentView
 
   val host get() = context as LauncherActivity
   val repo get() = host.repo
@@ -49,6 +54,9 @@ abstract class BaseActivity<IV : IBaseView, P : BasePresenter<IV>>(args: Bundle 
   val isDestroyed get() = Lifecycle.State.DESTROYED == lifecycle.currentState || host.isDestroyed
   val isFinishing get() = closing || host.isFinishing
   val onBackPressedDispatcher = OnBackPressedDispatcher(Runnable { finish() })
+  internal val actionbar = ActionbarState(R.id.drawer_toggle)
+  internal var barSlot: FrameLayout? = null
+    private set
   private var closing = false
   private val registrations = mutableListOf<Lazy<*>>()
 
@@ -65,8 +73,10 @@ abstract class BaseActivity<IV : IBaseView, P : BasePresenter<IV>>(args: Bundle 
       }
     })
     // Register before STARTED, including on recreation when a picker is already open.
-    registrations.forEach { it.value }
-    registrations.clear()
+    registrations.let { pending ->
+      pending.forEach { it.value }
+      pending.clear()
+    }
     ViewCompat.setOnApplyWindowInsetsListener(contentView) { view, insets ->
       val edges = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
       view.setPadding(edges.left, edges.top, edges.right, edges.bottom)
@@ -78,8 +88,25 @@ abstract class BaseActivity<IV : IBaseView, P : BasePresenter<IV>>(args: Bundle 
         .distinctUntilChanged { a, b -> a.primary == b.primary && a.accent == b.accent && a.dark == b.dark && a.eink == b.eink }
         .collect { colors ->
           paintWindow(windowSurface(colors))
+          if (null != barSlot) {
+            actionbar.paint(colors)
+          }
           onPalette(colors)
         }
+    }
+  }
+
+  // Full-screen pages can omit the slot and retain their own inset and menu handling.
+  protected fun useActionbar(slot: FrameLayout, title: CharSequence? = null) {
+    barSlot = slot
+    slot.let {
+      it.clipChildren = false
+      it.elevation = 4.dpf
+    }
+    actionbar.let {
+      it.title = title
+      it.navigation(MenuDrawable.Icon.BACK, getString(R.string.back)) { onBackPressedDispatcher.onBackPressed() }
+      it.paint(repo.options.value.palette(host))
     }
   }
 
@@ -89,6 +116,7 @@ abstract class BaseActivity<IV : IBaseView, P : BasePresenter<IV>>(args: Bundle 
   final override fun onDestroy() {
     presenter.detach()
     onViewDestroyed()
+    barSlot = null
   }
 
   protected fun visible(block: suspend CoroutineScope.() -> Unit) {
@@ -112,7 +140,7 @@ abstract class BaseActivity<IV : IBaseView, P : BasePresenter<IV>>(args: Bundle 
   }
 
   fun getString(@StringRes id: Int, vararg args: Any): String =
-    if (args.isEmpty()) host.getString(id) else host.getString(id, *args)
+    if (args.isEmpty()) { host.getString(id) } else { host.getString(id, *args) }
 
   protected fun getText(@StringRes id: Int) = host.getText(id)
   protected fun getColorStateList(@ColorRes id: Int) = host.getColorStateList(id)
@@ -183,7 +211,7 @@ abstract class BaseActivity<IV : IBaseView, P : BasePresenter<IV>>(args: Bundle 
 
   protected open fun windowSurface(colors: Palette) = colors.brand
 
-  protected open fun legacyNavigationColor(surface: Int, darkIcons: Boolean) = if (darkIcons) Color.BLACK else surface
+  protected open fun legacyNavigationColor(surface: Int, darkIcons: Boolean) = if (darkIcons) { Color.BLACK } else { surface }
 
   @Suppress("DEPRECATION")
   protected fun paintWindow(surface: Int) {
@@ -206,7 +234,7 @@ abstract class BaseActivity<IV : IBaseView, P : BasePresenter<IV>>(args: Bundle 
   protected open fun onPalette(colors: Palette) {}
 }
 
-fun Actionbar.paint(colors: Palette) {
+private fun ActionbarState.paint(colors: Palette) {
   animated = !colors.eink
   this.colors(colors.brand, colors.onBrand, colors.action, colors.onAction)
 }

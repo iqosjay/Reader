@@ -32,7 +32,7 @@ class BookCover(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     this.gravity = Gravity.CENTER
     this.textSize = 24f
     this.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-    setTypeface(typeface, Typeface.BOLD)
+    this.setTypeface(this.typeface, Typeface.BOLD)
   }
   private val photo = ImageView(context).apply {
     this.id = R.id.photo
@@ -46,22 +46,26 @@ class BookCover(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     val hills = ImageView(context).apply {
       this.scaleType = ImageView.ScaleType.FIT_XY
       this.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-      setImageResource(R.drawable.hills)
+      this.setImageResource(R.drawable.hills)
     }
     addView(hills, MATCH_PARENT, MATCH_PARENT)
     addView(initial, MATCH_PARENT, MATCH_PARENT)
     addView(photo, MATCH_PARENT, MATCH_PARENT)
-    addView(View(context).apply { setBackgroundColor(0x20000000) }, 4.dpi, MATCH_PARENT)
+    addView(View(context).apply { this.setBackgroundColor(0x20000000) }, 4.dpi, MATCH_PARENT)
   }
 
   internal fun represents(bookId: String) = key?.startsWith(keyPrefix(bookId)) ?: false
   internal val readyForSnapshot get() = request?.isCompleted ?: false
 
   fun bind(scope: CoroutineScope, book: Book, tone: Int, shared: Boolean, ready: () -> Unit = {}) {
-    transitionName = if (shared) nameFor(book.id) else null
+    transitionName = if (shared) { nameFor(book.id) } else { null }
     round(tone, 4)
     initial.let {
-      it.text = if (book.title.isEmpty()) "" else book.title.substring(0, Character.offsetByCodePoints(book.title, 0, 1))
+      it.text = if (book.title.isEmpty()) {
+        ""
+      } else {
+        book.title.substring(0, Character.offsetByCodePoints(book.title, 0, 1))
+      }
       it.setTextColor(Palette.contrast(tone))
     }
     val next = keyPrefix(book.id) + book.coverRevision

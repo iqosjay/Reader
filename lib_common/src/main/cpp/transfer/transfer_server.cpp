@@ -1,6 +1,5 @@
 #include "transfer_server.h"
 
-#include <android/multinetwork.h>
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <sys/socket.h>
@@ -9,8 +8,11 @@
 
 #include <cerrno>
 #include <chrono>
+#include <cstddef>
 #include <cstdlib>
 #include <utility>
+
+#include <android/multinetwork.h>
 
 #include "http_request.h"
 
@@ -21,7 +23,11 @@ using clock_type = std::chrono::steady_clock;
 constexpr size_t kMaximumPeers = 12;
 constexpr size_t kHeaderLimit = 16384;
 constexpr size_t kReadBudget = 256 * 1024;
+constexpr size_t kBlock = 32 * 1024;
 constexpr auto kIdleTimeout = std::chrono::seconds(15);
+constexpr auto kImportTimeout = std::chrono::minutes(10);
+constexpr int kAuthorized = 2;
+constexpr std::string_view kHeaderTerminator = "\r\n\r\n";
 
 constexpr std::string_view kOk = "200 OK";
 constexpr std::string_view kBadRequest = "400 Bad Request";
@@ -58,7 +64,7 @@ enum message : size_t {
 struct transfer_server::connection {
   const int64_t id_;                                 // 每个请求的唯一标识
   const int fd_;                                     // 非阻塞客户端套接字
-  int file_ = -1;                                    // 无目录项的临时上传文件
+  int fd_upload_ = -1;                               // 无目录项的临时上传文件
   std::unique_ptr<channel> channel_;                 // 在关闭套接字前注销
   phase phase_ = phase::kHeader;                     // HTTP 单次请求的处理阶段
   std::string buffer_;                               // 请求头或待写入的响应
@@ -72,8 +78,8 @@ struct transfer_server::connection {
 
   ~connection() {
     channel_.reset();
-    if (0 <= file_) {
-      close(file_);
+    if (0 <= fd_upload_) {
+      close(fd_upload_);
     }
     close(fd_);
   }
@@ -110,7 +116,7 @@ bool transfer_server::listen_on(uint64_t network, const std::string& address) {
   }
   socklen_t length = sizeof(local);
   auto* addr = reinterpret_cast<sockaddr*>(&local);
-  if (0 != bind(fd_listen_, addr, length) || 0 != listen(fd_listen_, 12) || 0 != getsockname(fd_listen_, addr, &length)) {
+  if (0 != bind(fd_listen_, addr, length) || 0 != listen(fd_listen_, static_cast<int>(kMaximumPeers)) || 0 != getsockname(fd_listen_, addr, &length)) {
     return false;
   }
   port_ = ntohs(local.sin_port);
@@ -157,7 +163,7 @@ void transfer_server::complete(int64_t id, int result) {
 }
 
 void transfer_server::accept_clients() {
-  for (size_t i = 0; i < kMaximumPeers; ++i) {
+  for (size_t i = 0; kMaximumPeers > i; ++i) {
     const int fd = accept4(fd_listen_, nullptr, nullptr, SOCK_CLOEXEC | SOCK_NONBLOCK);
     if (0 > fd) {
       if (EINTR == errno) {
@@ -169,7 +175,7 @@ void transfer_server::accept_clients() {
       close(fd);
       continue;
     }
-    auto peer = std::make_unique<connection>(++next_id_, fd, loop_.get_epoll());
+    auto peer = std::make_unique<connection>(++id_next_, fd, loop_.get_epoll());
     auto* client = peer.get();
     client->channel_->set_read_callback([this, client]() {
       read_client(*client);
@@ -181,15 +187,15 @@ void transfer_server::accept_clients() {
       client->phase_ = phase::kClosed;
     });
     if (client->channel_->update(EPOLLIN)) {
-      peers_.emplace(next_id_, std::move(peer));
+      peers_.emplace(id_next_, std::move(peer));
     }
   }
 }
 
 void transfer_server::read_client(connection& client) {
-  char block[32768];
+  char block[kBlock];
   // 限制单个连接每轮的处理量，避免大文件阻塞其它浏览器的扫码确认。
-  for (size_t bytes = 0; bytes < kReadBudget && (phase::kHeader == client.phase_ || phase::kReceiving == client.phase_);) {
+  for (size_t bytes = 0; kReadBudget > bytes && (phase::kHeader == client.phase_ || phase::kReceiving == client.phase_);) {
     const auto size = recv(client.fd_, block, sizeof(block), 0);
     if (0 > size && EINTR == errno) {
       continue;
@@ -202,32 +208,34 @@ void transfer_server::read_client(connection& client) {
       return;
     }
     client.last_ = clock_type::now();
-    bytes += static_cast<size_t>(size);
+    const std::string_view chunk(block, static_cast<size_t>(size));
+    bytes += chunk.size();
     if (phase::kReceiving == client.phase_) {
-      receive_body(client, std::string_view(block, static_cast<size_t>(size)));
+      receive_body(client, chunk);
       continue;
     }
-    client.buffer_.append(block, static_cast<size_t>(size));
-    const auto end = client.buffer_.find("\r\n\r\n");
+    client.buffer_.append(chunk);
+    const auto end = client.buffer_.find(kHeaderTerminator);
     if (std::string::npos == end && kHeaderLimit >= client.buffer_.size()) {
       continue;
     }
-    if (std::string::npos == end || kHeaderLimit < end + 4) {
+    if (std::string::npos == end || kHeaderLimit < end + kHeaderTerminator.size()) {
       client.reply(kHeadersTooLarge, strings_[kInvalid]);
       return;
     }
     const std::string data = std::move(client.buffer_);
     const std::string_view packet(data);
-    handle_header(client, packet.substr(0, end + 4));
+    const auto offset_body = end + kHeaderTerminator.size();
+    handle_header(client, packet.substr(0, offset_body));
     if (phase::kReceiving == client.phase_) {
-      receive_body(client, packet.substr(end + 4));
+      receive_body(client, packet.substr(offset_body));
     }
   }
 }
 
 void transfer_server::handle_header(connection& client, std::string_view header) {
   const auto request = http_request::parse(header, host_);
-  if (!request) {
+  if (!request.has_value()) {
     client.reply(kBadRequest, strings_[kInvalid]);
     return;
   }
@@ -249,7 +257,7 @@ void transfer_server::handle_header(connection& client, std::string_view header)
     client.reply(kOk, std::to_string(status));
     return;
   }
-  if (2 != status) {
+  if (kAuthorized != status) {
     client.reply(kForbidden, strings_[kDenied]);
     return;
   }
@@ -259,12 +267,12 @@ void transfer_server::handle_header(connection& client, std::string_view header)
     return;
   }
   std::string path = directory_ + "/upload-XXXXXX";
-  client.file_ = mkstemp(path.data());
-  if (0 > client.file_ || 0 != unlink(path.c_str())) {
+  client.fd_upload_ = mkstemp(path.data());
+  if (0 > client.fd_upload_ || 0 != unlink(path.c_str())) {
     client.reply(kInternalError, strings_[kFailed]);
     return;
   }
-  fcntl(client.file_, F_SETFD, FD_CLOEXEC);
+  fcntl(client.fd_upload_, F_SETFD, FD_CLOEXEC);
   client.remaining_ = request->length_;
   client.name_ = request->filename_;
   client.session_ = request->session_;
@@ -277,7 +285,7 @@ void transfer_server::receive_body(connection& client, std::string_view data) {
     return;
   }
   for (; !data.empty();) {
-    const auto written = write(client.file_, data.data(), data.size());
+    const auto written = write(client.fd_upload_, data.data(), data.size());
     if (0 > written && EINTR == errno) {
       continue;
     }
@@ -290,16 +298,16 @@ void transfer_server::receive_body(connection& client, std::string_view data) {
     data.remove_prefix(bytes);
   }
   if (0 == client.remaining_) {
-    if (2 != callbacks_->status_(client.session_)) {
+    if (kAuthorized != callbacks_->status_(client.session_)) {
       client.reply(kForbidden, strings_[kDenied]);
       return;
     }
     client.phase_ = phase::kImporting;
-    if (!client.channel_->update(0) || 0 != lseek(client.file_, 0, SEEK_SET) || !callbacks_->save_(client.id_, client.file_, client.name_)) {
+    if (!client.channel_->update(0) || 0 != lseek(client.fd_upload_, 0, SEEK_SET) || !callbacks_->save_(client.id_, client.fd_upload_, client.name_)) {
       client.reply(kInternalError, strings_[kFailed]);
     }
-    close(client.file_);
-    client.file_ = -1;
+    close(client.fd_upload_);
+    client.fd_upload_ = -1;
   }
 }
 
@@ -326,7 +334,7 @@ void transfer_server::reap() {
   const auto now = clock_type::now();
   for (auto it = peers_.begin(); it != peers_.end();) {
     const auto& client = *it->second;
-    const auto timeout = phase::kImporting == client.phase_ ? std::chrono::minutes(10) : kIdleTimeout;
+    const auto timeout = phase::kImporting == client.phase_ ? kImportTimeout : kIdleTimeout;
     if (phase::kClosed == client.phase_ || now - client.last_ > timeout) {
       it = peers_.erase(it);
     } else {

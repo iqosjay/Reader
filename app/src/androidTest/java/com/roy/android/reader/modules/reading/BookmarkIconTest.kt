@@ -24,7 +24,7 @@ class BookmarkIconTest {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     val views = ReadingSurface(context)
     val reader = views.reader.apply {
-      layout(0, 0, 1080, 2200)
+      this.layout(0, 0, 1080, 2200)
     }
     // Two short chapters guarantee separate pages without touching the user's library.
     val novel = object : Novel {
@@ -47,7 +47,7 @@ class BookmarkIconTest {
     }
 
     fun checkIcon(filled: Boolean) {
-      val icon = if (filled) R.string.icon_bookmark_filled else R.string.icon_bookmark
+      val icon = if (filled) { R.string.icon_bookmark_filled } else { R.string.icon_bookmark }
       assertEquals(context.getString(icon), views.bookmark.text.toString())
       assertEquals(filled, views.bookmark.isSelected)
     }

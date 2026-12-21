@@ -41,9 +41,9 @@ data class Row(
 fun View.round(color: Int, radius: Int, ripple: Boolean = false) {
   val shape = GradientDrawable().apply {
     this.cornerRadius = radius.dpf
-    setColor(color)
+    this.setColor(color)
   }
-  background = if (ripple) RippleDrawable(ColorStateList.valueOf(0x30000000), shape, null) else shape
+  background = if (ripple) { RippleDrawable(ColorStateList.valueOf(0x30000000), shape, null) } else { shape }
   clipToOutline = true
 }
 
@@ -71,9 +71,11 @@ open class RowAdapter(
           override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
             super.onInitializeAccessibilityNodeInfo(host, info)
             if (box.isVisible) {
-              info.className = CheckBox::class.java.name
-              info.isCheckable = true
-              info.isChecked = box.isChecked
+              info.let {
+                it.className = CheckBox::class.java.name
+                it.isCheckable = true
+                it.isChecked = box.isChecked
+              }
             }
           }
         })
@@ -100,7 +102,7 @@ open class RowAdapter(
     progress = value
   }
 
-  protected fun placeholder(row: Row) = if (palette.eink) palette.brand else row.color ?: palette.brand
+  protected fun placeholder(row: Row) = if (palette.eink) { palette.brand } else { row.color ?: palette.brand }
 
   fun recolor(colors: Palette) {
     val changed = colors.primary != palette.primary || colors.accent != palette.accent || colors.dark != palette.dark || colors.eink != palette.eink
@@ -124,21 +126,23 @@ open class RowAdapter(
 
   override fun onBindViewHolder(holder: Holder, position: Int) {
     val row = item(position)
-    holder.itemView.let { view ->
-      val interactive = !row.key.startsWith(HEADER_PREFIX) && ShelfRowKeys.QUICK != row.key
-      if (interactive) {
-        view.setClickAction(row.key) { click(row, false) }
-      } else {
-        view.clearClickAction()
+    holder.let { views ->
+      views.itemView.let { view ->
+        val interactive = !row.key.startsWith(HEADER_PREFIX) && ShelfRowKeys.QUICK != row.key
+        if (interactive) {
+          view.setClickAction(row.key) { click(row, false) }
+        } else {
+          view.clearClickAction()
+        }
+        view.isClickable = interactive
+        view.isFocusable = interactive
+        view.isSelected = row.selected
       }
-      view.isClickable = interactive
-      view.isFocusable = interactive
-      view.isSelected = row.selected
-    }
-    holder.checkBox?.let {
-      it.isVisible = null != row.checked
-      it.buttonTintList = checkTint
-      it.isChecked = row.checked ?: false
+      views.checkBox?.let {
+        it.isVisible = null != row.checked
+        it.buttonTintList = checkTint
+        it.isChecked = row.checked ?: false
+      }
     }
     bind(holder, row)
   }
@@ -149,9 +153,9 @@ open class RowAdapter(
       val header = row.key.startsWith(HEADER_PREFIX) && !row.key.contains(':')
       label.let {
         it.text = row.title
-        it.textSize = if (header) 14f else 16f
-        it.setTypeface(Typography.regular(it.context), if (header || row.selected) Typeface.BOLD else Typeface.NORMAL)
-        it.setTextColor(if (header || row.selected) palette.ink else palette.text)
+        it.textSize = if (header) { 14f } else { 16f }
+        it.setTypeface(Typography.regular(it.context), if (header || row.selected) { Typeface.BOLD } else { Typeface.NORMAL })
+        it.setTextColor(if (header || row.selected) { palette.ink } else { palette.text })
       }
       detail.let {
         it.typeface = Typography.regular(it.context)

@@ -15,7 +15,7 @@ internal fun ReadingStyle.pageLayout(landscape: Boolean, automatic: AutoMode?): 
     else              -> AutoMode.SCROLL == automatic
   }
   val dual = landscape && spread && !scrolling && (null == automatic || eink)
-  return PageLayout(scrolling, if (dual) 2 else 1)
+  return PageLayout(scrolling, if (dual) { 2 } else { 1 })
 }
 
 internal fun scrollLimit(contentHeight: Int, viewport: Int) = (contentHeight - viewport).coerceAtLeast(0)
@@ -42,7 +42,7 @@ internal class PageClock {
     }
     saved = fraction(now)
     duration = millis
-    startedAt = if (running) now else null
+    startedAt = if (running) { now } else { null }
   }
 
   fun fraction(now: Long): Double {

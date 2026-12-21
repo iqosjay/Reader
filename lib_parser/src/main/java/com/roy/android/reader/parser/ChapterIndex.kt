@@ -10,13 +10,13 @@ class ChapterIndex(chapters: List<Chapter>) {
       return -1
     }
     val found = starts.binarySearch(index)
-    return if (0 <= found) found else -found - 2
+    return if (0 <= found) { found } else { -found - 2 }
   }
 
   fun start(index: Int): Int = starts.getOrNull(ordinal(index)) ?: -1
 
   fun adjacent(index: Int, change: Int): Int? {
     val current = ordinal(index)
-    return if (0 <= current) starts.getOrNull(current + change) else null
+    return if (0 <= current) { starts.getOrNull(current + change) } else { null }
   }
 }

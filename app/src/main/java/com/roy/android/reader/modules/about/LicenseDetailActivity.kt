@@ -5,15 +5,14 @@ import android.os.Bundle
 import android.util.AttributeSet
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.roy.android.reader.R
 import com.roy.android.reader.base.BaseActivity
-import com.roy.android.reader.base.paint
 import com.roy.android.reader.common.util.Dimensions.dpf
 import com.roy.android.reader.common.util.Dimensions.dpi
-import com.roy.android.reader.common.widgets.Actionbar
 import com.roy.android.reader.theme.Palette
 
 class LicenseDetailActivity(file: String) : BaseActivity<LicenseDetailContract.IView, LicenseDetailPresenter>(
@@ -30,13 +29,13 @@ class LicenseDetailActivity(file: String) : BaseActivity<LicenseDetailContract.I
 
   override fun onViewCreated(savedInstanceState: Bundle?) {
     super.onViewCreated(savedInstanceState)
-    content.bar.navigation(R.drawable.ic_scanner_back, getString(R.string.back)) { finish() }
+    useActionbar(content.barSlot)
   }
 
   override fun showTitle(license: String, component: String) {
-    content.bar.let {
-      it.setTitle(license)
-      it.setSubtitle(component)
+    actionbar.let {
+      it.title = license
+      it.subtitle = component
     }
   }
 
@@ -46,7 +45,6 @@ class LicenseDetailActivity(file: String) : BaseActivity<LicenseDetailContract.I
 
   override fun onPalette(colors: Palette) {
     content.let {
-      it.bar.paint(colors)
       it.licenseScroll.setBackgroundColor(colors.background)
       it.licenseText.setTextColor(colors.text)
     }
@@ -62,7 +60,7 @@ class LicenseDetailActivity(file: String) : BaseActivity<LicenseDetailContract.I
     constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
     constructor(context: Context) : this(context, null)
 
-    val bar = Actionbar(context).apply { this.id = R.id.bar }
+    val barSlot = FrameLayout(context)
     val licenseScroll = ScrollView(context).apply {
       this.id = R.id.license_scroll
       this.isVerticalScrollBarEnabled = true
@@ -71,14 +69,14 @@ class LicenseDetailActivity(file: String) : BaseActivity<LicenseDetailContract.I
       this.id = R.id.license_text
       this.textSize = 16f
       val padding = 16.dpi
-      setPadding(padding, padding, padding, padding)
-      setLineSpacing(4.dpf, 1f)
-      setTextIsSelectable(true)
+      this.setPadding(padding, padding, padding, padding)
+      this.setLineSpacing(4.dpf, 1f)
+      this.setTextIsSelectable(true)
     }
 
     init {
       orientation = VERTICAL
-      addView(bar, MATCH_PARENT, 56.dpi)
+      addView(barSlot, MATCH_PARENT, 56.dpi)
       addView(licenseScroll, LayoutParams(MATCH_PARENT, 0, 1f))
       licenseScroll.addView(licenseText, MATCH_PARENT, WRAP_CONTENT)
     }

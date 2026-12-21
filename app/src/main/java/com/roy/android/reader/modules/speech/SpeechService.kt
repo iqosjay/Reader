@@ -21,6 +21,8 @@ import com.roy.android.reader.parser.Position
 import com.roy.android.reader.reader.TextTransform
 import com.roy.android.reader.repo
 import java.util.Locale
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -94,14 +96,14 @@ class SpeechService : Service() {
       try {
         repo.ready.first { it }
         val options = repo.options.value
-        val minutes = options.setting(PreferenceKeys.SPEECH_TIMER)
-        if (0 < minutes) {
+        val timerMinutes = options.setting(PreferenceKeys.SPEECH_TIMER)
+        if (0 < timerMinutes) {
           timer = scope.launch {
-            delay(minutes * 60000L)
+            delay(timerMinutes.minutes)
             stopSelf(startId)
           }
         }
-        if (!withTimeout(15000L) { initialized.await() }) {
+        if (!withTimeout(15.seconds) { initialized.await() }) {
           throw UserMessage(repo.strings.getString(R.string.no_voice_engine))
         }
         val engine = checkNotNull(tts)
@@ -110,22 +112,22 @@ class SpeechService : Service() {
           TextTransform(applicationContext, options.setting(PreferenceKeys.CONVERSION), options.text(PreferenceKeys.RULES))
         }
         val sample = withContext(Dispatchers.IO) { book.read(point.chapter).text.take(1024) }
-        val preferred = if (sample.any { it in '\u3400'..'\u9fff' }) Locale.CHINESE else Locale.getDefault()
+        val preferred = if (sample.any { it in '\u3400'..'\u9fff' }) { Locale.CHINESE } else { Locale.getDefault() }
         val voice = engine.voices.orEmpty().filter { !it.isNetworkConnectionRequired && preferred.language == it.locale.language }
           .maxByOrNull { it.quality }
         if (null == voice || TextToSpeech.SUCCESS != engine.setVoice(voice)) {
           throw UserMessage(repo.strings.getString(R.string.install_voice, preferred.displayLanguage))
         }
         engine.apply {
-          setSpeechRate(options.setting(PreferenceKeys.SPEECH_RATE) / 100f)
-          setPitch(options.setting(PreferenceKeys.SPEECH_PITCH) / 100f)
-          setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+          this.setSpeechRate(options.setting(PreferenceKeys.SPEECH_RATE) / 100f)
+          this.setPitch(options.setting(PreferenceKeys.SPEECH_PITCH) / 100f)
+          this.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
         }
         val length = book.chapters.sumOf { it.length.toLong() }.coerceAtLeast(1)
         var base = book.chapters.take(point.chapter).sumOf { it.length.toLong() }
         for (chapter in point.chapter until book.chapters.size) {
           val text = withContext(Dispatchers.IO) { book.read(chapter).text }
-          var offset = if (chapter == point.chapter) point.offset else 0
+          var offset = if (chapter == point.chapter) { point.offset } else { 0 }
           while (isActive && offset < text.length) {
             val punctuation = text.indexOfAny(charArrayOf('。', '！', '？', '.', '\n'), offset).takeIf { 0 <= it } ?: text.length
             val end = minOf(text.length, offset + 300, punctuation + 1)

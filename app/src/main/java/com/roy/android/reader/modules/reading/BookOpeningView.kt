@@ -15,6 +15,7 @@ import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewOutlineProvider
+import androidx.core.graphics.withSave
 import com.roy.android.reader.common.util.Dimensions.dpf
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -97,13 +98,13 @@ internal class BookOpeningView(context: Context, attrs: AttributeSet?, style: In
     // Keep the inside cover blank as it crosses the spine. Only the page carries the text.
     canvas.drawRoundRect(page, radius, radius, text)
     if (0f < lift) {
-      canvas.save()
-      canvas.clipRect(page)
-      canvas.translate(page.left + edge.coerceAtLeast(0f), page.top)
-      canvas.scale(page.width() * .24f, page.height())
-      shadow.alpha = (84f * lift).roundToInt()
-      canvas.drawRect(0f, 0f, 1f, 1f, shadow)
-      canvas.restore()
+      canvas.withSave {
+        clipRect(page)
+        translate(page.left + edge.coerceAtLeast(0f), page.top)
+        scale(page.width() * .24f, page.height())
+        shadow.alpha = (84f * lift).roundToInt()
+        drawRect(0f, 0f, 1f, 1f, shadow)
+      }
     }
     // The projected quadrilateral degenerates to the spine when the cover is edge-on.
     if (1f > abs(edge) || (0f > edge && 0f >= page.left)) {
@@ -123,17 +124,17 @@ internal class BookOpeningView(context: Context, attrs: AttributeSet?, style: In
     target[6] = page.left
     target[7] = page.bottom
     if (projection.setPolyToPoly(source, 0, target, 0, 4)) {
-      canvas.save()
-      canvas.concat(projection)
-      val face = if (0f < edge) {
-        front
-      } else {
-        paper
+      canvas.withSave {
+        concat(projection)
+        val face = if (0f < edge) {
+          front
+        } else {
+          paper
+        }
+        drawRoundRect(0f, 0f, start.width(), start.height(), corner, corner, face)
+        shade.alpha = (72f * lift).roundToInt()
+        drawRoundRect(0f, 0f, start.width(), start.height(), corner, corner, shade)
       }
-      canvas.drawRoundRect(0f, 0f, start.width(), start.height(), corner, corner, face)
-      shade.alpha = (72f * lift).roundToInt()
-      canvas.drawRoundRect(0f, 0f, start.width(), start.height(), corner, corner, shade)
-      canvas.restore()
     }
   }
 }

@@ -14,15 +14,17 @@ internal class PanelPaperDrawable(
   private val warm: Boolean
 ) : ColorDrawable(paper) {
   override fun draw(canvas: Canvas) {
-    canvas.save()
-    canvas.clipRect(bounds)
-    super.draw(canvas)
-    // Cancel the panel offset, including its slide, without allocating a cropped bitmap.
-    canvas.translate(-panel.x, -panel.y)
-    reader.drawPaperTexture(canvas)
-    if (warm) {
-      canvas.drawColor(EYE_CARE_TINT)
+    canvas.let { surface ->
+      surface.save()
+      surface.clipRect(bounds)
+      super.draw(surface)
+      // Cancel the panel offset, including its slide, without allocating a cropped bitmap.
+      surface.translate(-panel.x, -panel.y)
+      reader.drawPaperTexture(surface)
+      if (warm) {
+        surface.drawColor(EYE_CARE_TINT)
+      }
+      surface.restore()
     }
-    canvas.restore()
   }
 }

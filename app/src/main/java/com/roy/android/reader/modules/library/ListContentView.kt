@@ -5,28 +5,36 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.util.AttributeSet
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import androidx.core.view.isVisible
 import com.roy.android.reader.R
 import com.roy.android.reader.common.util.Dimensions.dpf
 import com.roy.android.reader.common.util.Dimensions.dpi
-import com.roy.android.reader.common.widgets.Actionbar
+import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.common.widgets.RecyclerListView
+import com.roy.android.reader.theme.Palette
 
 class ListContentView(context: Context, attrs: AttributeSet?, style: Int, res: Int) : LinearLayout(context, attrs, style, res) {
   constructor(context: Context, attrs: AttributeSet?, style: Int) : this(context, attrs, style, 0)
   constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
   constructor(context: Context) : this(context, null)
 
-  val bar = Actionbar(context).apply { this.id = R.id.bar }
+  val barSlot = FrameLayout(context)
+  private val body = FrameLayout(context)
+  private var listAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
+  internal var loadingView: LoadingView? = null
+    private set
   val list = RecyclerListView(context).apply {
     this.id = R.id.list
     this.clipToPadding = false
     this.isEmptyViewEnabled = false
-    setPadding(0, 0, 0, 16.dpi)
-    setBackgroundColor(context.getColor(R.color.paper))
+    this.setPadding(0, 0, 0, 16.dpi)
+    this.setBackgroundColor(context.getColor(R.color.paper))
   }
   val job = LinearLayout(context).apply {
     this.id = R.id.job
@@ -34,21 +42,21 @@ class ListContentView(context: Context, attrs: AttributeSet?, style: Int, res: I
     this.elevation = 12.dpf
     this.gravity = Gravity.BOTTOM
     this.visibility = GONE
-    setBackgroundColor(0xff263832.toInt())
+    this.setBackgroundColor(0xff263832.toInt())
   }
   val status = context.rowText(R.id.status, 14).apply {
     this.maxLines = 2
-    setTextColor(Color.WHITE)
+    this.setTextColor(Color.WHITE)
     val inset = 8.dpi
-    setPadding(inset, inset, inset, inset)
+    this.setPadding(inset, inset, inset, inset)
   }
   val cancel = context.rowText(R.id.cancel, 14).apply {
     this.minWidth = 64.dpi
     this.gravity = Gravity.CENTER
     this.background = context.rowRipple()
-    setText(R.string.cancel)
-    setTextColor(0xffffda78.toInt())
-    setPaddingRelative(8.dpi, 0, 8.dpi, 0)
+    this.setText(R.string.cancel)
+    this.setTextColor(0xffffda78.toInt())
+    this.setPaddingRelative(8.dpi, 0, 8.dpi, 0)
   }
   val progress = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
     this.id = R.id.progress
@@ -57,18 +65,47 @@ class ListContentView(context: Context, attrs: AttributeSet?, style: Int, res: I
 
   init {
     orientation = VERTICAL
-    addView(bar, MATCH_PARENT, 56.dpi)
-    addView(list, LayoutParams(MATCH_PARENT, 0, 1f))
+    addView(barSlot, MATCH_PARENT, 56.dpi)
+    body.addView(list, MATCH_PARENT, MATCH_PARENT)
+    addView(body, LayoutParams(MATCH_PARENT, 0, 1f))
     val controls = LinearLayout(context).apply {
       this.gravity = Gravity.CENTER_VERTICAL
-      setPaddingRelative(16.dpi, 0, 16.dpi, 0)
-      addView(status, LayoutParams(0, WRAP_CONTENT, 1f))
-      addView(cancel, WRAP_CONTENT, 48.dpi)
+      this.setPaddingRelative(16.dpi, 0, 16.dpi, 0)
+      this.addView(status, LayoutParams(0, WRAP_CONTENT, 1f))
+      this.addView(cancel, WRAP_CONTENT, 48.dpi)
     }
     job.run {
       addView(controls, MATCH_PARENT, WRAP_CONTENT)
       addView(progress, MATCH_PARENT, 4.dpi)
     }
     addView(job, MATCH_PARENT, WRAP_CONTENT)
+  }
+
+  internal fun startLoading(colors: Palette, onCancel: View.OnClickListener): LoadingView {
+    val view = loadingView ?: LoadingView(context).also {
+      it.isVisible = false
+      body.addView(it, MATCH_PARENT, MATCH_PARENT)
+      loadingView = it
+    }
+    if (!view.isVisible) {
+      // Keep the shared bar and drawer accessible while the overlay covers the list.
+      listAccessibility = list.importantForAccessibility
+      list.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+      view.run {
+        scrollTo(0, 0)
+        cancel.setClickAction(onCancel)
+        paint(colors)
+        isVisible = true
+      }
+    }
+    return view
+  }
+
+  internal fun stopLoading() {
+    val view = loadingView ?: return
+    if (view.isVisible) {
+      view.isVisible = false
+      list.importantForAccessibility = listAccessibility
+    }
   }
 }

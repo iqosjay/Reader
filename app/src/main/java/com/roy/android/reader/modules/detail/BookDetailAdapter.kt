@@ -13,7 +13,7 @@ class BookDetailAdapter(
   click: (Row, Boolean) -> Unit,
   private val ready: () -> Unit
 ) : RowAdapter(scope, click) {
-  override fun getItemViewType(position: Int) = if (DetailRowKeys.HEADER == item(position).key) DETAIL else 0
+  override fun getItemViewType(position: Int) = if (DetailRowKeys.HEADER == item(position).key) { DETAIL } else { 0 }
 
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
     if (DETAIL != viewType) {

@@ -13,6 +13,8 @@ import kotlinx.coroutines.withContext
 
 data class ThemePaletteEntry(val label: String, val color: Int? = null)
 
+internal class ThemePreview(val colors: Palette, val index: Int, val label: String)
+
 interface ThemeContract {
   interface IView : IBaseView {
     fun showEntries(entries: List<ThemePaletteEntry>)
@@ -52,13 +54,18 @@ class ThemePresenter : BasePresenter<ThemeContract.IView>() {
     updateSelection(defaults.palette(repo.strings))
   }
 
-  fun updateSelection(colors: Palette) {
-    if (swatches.isEmpty()) {
-      return
-    }
+  internal fun preview(color: Int) = selection(repo.options.value.withThemeColor(color).palette(repo.strings))
+
+  private fun selection(colors: Palette): ThemePreview {
     val index = swatches.indexOfFirst { colors.primary == it.color }
     val label = swatches.getOrNull(index)?.label ?: repo.strings.getString(R.string.reader_color_code, colors.primary and 0xffffff)
-    iv?.showSelection(index, label, colors.text)
+    return ThemePreview(colors, index, label)
+  }
+
+  fun updateSelection(colors: Palette) {
+    if (swatches.isNotEmpty()) {
+      selection(colors).let { iv?.showSelection(it.index, it.label, colors.text) }
+    }
   }
 
   suspend fun entries(context: Context): List<ThemePaletteEntry> = withContext(Dispatchers.IO) {

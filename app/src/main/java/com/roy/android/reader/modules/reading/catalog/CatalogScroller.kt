@@ -38,7 +38,7 @@ internal class CatalogScroller(
       return
     }
     val distance = list.computeVerticalScrollRange() - list.computeVerticalScrollExtent()
-    handle.visibility = if (0 < distance && 0 < travel) View.VISIBLE else View.INVISIBLE
+    handle.visibility = if (0 < distance && 0 < travel) { View.VISIBLE } else { View.INVISIBLE }
     if (0 < distance) {
       handle.translationY = travel * (list.computeVerticalScrollOffset().toFloat() / distance).coerceIn(0f, 1f)
     }

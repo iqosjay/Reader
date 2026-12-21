@@ -15,7 +15,7 @@ class FontPresenter : ListPresenter() {
   fun selectFont(row: Row) {
     if (!row.selected) {
       // Keep the imported file available when switching back to the default.
-      repo.configure(PreferenceKeys.FONT, if (SettingsRowKeys.SYSTEM_FONT == row.key) "" else System.currentTimeMillis().toString())
+      repo.configure(PreferenceKeys.FONT, if (SettingsRowKeys.SYSTEM_FONT == row.key) { "" } else { System.currentTimeMillis().toString() })
     }
   }
 

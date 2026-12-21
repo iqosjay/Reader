@@ -2,6 +2,12 @@
 -keep class com.roy.android.reader.common.util.MyLogger {
   private static native boolean isNativeLogcatEnabled();
 }
+-keep class com.roy.android.reader.common.transfer.DirectTransfer {
+  private native <methods>;
+  private byte[] transform(int, byte[], boolean);
+  private boolean acceptName(byte[]);
+  private void progress(long);
+}
 -keep class com.roy.android.reader.common.transfer.TransferServer {
   private native <methods>;
   private byte[] pair();

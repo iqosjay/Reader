@@ -118,9 +118,11 @@ class NovelTest {
     val file = temp.newFile("novel.epub")
     ZipOutputStream(file.outputStream()).use { zip ->
       fun entry(path: String, text: String) {
-        zip.putNextEntry(ZipEntry(path))
-        zip.write(text.toByteArray())
-        zip.closeEntry()
+        zip.let {
+          it.putNextEntry(ZipEntry(path))
+          it.write(text.toByteArray())
+          it.closeEntry()
+        }
       }
       entry("META-INF/container.xml", """<container><rootfile full-path="O/book.opf"/></container>""")
       entry("O/book.opf", """<package><metadata><dc:title>月光</dc:title></metadata><manifest>

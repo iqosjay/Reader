@@ -53,20 +53,20 @@ internal class HeroRowView(context: Context, attrs: AttributeSet?, style: Int, r
     addView(illustration, MATCH_PARENT, MATCH_PARENT)
     val labels = LinearLayout(context).apply {
       this.orientation = LinearLayout.VERTICAL
-      addView(eyebrow, WRAP_CONTENT, WRAP_CONTENT)
-      addView(headline, line(12))
-      addView(author, line(4))
-      addView(chapter, line(4))
-      addView(action, line(16, WRAP_CONTENT))
+      this.addView(eyebrow, WRAP_CONTENT, WRAP_CONTENT)
+      this.addView(headline, line(12))
+      this.addView(author, line(4))
+      this.addView(chapter, line(4))
+      this.addView(action, line(16, WRAP_CONTENT))
     }
     val body = LinearLayout(context).apply {
       this.gravity = Gravity.CENTER_VERTICAL
       val inset = 16.dpi
-      setPadding(inset, inset, inset, inset)
-      addView(cover, Line(88.dpi, 132.dpi).apply {
+      this.setPadding(inset, inset, inset, inset)
+      this.addView(cover, Line(88.dpi, 132.dpi).apply {
         this.marginEnd = 20.dpi
       })
-      addView(labels, Line(0, WRAP_CONTENT, 1f))
+      this.addView(labels, Line(0, WRAP_CONTENT, 1f))
     }
     addView(body, MATCH_PARENT, WRAP_CONTENT)
   }
@@ -102,8 +102,8 @@ internal class QuickRowView(context: Context, attrs: AttributeSet?, style: Int, 
 
   private fun shortcut(viewId: Int, glyph: Int, title: Int) = Shortcut(context).apply {
     this.id = viewId
-    icon.setText(glyph)
-    label.setText(title)
+    this.icon.setText(glyph)
+    this.label.setText(title)
   }
 
   val shortcuts = listOf(

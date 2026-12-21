@@ -38,9 +38,11 @@ internal class ReadingSpacingAdapter(
         it.addView(value, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
       }
       for (text in listOf(label, value)) {
-        text.typeface = Typography.regular(parent.context)
-        text.textSize = 14f
-        text.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        text.let {
+          it.typeface = Typography.regular(parent.context)
+          it.textSize = 14f
+          it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
       }
       value.gravity = Gravity.END
       slider.isSaveEnabled = false
@@ -61,44 +63,46 @@ internal class ReadingSpacingAdapter(
       holder.value.text = text
       ViewCompat.setStateDescription(holder.slider, text)
     }
-    holder.label.let {
-      it.setText(spec.label)
-      it.setTextColor(row.ink)
-    }
-    holder.value.setTextColor(row.accent)
-    holder.slider.let {
-      it.setOnSeekBarChangeListener(null)
-      it.contentDescription = holder.label.text
-      it.thumbTintList = tint
-      it.progressTintList = tint
-      it.progressBackgroundTintList = ColorStateList.valueOf(row.track)
-      it.max = spec.values.lastIndex
-      it.progress = spec.values.indexOf(row.value)
-      display(row.value)
-      it.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-        private var dragging = false
+    holder.let { views ->
+      views.label.let {
+        it.setText(spec.label)
+        it.setTextColor(row.ink)
+      }
+      views.value.setTextColor(row.accent)
+      views.slider.let {
+        it.setOnSeekBarChangeListener(null)
+        it.contentDescription = views.label.text
+        it.thumbTintList = tint
+        it.progressTintList = tint
+        it.progressBackgroundTintList = ColorStateList.valueOf(row.track)
+        it.max = spec.values.lastIndex
+        it.progress = spec.values.indexOf(row.value)
+        display(row.value)
+        it.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+          private var dragging = false
 
-        override fun onStartTrackingTouch(seekBar: SeekBar) {
-          dragging = true
-        }
+          override fun onStartTrackingTouch(seekBar: SeekBar) {
+            dragging = true
+          }
 
-        override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-          if (fromUser) {
-            val number = spec.values[progress]
-            display(number)
-            // Keyboard and accessibility actions have no touch release event.
-            if (!dragging) {
-              change(row.key, number)
+          override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+            if (fromUser) {
+              val number = spec.values[progress]
+              display(number)
+              // Keyboard and accessibility actions have no touch release event.
+              if (!dragging) {
+                change(row.key, number)
+              }
             }
           }
-        }
 
-        override fun onStopTrackingTouch(seekBar: SeekBar) {
-          // Reflow the book only once per drag.
-          dragging = false
-          change(row.key, spec.values[seekBar.progress])
-        }
-      })
+          override fun onStopTrackingTouch(seekBar: SeekBar) {
+            // Reflow the book only once per drag.
+            dragging = false
+            change(row.key, spec.values[seekBar.progress])
+          }
+        })
+      }
     }
   }
 

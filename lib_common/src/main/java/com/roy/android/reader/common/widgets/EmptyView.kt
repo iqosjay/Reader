@@ -29,7 +29,7 @@ class EmptyView(context: Context, attrs: AttributeSet?, defStyleAttr: Int, defSt
     this.id = R.id.common_empty_image
     this.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     this.scaleType = ImageView.ScaleType.FIT_CENTER
-    setImageResource(R.drawable.ic_common_empty_list)
+    this.setImageResource(R.drawable.ic_common_empty_list)
   }
   private val message = label(R.id.common_empty_text, 16f, 320, com.google.android.material.R.attr.textAppearanceSubtitle1, android.R.attr.textColorPrimary)
   private val explanation = label(R.id.common_empty_hint, 14f, 280, com.google.android.material.R.attr.textAppearanceBody2, android.R.attr.textColorSecondary)
@@ -46,9 +46,9 @@ class EmptyView(context: Context, attrs: AttributeSet?, defStyleAttr: Int, defSt
         this.maxWidth = width.dpi
         val style = styles.getResourceId(1, 0)
         if (0 != style) {
-          setTextAppearance(style)
+          this.setTextAppearance(style)
         }
-        styles.getColorStateList(0)?.let { setTextColor(it) }
+        styles.getColorStateList(0)?.let { this.setTextColor(it) }
         this.textSize = size
       }
     } finally {
@@ -63,10 +63,10 @@ class EmptyView(context: Context, attrs: AttributeSet?, defStyleAttr: Int, defSt
     val column = LinearLayout(context).apply {
       this.gravity = Gravity.CENTER
       this.orientation = LinearLayout.VERTICAL
-      setPadding(24.dpi, 0, 24.dpi, 0)
-      addView(image, 96.dpi, 88.dpi)
-      addView(message, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
-      addView(explanation, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { this.topMargin = 8.dpi })
+      this.setPadding(24.dpi, 0, 24.dpi, 0)
+      this.addView(image, 96.dpi, 88.dpi)
+      this.addView(message, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+      this.addView(explanation, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { this.topMargin = 8.dpi })
     }
     addView(column, LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER))
     val attributes = context.obtainStyledAttributes(attrs, R.styleable.EmptyView, defStyleAttr, defStyleRes)
@@ -137,11 +137,11 @@ class EmptyView(context: Context, attrs: AttributeSet?, defStyleAttr: Int, defSt
   override fun onMeasure(widthSpec: Int, heightSpec: Int) {
     // In short pickers and split screen, keep the explanation ahead of the decoration.
     val height = MeasureSpec.getSize(heightSpec)
-    val minimum = 120.dpf + message.lineHeight + if (explanation.isVisible) 3 * explanation.lineHeight else 0
+    val minimum = 120.dpf + message.lineHeight + if (explanation.isVisible) { 3 * explanation.lineHeight } else { 0 }
     val compact = MeasureSpec.UNSPECIFIED != MeasureSpec.getMode(heightSpec) && height < minimum
     val showImage = 0 != icon && !compact
     image.isVisible = showImage
-    (message.layoutParams as LinearLayout.LayoutParams).topMargin = if (showImage) 16.dpi else 0
+    (message.layoutParams as LinearLayout.LayoutParams).topMargin = if (showImage) { 16.dpi } else { 0 }
     super.onMeasure(widthSpec, heightSpec)
   }
 }

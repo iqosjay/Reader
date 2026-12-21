@@ -26,8 +26,11 @@ abstract class BookListActivity<P : BookListPresenter>(args: Bundle = Bundle.EMP
 
   final override fun showSelection(count: Int) {
     cancelSelection.isEnabled = 0 < count
-    panel.bar.setTitle(if (0 == count) pageTitle else getString(R.string.selection_count, count))
+    actionbar.title = if (0 == count) { pageTitle } else { getString(R.string.selection_count, count) }
+    onSelectionChanged(count)
   }
+
+  protected open fun onSelectionChanged(count: Int) {}
 
   override fun onSaveInstanceState(outState: Bundle) {
     if (presenter.selectedIds.isNotEmpty()) {
@@ -69,7 +72,7 @@ abstract class BookListActivity<P : BookListPresenter>(args: Bundle = Bundle.EMP
     if (ids.isEmpty()) {
       return
     }
-    val archive = if (presenter.archived) R.string.unarchive else R.string.archive
+    val archive = if (presenter.archived) { R.string.unarchive } else { R.string.archive }
     val choices = listOf(getString(R.string.change_group), getString(archive), getString(R.string.delete_copy))
     when (host.choose(viewLifecycleOwner, getString(R.string.batch), choices)) {
       0    -> host.groupName("")?.let { presenter.changeGroup(ids, it) }

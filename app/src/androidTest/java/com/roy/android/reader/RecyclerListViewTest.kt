@@ -79,8 +79,8 @@ class RecyclerListViewTest {
           this.adapter = original
         }
         val container = FrameLayout(host).apply {
-          addView(list)
-          addView(empty)
+          this.addView(list)
+          this.addView(empty)
         }
         host.addContentView(container, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         assertEquals(View.VISIBLE, empty.visibility)

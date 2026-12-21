@@ -1,13 +1,26 @@
 package com.roy.android.reader
 
+import android.graphics.Outline
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.os.SystemClock
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.ProgressBar
+import android.widget.TextView
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.children
+import androidx.core.view.descendants
+import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.Espresso.openActionBarOverflowOrOptionsMenu
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
@@ -17,22 +30,32 @@ import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withSubstring
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.roy.android.reader.common.R as CommonR
+import com.roy.android.reader.common.util.Dimensions.dpf
+import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.util.ViewUtils
+import com.roy.android.reader.common.widgets.Actionbar
+import com.roy.android.reader.common.widgets.MenuDrawable
+import com.roy.android.reader.data.Task
 import com.roy.android.reader.modules.about.AboutActivity
 import com.roy.android.reader.modules.about.LicensesActivity
 import com.roy.android.reader.modules.importing.ImportActivity
+import com.roy.android.reader.modules.library.ArchiveActivity
+import com.roy.android.reader.modules.main.DrawerItem
 import com.roy.android.reader.modules.main.LauncherActivity
 import com.roy.android.reader.modules.main.MainActivity
 import com.roy.android.reader.modules.settings.SettingsActivity
 import com.roy.android.reader.modules.settings.palette
-import lib.roy.ktv.base.VirtualActivity
-import lib.roy.ktv.widget.ActivityLayout
+import com.roy.android.reader.modules.theme.ThemeActivity
+import com.roy.android.reader.reader.ReaderMotion
+import lib.roy.android.ktv.base.VirtualActivity
+import lib.roy.android.ktv.widget.ActivityLayout
 import org.hamcrest.CoreMatchers.allOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,15 +68,134 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ActivityNavigationTest {
   @Test
-  fun settingsReturnsToShelf() {
+  fun settingsReturnsToShelfWithTheSameBar() {
     ActivityScenario.launch(LauncherActivity::class.java).use {
-      openActionBarOverflowOrOptionsMenu(InstrumentationRegistry.getInstrumentation().targetContext)
-      onView(withText(R.string.settings)).perform(click())
+      val bar = currentBar(MenuDrawable.Icon.MENU)
+      openDrawerItem(DrawerItem.SETTINGS)
       awaitPage(SettingsActivity::class.java)
-      onView(withText(R.string.settings)).check(matches(isDisplayed()))
+      assertSame(bar, currentBar(MenuDrawable.Icon.BACK))
+      onView(allOf(withText(R.string.settings), isDisplayed())).check(matches(isDisplayed()))
+      onView(allOf(withContentDescription(R.string.back), isDisplayed())).perform(click())
+      awaitPage(MainActivity::class.java)
+      assertSame(bar, currentBar(MenuDrawable.Icon.MENU))
+      onView(withText(R.string.shelf)).check(matches(isDisplayed()))
+    }
+  }
+
+  @Test
+  fun shelfSearchStillRevealsAfterReturningFromSettings() {
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+      val bar = currentBar(MenuDrawable.Icon.MENU)
+      openDrawerItem(DrawerItem.SETTINGS)
+      awaitPage(SettingsActivity::class.java)
       pressBack()
       awaitPage(MainActivity::class.java)
-      onView(withText(R.string.shelf)).check(matches(isDisplayed()))
+      scenario.onActivity { host ->
+        val query = bar.descendants.single { CommonR.id.query == it.id }
+        val clear = bar.descendants.single { CommonR.id.clear == it.id }
+        val palette = host.repo.options.value.palette(host)
+        val motion = bar.isHardwareAccelerated && ReaderMotion.enabled(host) && !palette.eink
+        // Waiting for Espresso to idle would make a skipped reveal look like a completed one.
+        assertTrue(bar.descendants.single { R.id.search == it.id }.performClick())
+        assertTrue(query.isShown)
+        if (motion) {
+          val layer = bar.descendants.single { CommonR.id.search_layer == it.id }
+          val tint = ColorUtils.compositeColors(ColorUtils.setAlphaComponent(palette.action, 51), palette.brand)
+          assertEquals(tint, (layer.background as ColorDrawable).color)
+          assertFalse(query.isEnabled)
+          assertFalse(clear.isShown)
+        }
+      }
+      onView(withId(CommonR.id.clear)).perform(awaitVisibility(true))
+      assertSame(bar, currentBar(MenuDrawable.Icon.BACK))
+      onView(allOf(withContentDescription(R.string.back), isDisplayed())).perform(click())
+      onView(withId(CommonR.id.query)).perform(awaitVisibility(false))
+      assertSame(bar, currentBar(MenuDrawable.Icon.MENU))
+    }
+  }
+
+  @Test
+  fun backClosesDrawerBeforeLeavingShelf() {
+    ActivityScenario.launch(LauncherActivity::class.java).use {
+      onView(withId(R.id.drawer_toggle)).perform(click())
+      onView(withId(R.id.shelf_drawer_list)).perform(awaitDrawer())
+      pressBack()
+      onView(withId(R.id.shelf_drawer_list)).perform(awaitVisibility(false))
+      awaitPage(MainActivity::class.java)
+      onView(withId(R.id.search)).check(matches(isDisplayed()))
+    }
+  }
+
+  @Test
+  fun drawerThemeShortcutPushesImmediatelyAndClosesOnlyBehindTheDestination() {
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+      showDrawerItem(DrawerItem.THEME)
+      val unexpectedSlides = mutableListOf<Float>()
+      var closedWhileHidden = false
+      scenario.onActivity { host ->
+        val shelf = host.current as MainActivity
+        val root = shelf.pageRoot as ViewGroup
+        val button = root.descendants.single { R.id.drawer_theme == it.id } as ViewGroup
+        val lastVisible = button.children.last { View.VISIBLE == it.visibility }
+        assertTrue(withText(R.string.theme).matches(lastVisible))
+        val panel = root.descendants.single { R.id.shelf_drawer_list == it.id }
+        val drawer = panel.parent as DrawerLayout
+        drawer.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
+          override fun onDrawerSlide(drawerView: View, slideOffset: Float) {
+            if (1f != slideOffset && (0f != slideOffset || root.isShown)) {
+              unexpectedSlides.add(slideOffset)
+            }
+          }
+
+          override fun onDrawerClosed(drawerView: View) {
+            closedWhileHidden = !root.isShown
+          }
+        })
+        // With animations off the destination can finish entering before performClick returns.
+        var openAtPause = false
+        shelf.lifecycle.addObserver(LifecycleEventObserver { _, event ->
+          if (Lifecycle.Event.ON_PAUSE == event) {
+            openAtPause = drawer.isDrawerOpen(panel) && unexpectedSlides.isEmpty()
+          }
+        })
+        assertTrue(button.performClick())
+        assertFalse(shelf.isResumed)
+        assertTrue(openAtPause)
+        assertEquals(root.isShown, drawer.isDrawerVisible(panel))
+      }
+      awaitPage(ThemeActivity::class.java)
+      scenario.onActivity {
+        assertTrue("Unexpected drawer movement $unexpectedSlides", unexpectedSlides.isEmpty())
+        assertTrue(closedWhileHidden)
+      }
+      assertDrawerClosed()
+      onView(withId(R.id.theme_overflow)).check(matches(isDisplayed()))
+      pressBack()
+      awaitPage(MainActivity::class.java)
+      assertDrawerClosed()
+      onView(withId(R.id.search)).check(matches(isDisplayed()))
+    }
+  }
+
+  @Test
+  fun drawerBooksShortcutDismissesTheDrawerWithoutLeavingTheShelf() {
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+      showDrawerItem(DrawerItem.HEADER)
+      lateinit var shelf: MainActivity
+      scenario.onActivity { host ->
+        shelf = host.current as MainActivity
+        val root = shelf.pageRoot as ViewGroup
+        val panel = root.descendants.single { R.id.shelf_drawer_list == it.id }
+        val animated = ReaderMotion.enabled(host) && !host.repo.options.value.palette(host).eink
+        assertTrue(root.descendants.single { R.id.drawer_books == it.id }.performClick())
+        assertTrue(shelf.isResumed)
+        assertEquals(animated, (panel.parent as DrawerLayout).isDrawerVisible(panel))
+      }
+      onView(withId(R.id.shelf_drawer_list)).perform(awaitVisibility(false))
+      awaitPage(MainActivity::class.java)
+      scenario.onActivity { host -> assertSame(shelf, host.current) }
+      assertDrawerClosed()
+      onView(withId(R.id.search)).check(matches(isDisplayed()))
     }
   }
 
@@ -63,8 +205,7 @@ class ActivityNavigationTest {
     @Suppress("DEPRECATION")
     val version = requireNotNull(context.packageManager.getPackageInfo(context.packageName, 0).versionName)
     ActivityScenario.launch(LauncherActivity::class.java).use {
-      openActionBarOverflowOrOptionsMenu(context)
-      onView(withText(R.string.about)).perform(click())
+      openDrawerItem(DrawerItem.ABOUT)
       awaitPage(AboutActivity::class.java)
       onView(withId(R.id.about_icon)).check(matches(isDisplayed()))
       onView(withId(R.id.about_version)).check(matches(withSubstring(version)))
@@ -86,7 +227,7 @@ class ActivityNavigationTest {
     launchPage(SettingsActivity()).use { scenario ->
       scenario.recreate()
       awaitPage(SettingsActivity::class.java)
-      onView(withText(R.string.settings)).check(matches(isDisplayed()))
+      onView(allOf(withText(R.string.settings), isDisplayed())).check(matches(isDisplayed()))
       pressBack()
       awaitPage(MainActivity::class.java)
     }
@@ -127,6 +268,124 @@ class ActivityNavigationTest {
   }
 
   @Test
+  fun shelfSearchReusesTheMenuButtonAndBackClosesANonemptyQuery() {
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+      val bar = currentBar(MenuDrawable.Icon.MENU)
+      lateinit var navigation: ImageView
+      lateinit var icon: MenuDrawable
+      scenario.onActivity {
+        navigation = bar.descendants.single { R.id.drawer_toggle == it.id } as ImageView
+        icon = navigation.drawable as MenuDrawable
+      }
+      onView(withId(R.id.search)).perform(click())
+      onView(withId(CommonR.id.clear)).perform(awaitVisibility(true))
+      onView(withId(CommonR.id.query)).perform(replaceText("Reader"))
+      scenario.onActivity { host ->
+        assertTrue(navigation.isShown)
+        assertSame(icon, navigation.drawable)
+        assertEquals(MenuDrawable.Icon.BACK, icon.icon)
+        assertEquals(host.getString(R.string.back), navigation.contentDescription)
+        val layer = bar.descendants.single { CommonR.id.search_layer == it.id }
+        val query = bar.descendants.single { CommonR.id.query == it.id } as TextView
+        val barBounds = Rect()
+        val layerBounds = Rect()
+        val buttonBounds = Rect()
+        val queryBounds = Rect()
+        assertTrue(bar.getGlobalVisibleRect(barBounds))
+        assertTrue(layer.getGlobalVisibleRect(layerBounds))
+        assertTrue(navigation.getGlobalVisibleRect(buttonBounds))
+        assertTrue(query.getGlobalVisibleRect(queryBounds))
+        assertEquals(barBounds, layerBounds)
+        assertTrue(layerBounds.contains(buttonBounds))
+        assertFalse(Rect.intersects(buttonBounds, queryBounds))
+        val inset = if (View.LAYOUT_DIRECTION_RTL == bar.layoutDirection) {
+          barBounds.right - queryBounds.right
+        } else {
+          queryBounds.left - barBounds.left
+        }
+        assertEquals(72.dpi, inset)
+        assertEquals(Gravity.CENTER_VERTICAL, query.gravity and Gravity.VERTICAL_GRAVITY_MASK)
+        assertEquals(query.paddingTop, query.paddingBottom)
+        assertFalse(query.includeFontPadding)
+      }
+      onView(allOf(withContentDescription(R.string.back), isDisplayed())).perform(click())
+      onView(withId(CommonR.id.query)).perform(awaitVisibility(false)).check(matches(withText("")))
+      onView(withId(R.id.drawer_toggle)).check(matches(isDisplayed()))
+      scenario.onActivity { host ->
+        assertSame(navigation, bar.descendants.single { R.id.drawer_toggle == it.id })
+        assertSame(icon, navigation.drawable)
+        assertEquals(MenuDrawable.Icon.MENU, icon.icon)
+        assertEquals(host.getString(R.string.open_navigation_drawer), navigation.contentDescription)
+      }
+      assertDrawerClosed()
+    }
+  }
+
+  @Test
+  fun archiveSearchKeepsItsMagnifierAndRestoresBack() {
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+      openDrawerItem(DrawerItem.ARCHIVE)
+      awaitPage(ArchiveActivity::class.java)
+      val bar = currentBar(MenuDrawable.Icon.BACK)
+      onView(withId(R.id.search)).perform(click())
+      onView(withId(CommonR.id.clear)).perform(awaitVisibility(true))
+      onView(withId(CommonR.id.magnifier)).check(matches(isDisplayed()))
+      scenario.onActivity {
+        val layer = bar.descendants.single { CommonR.id.search_layer == it.id }
+        assertEquals(0, layer.paddingStart)
+        assertEquals(bar.width, layer.width)
+        assertFalse(bar.descendants.filterIsInstance<ImageView>().single { it.drawable is MenuDrawable }.isShown)
+      }
+      onView(withId(CommonR.id.clear)).perform(click())
+      onView(withId(CommonR.id.query)).perform(awaitVisibility(false))
+      onView(allOf(withContentDescription(R.string.back), isDisplayed())).perform(click())
+      awaitPage(MainActivity::class.java)
+      assertSame(bar, currentBar(MenuDrawable.Icon.MENU))
+    }
+  }
+
+  @Test
+  fun interruptedSearchSettlesAndUnlocksTheDrawer() {
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+      val bar = currentBar(MenuDrawable.Icon.MENU)
+      scenario.onActivity {
+        // Pause on the same frame as the click so Espresso cannot wait for the reveal to finish.
+        val query = bar.descendants.single { CommonR.id.query == it.id }
+        val clear = bar.descendants.single { CommonR.id.clear == it.id }
+        bar.descendants.single { R.id.search == it.id }.performClick()
+        bar.suspendInput()
+        bar.resumeInput()
+        assertTrue(query.isEnabled && clear.isShown)
+        clear.performClick()
+        bar.suspendInput()
+        bar.resumeInput()
+        assertFalse(query.isShown)
+      }
+      openDrawerItem(DrawerItem.SETTINGS)
+      awaitPage(SettingsActivity::class.java)
+    }
+  }
+
+  @Test
+  fun searchSurvivesAVisitToAnotherPageWithoutLeakingIntoItsBar() {
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+      onView(withId(R.id.search)).perform(click())
+      onView(withId(CommonR.id.clear)).perform(awaitVisibility(true))
+      onView(withId(CommonR.id.query)).perform(replaceText("Reader"))
+      closeSoftKeyboard()
+      scenario.onActivity { host ->
+        assertTrue(requireNotNull(host.current).presentActivity(AboutActivity()))
+      }
+      awaitPage(AboutActivity::class.java)
+      onView(withId(CommonR.id.query)).perform(awaitVisibility(false))
+      pressBack()
+      awaitPage(MainActivity::class.java)
+      currentBar(MenuDrawable.Icon.BACK)
+      onView(withId(CommonR.id.query)).check(matches(withText("Reader"))).check(matches(isDisplayed()))
+    }
+  }
+
+  @Test
   fun restoreSearchThenClearAndClose() {
     ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
       onView(withId(R.id.search)).perform(click())
@@ -136,12 +395,58 @@ class ActivityNavigationTest {
       closeSoftKeyboard()
       scenario.recreate()
       onView(withId(CommonR.id.search_layer)).perform(awaitSearchPrimary())
+      currentBar(MenuDrawable.Icon.BACK)
       onView(withId(CommonR.id.query)).check(matches(withText("Reader")))
       onView(withId(CommonR.id.clear)).perform(click())
       onView(withId(CommonR.id.query)).check(matches(withText(""))).check(matches(isDisplayed()))
       onView(withId(CommonR.id.clear)).perform(awaitClickInterval(), click())
       onView(withId(CommonR.id.query)).perform(awaitVisibility(false))
       onView(withId(R.id.search)).check(matches(isDisplayed()))
+    }
+  }
+
+  @Test
+  fun listPagesLazilyCreateAndReuseTheirOwnLoadingViews() {
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+      scenario.onActivity { host ->
+        val shelf = host.current as MainActivity
+        val root = shelf.pageRoot as ViewGroup
+        val list = root.descendants.single { R.id.list == it.id }
+        val accessibility = list.importantForAccessibility
+        shelf.showTask(null)
+        assertFalse(root.descendants.any { R.id.import_loading == it.id })
+        val preparing = Task(host.getString(R.string.import_preparing), importing = true)
+        shelf.showTask(preparing)
+        val card = root.descendants.single { R.id.import_loading == it.id } as ViewGroup
+        assertEquals(View.VISIBLE, card.visibility)
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS, list.importantForAccessibility)
+        val meter = card.descendants.filterIsInstance<ProgressBar>().single()
+        val name = "2/3 · Reader.txt"
+        shelf.showTask(Task(name, 50, importing = true))
+        assertTrue(card.descendants.filterIsInstance<TextView>().any { name == it.text.toString() })
+        assertFalse(meter.isIndeterminate)
+        assertEquals(50, meter.progress)
+        shelf.showTask(null)
+        assertEquals(View.GONE, card.visibility)
+        assertEquals(accessibility, list.importantForAccessibility)
+        shelf.showTask(preparing)
+        assertSame(card, root.descendants.single { R.id.import_loading == it.id })
+        assertEquals(View.VISIBLE, card.visibility)
+        assertEquals(0, meter.progress)
+        shelf.showTask(null)
+
+        val settings = SettingsActivity()
+        assertTrue(shelf.presentActivity(settings, animated = false))
+        val other = settings.pageRoot as ViewGroup
+        settings.showTask(Task(name, 50))
+        assertFalse(other.descendants.any { R.id.import_loading == it.id })
+        settings.showTask(preparing)
+        val overlay = other.descendants.single { R.id.import_loading == it.id }
+        assertNotSame(card, overlay)
+        assertEquals(View.VISIBLE, overlay.visibility)
+        settings.showTask(null)
+        assertEquals(View.GONE, overlay.visibility)
+      }
     }
   }
 
@@ -179,6 +484,68 @@ class ActivityNavigationTest {
       pressBack()
       awaitPage(MainActivity::class.java)
       onView(withText(R.string.shelf)).check(matches(isDisplayed()))
+    }
+  }
+
+  private fun currentBar(icon: MenuDrawable.Icon): Actionbar {
+    lateinit var bar: Actionbar
+    onView(withId(R.id.bar)).check { view, missing ->
+      if (null != missing) {
+        throw missing
+      }
+      bar = view as Actionbar
+      val slot = bar.parent as View
+      assertEquals(4.dpf, slot.elevation, 0f)
+      // View initializes alpha before the provider supplies the shape.
+      val outline = Outline().apply { this.alpha = 1f }
+      requireNotNull(slot.outlineProvider).getOutline(slot, outline)
+      val bounds = Rect()
+      assertTrue(outline.getRect(bounds))
+      assertTrue(0f < outline.alpha)
+      assertEquals(Rect(0, 0, slot.width, slot.height), bounds)
+      val arrow = bar.descendants.filterIsInstance<ImageView>().map { it.drawable }.filterIsInstance<MenuDrawable>().single()
+      assertEquals(icon, arrow.icon)
+    }
+    return bar
+  }
+
+  private fun openDrawerItem(item: DrawerItem) {
+    showDrawerItem(item)
+    onView(withId(item.viewId)).perform(click())
+  }
+
+  private fun showDrawerItem(item: DrawerItem) {
+    onView(withId(R.id.drawer_toggle)).perform(click())
+    onView(withId(R.id.shelf_drawer_list)).perform(awaitDrawer(item.ordinal))
+  }
+
+  private fun assertDrawerClosed() {
+    // The shelf stays attached under the destination. isShown alone would miss a partially open drawer.
+    onView(withId(R.id.shelf_drawer_list)).check { list, missing ->
+      if (null != missing) {
+        throw missing
+      }
+      val panel = requireNotNull(list)
+      assertFalse((panel.parent as DrawerLayout).isDrawerVisible(panel))
+    }
+  }
+
+  private fun awaitDrawer(position: Int = 0) = object : ViewAction {
+    override fun getConstraints() = isAssignableFrom(RecyclerView::class.java)
+    override fun getDescription() = "Wait for the shelf drawer and scroll to row $position"
+
+    override fun perform(controller: UiController, view: View) {
+      val list = view as RecyclerView
+      val drawer = list.parent as DrawerLayout
+      val deadline = SystemClock.uptimeMillis() + 5000L
+      while (!drawer.isDrawerOpen(list)) {
+        if (SystemClock.uptimeMillis() >= deadline) {
+          throw AssertionError("The shelf drawer did not open")
+        }
+        controller.loopMainThreadForAtLeast(16L)
+      }
+      (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(position, 0)
+      controller.loopMainThreadForAtLeast(32L)
     }
   }
 

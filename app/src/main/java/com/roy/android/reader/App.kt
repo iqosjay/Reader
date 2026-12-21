@@ -13,7 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import lib.roy.ktv.navigation.VirtualActivityStack
+import lib.roy.android.ktv.navigation.VirtualActivityStack
 
 private const val NATIVE_LIBRARY = "reader"
 

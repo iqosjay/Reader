@@ -51,7 +51,7 @@ internal class PageDecoration(private val context: Context) {
   fun updateHeading(title: String, available: Float, ink: Int, eink: Boolean) {
     text.let {
       it.color = ink
-      it.alpha = if (eink) 255 else 208
+      it.alpha = if (eink) { 255 } else { 208 }
     }
     battery.let {
       it.color = ink
@@ -70,10 +70,12 @@ internal class PageDecoration(private val context: Context) {
   }
 
   fun drawSpine(canvas: Canvas, center: Float, height: Float) {
-    canvas.save()
-    canvas.translate(center, 0f)
-    canvas.drawRect(-halfGutter, 0f, halfGutter, height, spine)
-    canvas.restore()
+    canvas.let {
+      it.save()
+      it.translate(center, 0f)
+      it.drawRect(-halfGutter, 0f, halfGutter, height, spine)
+      it.restore()
+    }
   }
 
   fun draw(canvas: Canvas, left: Float, right: Float, top: Float, bottom: Float, viewport: Rect, charge: Int) {

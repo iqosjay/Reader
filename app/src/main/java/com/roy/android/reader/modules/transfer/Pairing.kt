@@ -56,7 +56,7 @@ internal class Pairing(private val clock: () -> Long = SystemClock::elapsedRealt
     val pixels = buildString {
       for (y in 0 until matrix.height) {
         for (x in 0 until matrix.width) {
-          append(if (matrix[x, y]) '1' else '0')
+          append(if (matrix[x, y]) { '1' } else { '0' })
         }
       }
     }

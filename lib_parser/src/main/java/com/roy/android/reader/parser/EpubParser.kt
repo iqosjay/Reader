@@ -23,7 +23,7 @@ private fun resolve(base: String, ref: String): String {
     return base + relative
   }
   val parts = mutableListOf<String>()
-  val parent = if (relative.startsWith('/')) "" else base.substringBeforeLast('/', "")
+  val parent = if (relative.startsWith('/')) { "" } else { base.substringBeforeLast('/', "") }
   for (part in "$parent/$relative".split('/')) {
     when (part) {
       "", "." -> continue

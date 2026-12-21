@@ -6,9 +6,9 @@ public final class SQLiteStatement implements Closeable {
   private final SQLiteDatabase database;
   private long handle;
 
-  SQLiteStatement(final SQLiteDatabase database, final long databaseHandle, final String sql) {
+  SQLiteStatement(final SQLiteDatabase database, final long handleDatabase, final String sql) {
     this.database = database;
-    this.handle = nativePrepare(databaseHandle, sql);
+    this.handle = nativePrepare(handleDatabase, sql);
   }
 
   long handle() {

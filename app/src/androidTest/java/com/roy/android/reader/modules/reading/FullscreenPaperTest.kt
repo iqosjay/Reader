@@ -51,11 +51,11 @@ class FullscreenPaperTest {
     check: (ReaderView, Bitmap) -> Unit
   ) {
     val ready = CompletableDeferred<Unit>()
-    val contentWidth = if (landscape) 960 else 640
-    val contentHeight = if (landscape) 640 else 960
+    val contentWidth = if (landscape) { 960 } else { 640 }
+    val contentHeight = if (landscape) { 640 } else { 960 }
     val reader = ReaderView(InstrumentationRegistry.getInstrumentation().targetContext).apply {
-      setPadding(edges.left, edges.top, edges.right, edges.bottom)
-      layout(0, 0, contentWidth + paddingLeft + paddingRight, contentHeight + paddingTop + paddingBottom)
+      this.setPadding(edges.left, edges.top, edges.right, edges.bottom)
+      this.layout(0, 0, contentWidth + this.paddingLeft + this.paddingRight, contentHeight + this.paddingTop + this.paddingBottom)
       this.onLocation = { ready.complete(Unit) }
     }
     val frame = Bitmap.createBitmap(reader.width, reader.height, Bitmap.Config.ARGB_8888)
@@ -159,7 +159,7 @@ class FullscreenPaperTest {
   fun panelsMatchTheSameWindowCropDuringSlidesAndRotation() = runBlocking(Dispatchers.Main) {
     val parchment = style.copy(texture = PaperTexture.Bundled(R.drawable.paper_parchment))
     for (landscape in listOf(false, true)) {
-      val edges = if (landscape) Rect(96, 48, 80, 0) else Rect(0, 100, 0, 48)
+      val edges = if (landscape) { Rect(96, 48, 80, 0) } else { Rect(0, 100, 0, 48) }
       withReader(edges, parchment, landscape) { reader, frame ->
         val panel = View(reader.context)
         val expected = Bitmap.createBitmap(frame.width, frame.height, Bitmap.Config.ARGB_8888)
@@ -172,12 +172,12 @@ class FullscreenPaperTest {
               reference.drawColor(EYE_CARE_TINT)
             }
             for (top in listOf(true, false)) {
-              val height = if (top) 160 + edges.top else 280 + edges.bottom
-              val start = if (top) 0 else frame.height - height
+              val height = if (top) { 160 + edges.top } else { 280 + edges.bottom }
+              val start = if (top) { 0 } else { frame.height - height }
               panel.layout(0, start, frame.width, start + height)
               val paper = PanelPaperDrawable(reader, panel, parchment.paper, warm)
               paper.setBounds(0, 0, frame.width, height)
-              for (shift in listOf(0, if (top) -71 else 83)) {
+              for (shift in listOf(0, if (top) { -71 } else { 83 })) {
                 panel.translationY = shift.toFloat()
                 val target = Canvas(frame)
                 target.drawColor(Color.MAGENTA)
@@ -190,7 +190,7 @@ class FullscreenPaperTest {
                     assertEquals("Paper crop at ($x, $y)", expected.getPixel(x, y), frame.getPixel(x, y))
                   }
                 }
-                assertEquals(Color.MAGENTA, frame.getPixel(0, if (top) last + 1 else first - 1))
+                assertEquals(Color.MAGENTA, frame.getPixel(0, if (top) { last + 1 } else { first - 1 }))
               }
             }
           }
@@ -254,7 +254,7 @@ class FullscreenPaperTest {
       }
     }
 
-    val from = width * if (forward) .75f else .25f
+    val from = width * if (forward) { .75f } else { .25f }
     val to = width - from
     val edge = width / 2
     val rows = listOf(1, height - 2)
@@ -267,7 +267,7 @@ class FullscreenPaperTest {
       assertTrue("Missing shadow at y=$y", shadow)
     }
     duringDrag?.invoke()
-    touch(if (cancel) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP, to)
+    touch(if (cancel) { MotionEvent.ACTION_CANCEL } else { MotionEvent.ACTION_UP }, to)
     draw(Canvas(frame))
     assertEquals(resting, rows.map { frame.getPixel(edge, it) })
   }

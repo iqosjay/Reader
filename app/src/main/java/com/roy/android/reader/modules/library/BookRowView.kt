@@ -39,8 +39,8 @@ internal class BookRowView(context: Context, attrs: AttributeSet?, style: Int, r
   val bookProgress = LinearLayout(context).apply {
     this.id = R.id.book_progress
     this.gravity = Gravity.CENTER_VERTICAL
-    addView(meter, Line(0, 4.dpi, 1f))
-    addView(percent, Line(WRAP_CONTENT, WRAP_CONTENT).apply {
+    this.addView(meter, Line(0, 4.dpi, 1f))
+    this.addView(percent, Line(WRAP_CONTENT, WRAP_CONTENT).apply {
       this.marginStart = 8.dpi
     })
   }
@@ -49,19 +49,19 @@ internal class BookRowView(context: Context, attrs: AttributeSet?, style: Int, r
     this.orientation = LinearLayout.VERTICAL
     this.minimumHeight = 84.dpi
     val byline = LinearLayout(context).apply {
-      addView(author, Line(WRAP_CONTENT, WRAP_CONTENT, 1f))
-      addView(separator)
-      addView(format, WRAP_CONTENT, WRAP_CONTENT)
+      this.addView(author, Line(WRAP_CONTENT, WRAP_CONTENT, 1f))
+      this.addView(separator)
+      this.addView(format, WRAP_CONTENT, WRAP_CONTENT)
     }
     val metadata = LinearLayout(context).apply {
       this.orientation = LinearLayout.VERTICAL
       this.gravity = Gravity.CENTER_VERTICAL
-      addView(byline, WRAP_CONTENT, WRAP_CONTENT)
-      addView(detail, MATCH_PARENT, WRAP_CONTENT)
+      this.addView(byline, WRAP_CONTENT, WRAP_CONTENT)
+      this.addView(detail, MATCH_PARENT, WRAP_CONTENT)
     }
-    addView(label, MATCH_PARENT, WRAP_CONTENT)
-    addView(metadata, Line(MATCH_PARENT, WRAP_CONTENT, 1f))
-    addView(bookProgress, MATCH_PARENT, WRAP_CONTENT)
+    this.addView(label, MATCH_PARENT, WRAP_CONTENT)
+    this.addView(metadata, Line(MATCH_PARENT, WRAP_CONTENT, 1f))
+    this.addView(bookProgress, MATCH_PARENT, WRAP_CONTENT)
   }
   val dragHandle = context.rowIcon(R.id.drag_handle, R.string.icon_drag_handle).apply {
     this.visibility = GONE
@@ -72,8 +72,8 @@ internal class BookRowView(context: Context, attrs: AttributeSet?, style: Int, r
   val checkBox = context.rowCheckBox()
   private val actions = FrameLayout(context).apply {
     this.id = R.id.actions
-    addView(dragHandle, 48.dpi, 48.dpi)
-    addView(checkBox, FrameLayout.LayoutParams(32.dpi, 48.dpi).apply {
+    this.addView(dragHandle, 48.dpi, 48.dpi)
+    this.addView(checkBox, FrameLayout.LayoutParams(32.dpi, 48.dpi).apply {
       this.marginStart = 8.dpi
       this.marginEnd = 8.dpi
     })

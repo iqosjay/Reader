@@ -7,44 +7,65 @@ import com.roy.android.reader.modules.library.ListPresenter
 import kotlinx.coroutines.flow.combine
 
 class TransferPresenter : ListPresenter() {
-  private var pendingStart = false
+  private var pending: TransferRequest? = null
+  private var granted = false
+  private val direct by lazy(LazyThreadSafetyMode.NONE) { DirectSession(repo, scope) }
   private val address get() = repo.transfer.status.value
   val running get() = address.isNotEmpty()
   val canScan get() = address.startsWith(TRANSFER_URL_PREFIX)
+  val canStart get() = !running && !directStatus.value.busy && null == pending
+  internal val directStatus get() = direct.state
+
+  internal fun prepare(request: TransferRequest): Boolean {
+    if (!canStart) {
+      return false
+    }
+    direct.stop()
+    granted = false
+    pending = request
+    return true
+  }
 
   fun networkPermission(granted: Boolean) {
-    // The result may be delivered at STARTED, before the page owns the window.
-    pendingStart = granted
+    // A permission result can arrive at STARTED, before the page owns the window.
+    this.granted = granted
     if (!granted) {
-      repo.notice(repo.strings.getString(R.string.network_denied))
+      val message = if (TransferRequest.Browser == pending) { R.string.network_denied } else { R.string.direct_permissions }
+      pending = null
+      repo.notice(repo.strings.getString(message))
     }
   }
 
   fun startIfGranted() {
-    if (pendingStart) {
-      start()
+    val request = pending ?: return
+    if (!granted) {
+      return
     }
-  }
-
-  fun start() {
-    pendingStart = false
-    repo.transfer.start()
+    pending = null
+    granted = false
+    if (TransferRequest.Browser == request) {
+      repo.transfer.start()
+    } else {
+      direct.start(request)
+    }
   }
 
   fun stop() {
-    pendingStart = false
-    repo.transfer.stop()
-  }
-
-  override fun onDestroy() {
-    // Removing the stack entry may happen while a scanner is covering this page.
     if (running) {
-      stop()
+      repo.transfer.stop()
+    }
+    if (directStatus.value.busy) {
+      direct.stop()
     }
   }
 
+  override fun onDestroy() {
+    pending = null
+    stop()
+  }
+
   override fun rows(repo: Repository, args: Bundle) =
-    combine(repo.transfer.status, repo.transfer.paired) { address, paired ->
-      transferRows(repo.strings, address, paired)
+    combine(repo.transfer.status, repo.transfer.paired, directStatus) { address, paired, status ->
+      transferRows(repo.strings, address, paired, status)
     }
 }

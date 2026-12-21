@@ -111,10 +111,12 @@ open class RecyclerListView(context: Context, attrs: AttributeSet?, defStyleAttr
   }
 
   private fun applyColors(view: EmptyView) {
-    emptyTextColor?.let { view.setTextColor(it) }
-    emptyIconTint?.let {
-      view.setIconTint(it)
-      view.setHintTextColor(it)
+    view.run {
+      emptyTextColor?.let { this.setTextColor(it) }
+      emptyIconTint?.let {
+        this.setIconTint(it)
+        this.setHintTextColor(it)
+      }
     }
   }
 
@@ -122,7 +124,7 @@ open class RecyclerListView(context: Context, attrs: AttributeSet?, defStyleAttr
     super.onInitializeAccessibilityNodeInfo(info)
     // Overlay children have no accessibility node in the regular view hierarchy.
     if (null == emptyView && shouldShowEmptyView() && info.contentDescription.isNullOrBlank()) {
-      info.contentDescription = if (emptyHint.isBlank()) emptyText else "$emptyText\n$emptyHint"
+      info.contentDescription = if (emptyHint.isBlank()) { emptyText } else { "$emptyText\n$emptyHint" }
     }
   }
 
@@ -216,7 +218,9 @@ open class RecyclerListView(context: Context, attrs: AttributeSet?, defStyleAttr
   }
 
   private fun layoutInternalEmptyView(view: EmptyView, width: Int, height: Int) {
-    view.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
-    view.layout(0, 0, width, height)
+    view.let {
+      it.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
+      it.layout(0, 0, width, height)
+    }
   }
 }

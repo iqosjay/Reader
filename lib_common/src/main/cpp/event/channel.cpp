@@ -38,13 +38,13 @@ void channel::set_hup_callback(callback handler) {
 }
 
 void channel::handle_event(uint32_t events) const {
-  if ((EPOLLIN & events) && read_) {
+  if (0 != (EPOLLIN & events) && read_) {
     read_();
   }
-  if ((EPOLLOUT & events) && write_) {
+  if (0 != (EPOLLOUT & events) && write_) {
     write_();
   }
-  if (((EPOLLERR | EPOLLHUP) & events) && hangup_) {
+  if (0 != ((EPOLLERR | EPOLLHUP) & events) && hangup_) {
     hangup_();
   }
 }

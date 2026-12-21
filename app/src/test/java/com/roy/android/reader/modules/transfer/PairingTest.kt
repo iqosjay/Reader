@@ -23,7 +23,7 @@ class PairingTest {
     val image = IntArray(side * side) { index ->
       val x = index % side / 4
       val y = index / side / 4
-      if ('1' == pixels[y * size + x]) 0xff000000.toInt() else 0xffffffff.toInt()
+      if ('1' == pixels[y * size + x]) { 0xff000000.toInt() } else { 0xffffffff.toInt() }
     }
     val bitmap = BinaryBitmap(HybridBinarizer(RGBLuminanceSource(side, side, image)))
     val code = QRCodeReader().decode(bitmap).text

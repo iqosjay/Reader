@@ -64,7 +64,7 @@ class ParchmentTest {
       override fun link(target: String) = null
       override fun image(key: String) = null
     }
-    val reader = ReaderView(context).apply { layout(0, 0, 480, 960) }
+    val reader = ReaderView(context).apply { this.layout(0, 0, 480, 960) }
     val frame = Bitmap.createBitmap(reader.width, reader.height, Bitmap.Config.ARGB_8888)
     suspend fun centerColors(options: Options): Set<Int> {
       val ready = CompletableDeferred<Unit>()

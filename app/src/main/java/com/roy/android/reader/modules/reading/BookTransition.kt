@@ -36,7 +36,7 @@ internal class BookTransition(private val page: BaseActivity<*, *>) : DefaultLif
   fun play(frame: BookFrames.Frame, onEnd: () -> Unit = {}, prepare: (BookOpeningView) -> Boolean) {
     cancel()
     val closing = frame is BookFrames.Page
-    motion = if (closing) Motion.CLOSING else Motion.OPENING
+    motion = if (closing) { Motion.CLOSING } else { Motion.OPENING }
     val background = when (frame) {
       is BookFrames.Shelf -> frame.background
       is BookFrames.Page  -> frame.image
@@ -54,7 +54,7 @@ internal class BookTransition(private val page: BaseActivity<*, *>) : DefaultLif
       page.onBackPressedDispatcher.addCallback(page, back)
     }
     page.lifecycle.addObserver(this)
-    overlay.postDelayed(timeout, if (closing) 180L else 1500L)
+    overlay.postDelayed(timeout, if (closing) { 180L } else { 1500L })
 
     fun beforeDraw() {
       preDraw = overlay.doOnPreDraw {
@@ -115,13 +115,13 @@ internal class BookTransition(private val page: BaseActivity<*, *>) : DefaultLif
     val reverse = returning
     overlay.render(from, closing)
     animator = ValueAnimator.ofFloat(0f, 1f).apply {
-      this.duration = if (reverse) OpeningMotion.returnDuration(from) else OpeningMotion.DURATION
+      this.duration = if (reverse) { OpeningMotion.returnDuration(from) } else { OpeningMotion.DURATION }
       this.interpolator = LinearInterpolator()
-      addUpdateListener {
+      this.addUpdateListener {
         val elapsed = it.animatedFraction
-        overlay.render(if (reverse) OpeningMotion.returnFraction(from, elapsed) else elapsed, closing)
+        overlay.render(if (reverse) { OpeningMotion.returnFraction(from, elapsed) } else { elapsed }, closing)
       }
-      addListener(object : AnimatorListenerAdapter() {
+      this.addListener(object : AnimatorListenerAdapter() {
         override fun onAnimationEnd(animation: Animator) {
           if (this@BookTransition.animator === animation) {
             this@BookTransition.animator = null
@@ -171,7 +171,7 @@ internal class BookTransition(private val page: BaseActivity<*, *>) : DefaultLif
 
   fun cancel() {
     val overlay = layer ?: return
-    val end = if (returning) null else finished
+    val end = if (returning) { null } else { finished }
     finished = null
     layer = null
     page.lifecycle.removeObserver(this)

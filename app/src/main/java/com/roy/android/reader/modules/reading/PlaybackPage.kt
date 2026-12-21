@@ -85,13 +85,15 @@ internal class PlaybackPage(context: Context, attrs: AttributeSet?, style: Int, 
       colors.paint(button, selected === button)
     }
     speech.run {
-      setText(if (page.speaking) R.string.reader_stop_speech else R.string.speak)
-      contentDescription = context.getString(if (page.speaking) R.string.speech_stop else R.string.speak)
+      setText(if (page.speaking) { R.string.reader_stop_speech } else { R.string.speak })
+      contentDescription = context.getString(if (page.speaking) { R.string.speech_stop } else { R.string.speak })
       TooltipCompat.setTooltipText(this, contentDescription)
     }
-    page.colors.paint(automatic)
-    page.colors.paint(speech, page.speaking)
-    page.colors.paint(more, fill = page.colors.paper)
+    page.colors.let { colors ->
+      colors.paint(automatic)
+      colors.paint(speech, page.speaking)
+      colors.paint(more, fill = colors.paper)
+    }
   }
 
   fun selectMode(mode: Mode) {
@@ -109,7 +111,7 @@ internal class PlaybackPage(context: Context, attrs: AttributeSet?, style: Int, 
     }
 
     // An interrupted slide must start at the visible frame, even between rows.
-    val origin = Rect(if (null == motion) bounds.getValue(previous) else indicator)
+    val origin = Rect(if (null == motion) { bounds.getValue(previous) } else { indicator })
     cancelMotion()
     indicator.set(origin)
     val transparent = ColorStateList.valueOf(Color.TRANSPARENT)
@@ -154,7 +156,7 @@ internal class PlaybackPage(context: Context, attrs: AttributeSet?, style: Int, 
   override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
     super.onLayout(changed, left, top, right, bottom)
     val target = selected?.let { bounds.getValue(it) }
-    val oldTarget = if (null != motion && null != target) Rect(target) else null
+    val oldTarget = if (null != motion && null != target) { Rect(target) } else { null }
     bounds.forEach { (button, area) ->
       button.getDrawingRect(area)
       offsetDescendantRectToMyCoords(button, area)
@@ -197,8 +199,10 @@ internal class PlaybackPage(context: Context, attrs: AttributeSet?, style: Int, 
             translate(x.toFloat(), y.toFloat())
             val original = label.paint.color
             try {
-              label.paint.color = contrast
-              label.draw(this)
+              label.let {
+                it.paint.color = contrast
+                it.draw(this)
+              }
             } finally {
               label.paint.color = original
             }

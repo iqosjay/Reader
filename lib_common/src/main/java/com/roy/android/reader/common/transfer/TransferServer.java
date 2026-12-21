@@ -6,8 +6,8 @@ import java.nio.charset.StandardCharsets;
 public final class TransferServer implements Closeable {
   public interface Listener {
     byte[] pair();
-    int status(String token);
-    boolean save(long id, int fd, String filename);
+    int status(final String token);
+    boolean save(final long id, final int fd, final String filename);
   }
 
   private final Listener listener;
@@ -26,16 +26,16 @@ public final class TransferServer implements Closeable {
   }
 
   public boolean run() {
-    final long current;
+    final long handleCurrent;
     synchronized (this) {
       if (running || 0 == handle) {
         return false;
       }
-      current = handle;
+      handleCurrent = handle;
       running = true;
     }
     try {
-      return nativeRun(current);
+      return nativeRun(handleCurrent);
     } finally {
       synchronized (this) {
         running = false;

@@ -35,8 +35,10 @@ internal object BookFrames {
   fun put(bookId: String, frame: Frame): String {
     val key = UUID.randomUUID().toString()
     pending = Transfer(key, bookId, frame)
-    main.removeCallbacks(expire)
-    main.postDelayed(expire, 4000L)
+    main.let {
+      it.removeCallbacks(expire)
+      it.postDelayed(expire, 4000L)
+    }
     return key
   }
 

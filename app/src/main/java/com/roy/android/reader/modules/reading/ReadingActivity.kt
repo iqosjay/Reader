@@ -101,7 +101,7 @@ class ReadingActivity(
 
   override fun legacyNavigationColor(surface: Int, darkIcons: Boolean): Int {
     // White navigation icons on Android 7 need a darker backing over light paper.
-    return if (darkIcons) 0x80000000.toInt() else Color.TRANSPARENT
+    return if (darkIcons) { 0x80000000.toInt() } else { Color.TRANSPARENT }
   }
 
   override fun onViewCreated(savedInstanceState: Bundle?) {
@@ -122,15 +122,17 @@ class ReadingActivity(
         it.reader.setPadding(edges.left, edges.top, edges.right, bottom)
         it.selectionArea.setPadding(edges.left, edges.top, edges.right, bottom)
         val rtl = View.LAYOUT_DIRECTION_RTL == root.layoutDirection
-        it.catalogPanel.setPadding(if (rtl) 0 else edges.left, edges.top, if (rtl) edges.right else 0, bottom)
+        it.catalogPanel.setPadding(if (rtl) { 0 } else { edges.left }, edges.top, if (rtl) { edges.right } else { 0 }, bottom)
       }
       panels.applyInsets(edges.left, edges.top, edges.right, bottom)
       insets
     }
     // Register first so the drawer, reading panels and automatic reading keep priority.
-    onBackPressedDispatcher.addCallback(this) { closeBook() }
-    onBackPressedDispatcher.addCallback(this, backPanel)
-    onBackPressedDispatcher.addCallback(this, backSelection)
+    onBackPressedDispatcher.let { dispatcher ->
+      dispatcher.addCallback(this) { closeBook() }
+      dispatcher.addCallback(this, backPanel)
+      dispatcher.addCallback(this, backSelection)
+    }
     views.run {
       selectionToolbar.onAction = ::actOnSelection
       catalogPanel.bind(this@ReadingActivity, presenter, ::readAt, presenter::dismissControls)
@@ -345,8 +347,10 @@ class ReadingActivity(
   }
 
   private fun readAt(point: Position) {
-    presenter.dismissControls()
-    presenter.jump(point)
+    presenter.let {
+      it.dismissControls()
+      it.jump(point)
+    }
   }
 
   private fun syncAuto() {
@@ -432,7 +436,7 @@ class ReadingActivity(
     val level = options.setting(PreferenceKeys.BRIGHTNESS)
     if (resumed && level != lightSetting) {
       lightSetting = level
-      brightness(if (0 > level) -1f else level / 100f)
+      brightness(if (0 > level) { -1f } else { level / 100f })
     }
   }
 
@@ -468,8 +472,10 @@ class ReadingActivity(
 
   override fun onSaveInstanceState(outState: Bundle) {
     presenter.position?.let {
-      outState.putInt(PageArgs.CHAPTER, it.chapter)
-      outState.putInt(PageArgs.OFFSET, it.offset)
+      outState.let { state ->
+        state.putInt(PageArgs.CHAPTER, it.chapter)
+        state.putInt(PageArgs.OFFSET, it.offset)
+      }
     }
     super.onSaveInstanceState(outState)
   }
@@ -515,7 +521,7 @@ class ReadingActivity(
   private fun shareText(text: String) {
     val send = Intent(Intent.ACTION_SEND).apply {
       this.type = ClipDescription.MIMETYPE_TEXT_PLAIN
-      putExtra(Intent.EXTRA_TEXT, text)
+      this.putExtra(Intent.EXTRA_TEXT, text)
     }
     try {
       host.startActivity(Intent.createChooser(send, getString(R.string.selection_share)))

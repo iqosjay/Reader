@@ -12,6 +12,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.roy.android.reader.R
 import com.roy.android.reader.common.util.Dimensions.dpi
+import com.roy.android.reader.common.util.ViewUtils.centerInputText
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.common.widgets.RecyclerListView
 import com.roy.android.reader.modules.library.Row
@@ -91,18 +92,20 @@ suspend fun AppCompatActivity.input(title: String, before: String, lines: Int = 
   val padding = 24.dpi
   val field = EditText(this).apply {
     this.textSize = 16f
-    setSingleLine(1 == lines)
+    this.setSingleLine(1 == lines)
     this.maxLines = lines
-    setText(before)
-    setSelection(before.length)
+    this.minHeight = 48.dpi
+    this.centerInputText()
+    this.setText(before)
+    this.setSelection(before.length)
   }
   val container = FrameLayout(this).apply {
-    setPadding(padding, 0, padding, 0)
-    addView(field)
+    this.setPadding(padding, 0, padding, 0)
+    this.addView(field)
   }
   val answer = MaterialAlertDialogBuilder(this).setTitle(title).setView(container)
     .setPositiveButton(getString(R.string.ok), null).setNegativeButton(getString(R.string.cancel), null).await(this)
-  return if (ACCEPT == answer) field.text.toString().trim() else null
+  return if (ACCEPT == answer) { field.text.toString().trim() } else { null }
 }
 
 suspend fun AppCompatActivity.confirm(title: String, detail: String): Boolean {

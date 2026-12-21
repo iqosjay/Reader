@@ -38,8 +38,22 @@
   <item type="id" name="curl" />
   <item type="id" name="detail" />
   <item type="id" name="dimmer" />
+  <item type="id" name="direct_qr" />
   <item type="id" name="divider" />
   <item type="id" name="drag_handle" />
+  <item type="id" name="drawer_about" />
+  <item type="id" name="drawer_archive" />
+  <item type="id" name="drawer_archive_count" />
+  <item type="id" name="drawer_book_count" />
+  <item type="id" name="drawer_books" />
+  <item type="id" name="drawer_licenses" />
+  <item type="id" name="drawer_minutes" />
+  <item type="id" name="drawer_reading" />
+  <item type="id" name="drawer_settings" />
+  <item type="id" name="drawer_theme" />
+  <item type="id" name="drawer_today" />
+  <item type="id" name="drawer_toggle" />
+  <item type="id" name="drawer_wifi" />
   <item type="id" name="excerpt" />
   <item type="id" name="eye_care" />
   <item type="id" name="eyebrow" />
@@ -56,6 +70,7 @@
   <item type="id" name="icon_device" />
   <item type="id" name="icon_network" />
   <item type="id" name="illustration" />
+  <item type="id" name="import_loading" />
   <item type="id" name="import_paper" />
   <item type="id" name="initial" />
   <item type="id" name="inks" />
@@ -106,11 +121,12 @@
   <item type="id" name="sage" />
   <item type="id" name="scanner_guide" />
   <item type="id" name="scanner_hint" />
+  <item type="id" name="scanner_menu_gallery" />
   <item type="id" name="scanner_preview" />
-  <item type="id" name="scanner_toolbar" />
   <item type="id" name="scanner_toolbar_container" />
   <item type="id" name="scanner_torch" />
   <item type="id" name="scroll" />
+  <item type="id" name="search" />
   <item type="id" name="second_dot" />
   <item type="id" name="selected_mark" />
   <item type="id" name="selection_area" />
@@ -121,10 +137,13 @@
   <item type="id" name="selection_share" />
   <item type="id" name="selection_toolbar" />
   <item type="id" name="separator" />
+  <item type="id" name="settings" />
   <item type="id" name="settings_icon" />
   <item type="id" name="settings_label" />
   <item type="id" name="settings_panel" />
   <item type="id" name="shelf" />
+  <item type="id" name="shelf_drawer" />
+  <item type="id" name="shelf_drawer_list" />
   <item type="id" name="size" />
   <item type="id" name="slide" />
   <item type="id" name="slower" />
@@ -143,6 +162,7 @@
   <item type="id" name="system_light" />
   <item type="id" name="tabs" />
   <item type="id" name="theme_back" />
+  <item type="id" name="theme_overflow" />
   <item type="id" name="theme_palette" />
   <item type="id" name="theme_reveal_surface" />
   <item type="id" name="theme_panel" />

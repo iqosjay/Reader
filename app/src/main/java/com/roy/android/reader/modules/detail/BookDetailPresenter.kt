@@ -39,7 +39,7 @@ class BookDetailPresenter : BookPresenter() {
 
   override fun rows(repo: Repository, args: Bundle) =
     repo.db.library().map { books -> books.find { it.id == args.getString(PageArgs.BOOK) } }
-      .distinctUntilChanged().map { book -> if (null == book) emptyList() else details(repo, book) }
+      .distinctUntilChanged().map { book -> if (null == book) { emptyList() } else { details(repo, book) } }
 
   private fun details(repo: Repository, book: Book) = buildList {
     val context = repo.strings
@@ -51,7 +51,8 @@ class BookDetailPresenter : BookPresenter() {
     }
     val count = repo.splitChapters(book.id)?.starts?.size ?: book.count
     add(Row(DetailRowKeys.HEADER, book.title, summary, book = book.copy(count = count), color = book.coverColor(context)))
-    add(Row(DetailRowKeys.READ, context.getString(if (0L < book.updated) R.string.resume_reading else R.string.start_reading), icon = context.getString(R.string.icon_read)))
+    val readLabel = if (0L < book.updated) { R.string.resume_reading } else { R.string.start_reading }
+    add(Row(DetailRowKeys.READ, context.getString(readLabel), icon = context.getString(R.string.icon_read)))
     add(Row(DetailRowKeys.CONTENTS, context.getString(R.string.contents), icon = context.getString(R.string.icon_list)))
     add(Row(DetailRowKeys.SEARCH, context.getString(R.string.full_search), icon = context.getString(R.string.icon_search)))
     add(Row(DetailRowKeys.NOTES, context.getString(R.string.marks), icon = context.getString(R.string.icon_notes)))
@@ -61,7 +62,8 @@ class BookDetailPresenter : BookPresenter() {
     if (NovelFormat.EPUB != book.encoding) {
       add(Row(DetailRowKeys.REINDEX, context.getString(R.string.reindex), book.encoding, context.getString(R.string.icon_reindex)))
     }
-    add(Row(DetailRowKeys.ARCHIVE, if (book.archived) context.getString(R.string.unarchive) else context.getString(R.string.archive), icon = context.getString(R.string.icon_archive)))
+    val archiveLabel = if (book.archived) { R.string.unarchive } else { R.string.archive }
+    add(Row(DetailRowKeys.ARCHIVE, context.getString(archiveLabel), icon = context.getString(R.string.icon_archive)))
     add(Row(DetailRowKeys.DELETE, context.getString(R.string.delete_copy), icon = context.getString(R.string.icon_delete)))
   }
 }

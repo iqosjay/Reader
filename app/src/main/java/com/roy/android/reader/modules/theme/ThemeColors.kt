@@ -14,13 +14,13 @@ internal object ThemeColors {
   private const val MIN_CONTRAST = 4.5
   private val linear = DoubleArray(256) { channel ->
     val value = channel / 255.0
-    if (.04045 >= value) value / 12.92 else ((value + .055) / 1.055).pow(2.4)
+    if (.04045 >= value) { value / 12.92 } else { ((value + .055) / 1.055).pow(2.4) }
   }
 
   fun accent(primary: Int, dark: Boolean): Int {
     // Match the palette's contrast targets on white and on elevated dark surfaces (#383838).
-    val threshold = if (dark) (linear[0x38] + .05) * MIN_CONTRAST - .05 else 1.05 / MIN_CONTRAST - .05
-    val target = if (dark) 255 else 0
+    val threshold = if (dark) { (linear[0x38] + .05) * MIN_CONTRAST - .05 } else { 1.05 / MIN_CONTRAST - .05 }
+    val target = if (dark) { 255 } else { 0 }
     fun blend(step: Int): Int {
       fun channel(shift: Int): Int {
         val source = (primary ushr shift) and 255
@@ -35,7 +35,7 @@ internal object ThemeColors {
       val step = (low + high) / 2
       val color = blend(step)
       val luminance = .2126 * linear[(color ushr 16) and 255] + .7152 * linear[(color ushr 8) and 255] + .0722 * linear[color and 255]
-      val readable = if (dark) threshold <= luminance else threshold >= luminance
+      val readable = if (dark) { threshold <= luminance } else { threshold >= luminance }
       if (readable) {
         high = step
       } else {

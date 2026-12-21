@@ -32,7 +32,7 @@ internal class TextSelection private constructor(
     1.5 > contrastWithPaper(style.paper)  -> style.ink
     else                                  -> ORANGE
   }
-  val tint = ColorUtils.setAlphaComponent(handleColor, if (style.eink) 64 else 76)
+  val tint = ColorUtils.setAlphaComponent(handleColor, if (style.eink) { 64 } else { 76 })
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val radius = 4.dpf
   private val stroke = 2.dpf
@@ -142,10 +142,12 @@ internal class TextSelection private constructor(
       it.color = handleColor
       it.strokeWidth = stroke
     }
-    canvas.drawLine(first.left, first.top, first.left, first.bottom, paint)
-    canvas.drawLine(last.right, last.top, last.right, last.bottom, paint)
-    canvas.drawCircle(first.left, first.top - radius, radius, paint)
-    canvas.drawCircle(last.right, last.bottom + radius, radius, paint)
+    canvas.let {
+      it.drawLine(first.left, first.top, first.left, first.bottom, paint)
+      it.drawLine(last.right, last.top, last.right, last.bottom, paint)
+      it.drawCircle(first.left, first.top - radius, radius, paint)
+      it.drawCircle(last.right, last.bottom + radius, radius, paint)
+    }
     if (null == handle) {
       return
     }
@@ -160,17 +162,21 @@ internal class TextSelection private constructor(
     val left = (focusX - w / 2).coerceIn(start, max(start, viewport.right - w - lensMargin))
     val above = focusY - lensGap - h
     val below = min(viewport.bottom - lensMargin - h, focusY + lensGap)
-    val top = if (viewport.top + lensMargin <= above) above else below.coerceAtLeast(viewport.top.toFloat())
+    val top = if (viewport.top + lensMargin <= above) { above } else { below.coerceAtLeast(viewport.top.toFloat()) }
     lens.set(left, top, left + w, top + h)
-    clip.rewind()
-    clip.addRoundRect(lens, radius, radius, Path.Direction.CW)
-    canvas.save()
-    canvas.clipPath(clip)
-    canvas.translate(lens.centerX(), lens.centerY())
-    canvas.scale(1.35f, 1.35f)
-    canvas.translate(-focusX, -focusY)
-    drawText(canvas)
-    canvas.restore()
+    clip.let {
+      it.rewind()
+      it.addRoundRect(lens, radius, radius, Path.Direction.CW)
+    }
+    canvas.let {
+      it.save()
+      it.clipPath(clip)
+      it.translate(lens.centerX(), lens.centerY())
+      it.scale(1.35f, 1.35f)
+      it.translate(-focusX, -focusY)
+      drawText(it)
+      it.restore()
+    }
     paint.let {
       it.style = Paint.Style.STROKE
       it.color = 0x99000000.toInt()

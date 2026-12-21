@@ -110,7 +110,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
 
   var readingPercent = 0f
     set(value) {
-      val percent = if (value.isFinite()) value.coerceIn(0f, 100f) else 0f
+      val percent = if (value.isFinite()) { value.coerceIn(0f, 100f) } else { 0f }
       if (field != percent) {
         field = percent
         decoration.updateProgress(percent)
@@ -135,7 +135,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       if (scrolling) {
         return endsBook(data.after.lastOrNull() ?: data.page) && scroll >= scrollLimit(data.contentHeight, pageHeight)
       }
-      val last = if (2 == columns) data.after.firstOrNull() ?: data.page else data.page
+      val last = if (2 == columns) { data.after.firstOrNull() ?: data.page } else { data.page }
       return endsBook(last)
     }
   var location = Position()
@@ -320,7 +320,11 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
             Triple(typesetter, typesetter.window(position, continuous), background)
           }
         }
-        val previous = if (null != layout && layout.animate) window?.let { ModeFrame(area, it, scroll, engine) } else null
+        val previous = if (null != layout && layout.animate) {
+          window?.let { ModeFrame(area, it, scroll, engine) }
+        } else {
+          null
+        }
         engine = result.first
         window = result.second
         if (paper !== result.third) {
@@ -440,7 +444,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       return
     }
     val reversing = previousMode?.takeIf { animate && it.area == next }
-    val previous = if (animate) ModeFrame(area, data, scroll, engine) else null
+    val previous = if (animate) { ModeFrame(area, data, scroll, engine) } else { null }
     stopMotion()
     if (null != reversing) {
       // Both endpoints are still available during the blend. Swap them without reflowing again.
@@ -468,7 +472,11 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     val data = window
     // A fast reader may exhaust prefetched sheets before the worker refills the window.
     val ready = null != autoMode && !autoPaused && visibleToUser && !aligning && null != data &&
-      (atEnd || if (scrolling) scroll < scrollLimit(data.contentHeight, pageHeight) else data.after.size >= columns)
+      (atEnd || if (scrolling) {
+        scroll < scrollLimit(data.contentHeight, pageHeight)
+      } else {
+        data.after.size >= columns
+      })
     pageClock.setRunning(now, ready, autoSeconds)
     if (ready) {
       if (settings.eink && !atEnd) {
@@ -541,7 +549,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     }
     clearTextSelection()
     if (scrolling) {
-      val distance = (pageHeight * .85f).toInt() * if (next) 1 else -1
+      val distance = (pageHeight * .85f).toInt() * if (next) { 1 } else { -1 }
       if (next && atEnd || !next && data.before.isEmpty() && 0f >= scroll) {
         return false
       }
@@ -554,7 +562,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       }
       return true
     }
-    val target = panes(data, if (next) 1 else -1).firstOrNull() ?: return false
+    val target = panes(data, if (next) { 1 } else { -1 }).firstOrNull() ?: return false
     if (!animate || Mode.INSTANT == settings.mode || 0 == settings.duration) {
       promote(data, target)
     } else if (Mode.CURL == settings.mode) {
@@ -569,7 +577,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
         promote(data, target)
       }
     } else {
-      slide(if (next) -1f else 1f) { promote(data, target) }
+      slide(if (next) { -1f } else { 1f }) { promote(data, target) }
     }
     return true
   }
@@ -605,11 +613,11 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     }
     val travel = fold.corner.inward(event.x - gripX)
     val commit = released && fold.corner.commits(travel, fold.width, velocityX, flingThreshold)
-    val target = if (commit && null != data) panes(data, fold.corner.direction).firstOrNull() else null
+    val target = if (commit && null != data) { panes(data, fold.corner.direction).firstOrNull() } else { null }
     val startX = fold.reach
     val startY = fold.lift
     // A turned leaf travels two leaf widths, landing on the opposite side in a spread.
-    val end = if (null == target) 0f else 2f * fold.width
+    val end = if (null == target) { 0f } else { 2f * fold.width }
     val remaining = abs(end - startX) / (2f * fold.width)
     animateTurn(remaining, { fraction ->
       fold.pull(startX + (end - startX) * fraction, startY * (1f - fraction))
@@ -735,8 +743,8 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     }
     // Rotate the sheet with the screen, then crop evenly to avoid stretching the grain on tablets.
     val rotate = (width > height) != (bitmap.width > bitmap.height)
-    val w = if (rotate) bitmap.height else bitmap.width
-    val h = if (rotate) bitmap.width else bitmap.height
+    val w = if (rotate) { bitmap.height } else { bitmap.width }
+    val h = if (rotate) { bitmap.width } else { bitmap.height }
     val scale = max(width.toFloat() / w, height.toFloat() / h)
     paperMatrix.run {
       setTranslate(-bitmap.width * .5f, -bitmap.height * .5f)
@@ -791,14 +799,16 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     if (old.layout.columns == columns) {
       // Move the existing lines without publishing intermediate scroll positions.
       val offset = previous.scroll + (scroll - previous.scroll) * modeFraction
-      val continuous = if (scrolling) modeFraction else 1f - modeFraction
+      val continuous = if (scrolling) { modeFraction } else { 1f - modeFraction }
       val first = min(pageHeight, data.page.height)
       val bottom = y0 + first + (pageHeight - first) * continuous
       background(canvas)
-      canvas.save()
-      canvas.clipRect(viewport.left.toFloat(), y0, viewport.right.toFloat(), bottom)
-      drawScroll(canvas, data, x0, offset)
-      canvas.restore()
+      canvas.let {
+        it.save()
+        it.clipRect(viewport.left.toFloat(), y0, viewport.right.toFloat(), bottom)
+        drawScroll(it, data, x0, offset)
+        it.restore()
+      }
       decoration.draw(canvas, x0, x1, y0, y0 + pageHeight, viewport, batteryPercent)
       return
     }
@@ -813,8 +823,10 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     if (old.layout.scrolling) {
       drawScroll(canvas, previous.data, old.left, previous.scroll)
     } else {
-      previous.data.page.draw(canvas, old.left, y0, null)
-      previous.data.after.firstOrNull()?.draw(canvas, old.right - old.columnWidth, y0, null)
+      previous.data.let {
+        it.page.draw(canvas, old.left, y0, null)
+        it.after.firstOrNull()?.draw(canvas, old.right - old.columnWidth, y0, null)
+      }
     }
     canvas.restore()
     preview.draw(canvas, old.left, old.right, y0, y0 + pageHeight, viewport, batteryPercent)
@@ -869,7 +881,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   private fun drawScroll(canvas: Canvas, data: Window, left: Float = x0, offset: Float = scroll) {
     var y = y0 - offset
     for (index in 0..data.after.size) {
-      val sheet = if (0 == index) data.page else data.after[index - 1]
+      val sheet = if (0 == index) { data.page } else { data.after[index - 1] }
       sheet.draw(canvas, left, y, textSelection, selection?.tint ?: 0)
       y += sheet.height
       if (y >= y0 + pageHeight) {
@@ -881,41 +893,49 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   private fun drawSpreadTurn(canvas: Canvas, data: Window) {
     val spine = width * .5f
     val forward = 0f > drag
-    val destination = if (forward) 1 else -1
+    val destination = if (forward) { 1 } else { -1 }
     val verso = .5f < abs(drag)
     val right = forward != verso
-    val side = if (right) 1f else -1f
-    val face = if (verso) destination else 0
-    val underneath = if (verso) 0 else destination
+    val side = if (right) { 1f } else { -1f }
+    val face = if (verso) { destination } else { 0 }
+    val underneath = if (verso) { 0 } else { destination }
     val visible = spine * abs(1f - 2f * abs(drag))
     val edge = spine + side * visible
     val h = height.toFloat()
 
     // Before the midpoint the outgoing leaf closes against the spine. Beyond it,
     // the reverse side opens onto the other half. The opposite half never slides.
-    canvas.save()
-    canvas.clipRect(if (right) 0f else spine, 0f, if (right) spine else width.toFloat(), h)
-    drawPage(canvas, data, face)
-    canvas.restore()
+    canvas.let {
+      it.save()
+      it.clipRect(if (right) { 0f } else { spine }, 0f, if (right) { spine } else { width.toFloat() }, h)
+      drawPage(it, data, face)
+      it.restore()
+    }
 
     val slide = Mode.SLIDE == settings.mode
-    canvas.save()
-    canvas.clipRect(if (right) edge else 0f, 0f, if (right) width.toFloat() else edge, h)
-    drawPage(canvas, data, underneath, if (slide) side * visible else 0f)
-    canvas.restore()
+    canvas.let {
+      it.save()
+      it.clipRect(if (right) { edge } else { 0f }, 0f, if (right) { width.toFloat() } else { edge }, h)
+      drawPage(it, data, underneath, if (slide) { side * visible } else { 0f })
+      it.restore()
+    }
     if (0f >= visible) {
       return
     }
-    canvas.save()
-    canvas.clipRect(min(spine, edge), 0f, max(spine, edge), h)
-    drawPage(canvas, data, face, side * (visible - spine))
-    canvas.restore()
+    canvas.let {
+      it.save()
+      it.clipRect(min(spine, edge), 0f, max(spine, edge), h)
+      drawPage(it, data, face, side * (visible - spine))
+      it.restore()
+    }
     if (!slide) {
-      canvas.save()
-      canvas.translate(spine, 0f)
-      canvas.scale(side, 1f)
-      cornerRenderer.cover(canvas, visible, spine, h)
-      canvas.restore()
+      canvas.let {
+        it.save()
+        it.translate(spine, 0f)
+        it.scale(side, 1f)
+        cornerRenderer.cover(it, visible, spine, h)
+        it.restore()
+      }
     }
   }
 
@@ -923,20 +943,24 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     val spine = width * .5f
     val h = height.toFloat()
     val forward = 0f > drag
-    val side = if (forward) 1f else -1f
+    val side = if (forward) { 1f } else { -1f }
     val arc = SpreadArc(spine, abs(drag))
 
     // The reverse of the turning sheet settles onto the other page behind its
     // free edge. The crease belongs to this backing spread, never to the roll.
     val split = spine + side * min(0f, arc.edge)
-    canvas.save()
-    canvas.clipRect(if (forward) 0f else split, 0f, if (forward) split else width.toFloat(), h)
-    drawPage(canvas, data, 0)
-    canvas.restore()
-    canvas.save()
-    canvas.clipRect(if (forward) split else 0f, 0f, if (forward) width.toFloat() else split, h)
-    drawPage(canvas, data, if (forward) 1 else -1)
-    canvas.restore()
+    canvas.let {
+      it.save()
+      it.clipRect(if (forward) { 0f } else { split }, 0f, if (forward) { split } else { width.toFloat() }, h)
+      drawPage(it, data, 0)
+      it.restore()
+    }
+    canvas.let {
+      it.save()
+      it.clipRect(if (forward) { split } else { 0f }, 0f, if (forward) { width.toFloat() } else { split }, h)
+      drawPage(it, data, if (forward) { 1 } else { -1 })
+      it.restore()
+    }
     drawSpine(canvas)
     if (arc.tangent >= arc.edge) {
       return
@@ -944,38 +968,40 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
 
     // Mirror both the capture and the projection so the letters stay upright.
     val renderer = arcRenderer ?: ArcRenderer(spine, height).also { arcRenderer = it }
-    canvas.save()
-    canvas.translate(spine, 0f)
-    canvas.scale(side, 1f)
-    val drawn = renderer.drawSpread(canvas, arc) {
-      it.scale(side, 1f)
-      it.translate(-spine, 0f)
-      drawPage(it, data, 0)
+    canvas.let { target ->
+      target.save()
+      target.translate(spine, 0f)
+      target.scale(side, 1f)
+      val drawn = renderer.drawSpread(target, arc) {
+        it.scale(side, 1f)
+        it.translate(-spine, 0f)
+        drawPage(it, data, 0)
+      }
+      if (!drawn) {
+        target.save()
+        target.clipRect(arc.tangent, 0f, arc.edge, h)
+        target.scale(side, 1f)
+        drawPage(target, data, 0, -spine - side * 2f * arc.travel)
+        target.restore()
+      }
+      cornerRenderer.shadeSpread(target, arc, h)
+      target.restore()
     }
-    if (!drawn) {
-      canvas.save()
-      canvas.clipRect(arc.tangent, 0f, arc.edge, h)
-      canvas.scale(side, 1f)
-      drawPage(canvas, data, 0, -spine - side * 2f * arc.travel)
-      canvas.restore()
-    }
-    cornerRenderer.shadeSpread(canvas, arc, h)
-    canvas.restore()
   }
 
   private fun drawMovingPage(canvas: Canvas, data: Window) {
     val forward = 0f > drag
     val dx = drag * width
     if (Mode.SLIDE == settings.mode) {
-      val direction = if (forward) 1 else -1
+      val direction = if (forward) { 1 } else { -1 }
       drawPage(canvas, data, direction, dx + direction * width)
       drawPage(canvas, data, 0, dx)
       return
     }
     // A reverse drag brings the previous sheet back over the stationary current page.
-    val edge = if (forward) width + dx else dx
-    val upper = if (forward) 0 else -1
-    drawPage(canvas, data, if (forward) 1 else 0)
+    val edge = if (forward) { width + dx } else { dx }
+    val upper = if (forward) { 0 } else { -1 }
+    drawPage(canvas, data, if (forward) { 1 } else { 0 })
     if (0f >= edge) {
       return
     }
@@ -991,12 +1017,14 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   }
 
   private fun drawPage(canvas: Canvas, data: Window, direction: Int, shift: Float = 0f) {
-    canvas.save()
-    canvas.translate(shift, 0f)
-    canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
-    background(canvas)
-    drawContent(canvas, data, direction)
-    canvas.restore()
+    canvas.let {
+      it.save()
+      it.translate(shift, 0f)
+      it.clipRect(0f, 0f, width.toFloat(), height.toFloat())
+      background(it)
+      drawContent(it, data, direction)
+      it.restore()
+    }
   }
 
   private fun drawContent(canvas: Canvas, data: Window, direction: Int) {
@@ -1005,7 +1033,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     val pages = panes(data, direction)
     drawSheets(canvas, pages)
     canvas.restore()
-    val labels = if (0 == direction || pages.isEmpty()) decoration else previewFor(pages)
+    val labels = if (0 == direction || pages.isEmpty()) { decoration } else { previewFor(pages) }
     labels.draw(canvas, x0, x1, y0, y0 + pageHeight, viewport, batteryPercent)
   }
 
@@ -1015,7 +1043,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       val chapter = source?.chapters?.getOrNull(start.chapter) ?: return decoration
       preview.let {
         it.updateHeading(chapter.title, columnWidth.toFloat(), settings.ink, settings.eink)
-        it.updateProgress(if (endsBook(pages.last())) 100f else percentAt(start))
+        it.updateProgress(if (endsBook(pages.last())) { 100f } else { percentAt(start) })
         it.updateTime()
       }
       previewPosition = start
@@ -1026,23 +1054,29 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   private fun drawSweep(canvas: Canvas, data: Window) {
     val split = (height * pageClock.fraction(SystemClock.uptimeMillis())).toFloat()
     // Both sheets stay at their own page origin. Only their clipping boundaries move.
-    canvas.save()
-    canvas.clipRect(0f, 0f, width.toFloat(), split)
-    drawPage(canvas, data, 1)
-    canvas.restore()
-    canvas.save()
-    canvas.clipRect(0f, split, width.toFloat(), height.toFloat())
-    drawPage(canvas, data, 0)
-    canvas.restore()
+    canvas.let {
+      it.save()
+      it.clipRect(0f, 0f, width.toFloat(), split)
+      drawPage(it, data, 1)
+      it.restore()
+    }
+    canvas.let {
+      it.save()
+      it.clipRect(0f, split, width.toFloat(), height.toFloat())
+      drawPage(it, data, 0)
+      it.restore()
+    }
     // A softer edge leaves the text legible as the slow automatic sweep passes over it.
-    canvas.save()
-    canvas.translate(width.toFloat(), 0f)
-    canvas.rotate(90f)
-    cornerRenderer.cover(canvas, split, height.toFloat(), width.toFloat(), strength = .5f)
-    canvas.restore()
+    canvas.let {
+      it.save()
+      it.translate(width.toFloat(), 0f)
+      it.rotate(90f)
+      cornerRenderer.cover(it, split, height.toFloat(), width.toFloat(), strength = .5f)
+      it.restore()
+    }
   }
 
-  private fun columnLeft(index: Int) = if (0 == index || scrolling) x0 else x1 - columnWidth
+  private fun columnLeft(index: Int) = if (0 == index || scrolling) { x0 } else { x1 - columnWidth }
 
   private fun drawSheets(canvas: Canvas, pages: List<Sheet>) {
     pages.forEachIndexed { index, sheet ->
@@ -1056,7 +1090,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       return null
     }
     var top = y0 - scroll
-    val sheets = if (scrolling) listOf(data.page) + data.after else panes(data, 0)
+    val sheets = if (scrolling) { listOf(data.page) + data.after } else { panes(data, 0) }
     for ((index, sheet) in sheets.withIndex()) {
       val left = columnLeft(index)
       if (x in left..left + columnWidth && y in top..top + sheet.height) {
@@ -1072,12 +1106,12 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   private fun beginSelection(x: Float, y: Float) {
     val data = window ?: return
     val pages = ArrayList<SelectionPage>()
-    var top = if (scrolling) y0 - scroll else y0
+    var top = if (scrolling) { y0 - scroll } else { y0 }
     for (index in 0..data.after.size) {
       if (top >= y0 + pageHeight || (!scrolling && index >= columns)) {
         break
       }
-      val sheet = if (0 == index) data.page else data.after[index - 1]
+      val sheet = if (0 == index) { data.page } else { data.after[index - 1] }
       val left = columnLeft(index)
       val visible = RectF(left, max(top, y0), left + columnWidth, min(top + sheet.height, y0 + pageHeight))
       if (!visible.isEmpty) {
@@ -1135,7 +1169,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
 
   private fun updateBookmark() {
     val data = window ?: return
-    visibleBookmark = if (bookmarks.isEmpty) null else firstVisibleBookmark(data)
+    visibleBookmark = if (bookmarks.isEmpty) { null } else { firstVisibleBookmark(data) }
     val present = null != visibleBookmark
     if (bookmarked != present) {
       bookmarked = present
@@ -1144,13 +1178,13 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   }
 
   private fun firstVisibleBookmark(data: Window): Position? {
-    var top = if (scrolling) -scroll else 0f
+    var top = if (scrolling) { -scroll } else { 0f }
     for (index in 0..data.after.size) {
       if (pageHeight <= top || (!scrolling && columns <= index)) {
         break
       }
-      val sheet = if (0 == index) data.page else data.after[index - 1]
-      val start = if (0f > top) sheet.lineStart(-top) else sheet.start.offset
+      val sheet = if (0 == index) { data.page } else { data.after[index - 1] }
+      val start = if (0f > top) { sheet.lineStart(-top) } else { sheet.start.offset }
       val end = sheet.lineEnd(min(sheet.height.toFloat(), pageHeight - top))
       bookmarks.first(sheet.start.chapter, start, end)?.let {
         return Position(sheet.start.chapter, it)
@@ -1187,8 +1221,8 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
           return true
         }
       }
-      val center = if (2 == columns) width * .5f else viewport.exactCenterX()
-      val menu = if (2 == columns) max(24.dpf, width * .05f) else viewport.width() * .2f
+      val center = if (2 == columns) { width * .5f } else { viewport.exactCenterX() }
+      val menu = if (2 == columns) { max(24.dpf, width * .05f) } else { viewport.width() * .2f }
       when {
         e.x < center - menu -> turnAt(false, true, e.y)
         e.x > center + menu -> turnAt(true, true, e.y)

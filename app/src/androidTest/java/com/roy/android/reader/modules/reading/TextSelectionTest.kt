@@ -63,7 +63,7 @@ class TextSelectionTest {
       scenario.onActivity { host ->
         reader = ReaderView(host).apply {
           this.onLocation = { ready.countDown() }
-          setClickAction { ++menuClicks }
+          this.setClickAction { ++menuClicks }
         }
         host.addContentView(reader, FrameLayout.LayoutParams(320.dpi, 480.dpi))
         reader.bind(host.lifecycleScope, novel, Position(), style)

@@ -22,10 +22,11 @@ import com.roy.android.reader.modules.settings.ReadingSettingsActivity
 import com.roy.android.reader.modules.settings.SettingsActivity
 import com.roy.android.reader.modules.statistics.StatisticsActivity
 import com.roy.android.reader.modules.theme.ThemeActivity
+import com.roy.android.reader.modules.transfer.SendBookActivity
 import com.roy.android.reader.modules.transfer.TransferActivity
 import com.roy.android.reader.parser.Position
-import lib.roy.ktv.base.VirtualActivity
-import lib.roy.ktv.navigation.ActivityRoutes
+import lib.roy.android.ktv.base.VirtualActivity
+import lib.roy.android.ktv.navigation.ActivityRoutes
 
 /** Navigation uses the supplied instance. Only host recreation runs these constructors again. */
 internal object ReaderRoutes : ActivityRoutes {
@@ -49,6 +50,7 @@ internal object ReaderRoutes : ActivityRoutes {
   private const val SETTINGS = "settings"
   private const val STATISTICS = "statistics"
   private const val THEME = "theme"
+  private const val SEND_BOOK = "send_book"
   private const val TRANSFER = "transfer"
 
   private const val ERROR_UNREGISTERED_PAGE = "Unregistered page"
@@ -75,6 +77,7 @@ internal object ReaderRoutes : ActivityRoutes {
     is SettingsActivity         -> SETTINGS
     is StatisticsActivity       -> STATISTICS
     is ThemeActivity            -> THEME
+    is SendBookActivity         -> SEND_BOOK
     is TransferActivity         -> TRANSFER
     else                        -> error(ERROR_UNREGISTERED_PAGE)
   }
@@ -87,7 +90,7 @@ internal object ReaderRoutes : ActivityRoutes {
     MAIN, NOTES, ABOUT, LICENSES, GROUPS,
     HISTORY, IMPORT, ARCHIVE, SCANNER, FONT,
     READING_SETTINGS, SETTINGS, STATISTICS,
-    THEME, TRANSFER                        -> true
+    THEME, TRANSFER, SEND_BOOK             -> true
     else                                   -> false
   }
 
@@ -117,7 +120,8 @@ internal object ReaderRoutes : ActivityRoutes {
         args.getBoolean(BookOpening.EXTRA_RETURN_TO_COVER)
       )
       SEARCH           -> SearchActivity(book, args.getBoolean(PageArgs.FROM_READER), chapter)
-      SCANNER          -> ScannerActivity()
+      SCANNER          -> ScannerActivity(args.getBoolean(ScannerActivity.EXTRA_DIRECT))
+      SEND_BOOK        -> SendBookActivity()
       FONT             -> FontActivity()
       READING_SETTINGS -> ReadingSettingsActivity()
       SETTINGS         -> SettingsActivity()

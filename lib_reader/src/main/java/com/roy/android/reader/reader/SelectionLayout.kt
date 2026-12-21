@@ -42,7 +42,11 @@ internal class SelectionLayout(private val layout: Layout, private val top: Int,
   private fun horizontal(line: Int, offset: Int): Float {
     // A soft wrap shares one offset between two lines. Its primary caret is on the next line.
     if (offset == layout.getLineEnd(line) && line + 1 < layout.lineCount) {
-      return if (Layout.DIR_RIGHT_TO_LEFT == layout.getParagraphDirection(line)) layout.getLineLeft(line) else layout.getLineRight(line)
+      return if (Layout.DIR_RIGHT_TO_LEFT == layout.getParagraphDirection(line)) {
+        layout.getLineLeft(line)
+      } else {
+        layout.getLineRight(line)
+      }
     }
     return layout.getPrimaryHorizontal(offset)
   }
@@ -61,7 +65,7 @@ internal class SelectionLayout(private val layout: Layout, private val top: Int,
     val rtl = Layout.DIR_RIGHT_TO_LEFT == layout.getParagraphDirection(line)
     // A press on either side of a glyph must select the same character.
     val previous = end == caret || ((x < horizontal(line, caret)) != rtl)
-    val index = if (previous) caret - 1 else caret
+    val index = if (previous) { caret - 1 } else { caret }
     if (index < start || index >= end || layout.text[index].isWhitespace()) {
       return null
     }

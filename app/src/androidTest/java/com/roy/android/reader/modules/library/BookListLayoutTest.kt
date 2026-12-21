@@ -86,7 +86,7 @@ class BookListLayoutTest {
             details.render(listOf(Row("#book", book.title, book = book)), palette)
             shelf.onBindViewHolder(source, 0)
             details.onBindViewHolder(target, 0)
-            val expected = if (eink) null else BookCover.nameFor(book.id)
+            val expected = if (eink) { null } else { BookCover.nameFor(book.id) }
             assertEquals(expected, row.cover.transitionName)
             assertEquals(expected, detail.cover.transitionName)
             assertTrue(metadata.all { null == it.transitionName })

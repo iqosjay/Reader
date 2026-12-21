@@ -10,8 +10,8 @@ internal enum class PageCorner(val right: Boolean, val bottom: Boolean) {
   BOTTOM_LEFT(false, true),
   BOTTOM_RIGHT(true, true);
 
-  val direction get() = if (right) 1 else -1
-  fun inward(dx: Float) = if (right) -dx else dx
+  val direction get() = if (right) { 1 } else { -1 }
+  fun inward(dx: Float) = if (right) { -dx } else { dx }
 
   fun startsFold(dx: Float, dy: Float) = inward(dx) > .5f * abs(dy)
 
@@ -30,9 +30,9 @@ internal enum class PageCorner(val right: Boolean, val bottom: Boolean) {
 
     fun forTurn(next: Boolean, y: Float, height: Float): PageCorner {
       return if (y >= height / 2f) {
-        if (next) BOTTOM_RIGHT else BOTTOM_LEFT
+        if (next) { BOTTOM_RIGHT } else { BOTTOM_LEFT }
       } else {
-        if (next) TOP_RIGHT else TOP_LEFT
+        if (next) { TOP_RIGHT } else { TOP_LEFT }
       }
     }
 
@@ -54,11 +54,15 @@ internal enum class PageCorner(val right: Boolean, val bottom: Boolean) {
  */
 internal class CornerFold(val corner: PageCorner, val width: Float, val height: Float, val straight: Boolean = false, val spread: Boolean = false) {
   // Width belongs to one leaf. The tip, crease and touch coordinates stay in window space.
-  val originX = if (corner.right) (if (spread) 2f * width else width) else 0f
-  val originY = if (corner.bottom) height else 0f
-  val leafLeft = if (spread && corner.right) width else 0f
-  private val signX = if (corner.right) -1f else 1f
-  private val signY = if (corner.bottom) -1f else 1f
+  val originX = when {
+    !corner.right -> 0f
+    spread        -> 2f * width
+    else          -> width
+  }
+  val originY = if (corner.bottom) { height } else { 0f }
+  val leafLeft = if (spread && corner.right) { width } else { 0f }
+  private val signX = if (corner.right) { -1f } else { 1f }
+  private val signY = if (corner.bottom) { -1f } else { 1f }
   var reach = 0f
     private set
   var lift = 0f
@@ -85,20 +89,20 @@ internal class CornerFold(val corner: PageCorner, val width: Float, val height: 
   val bend: Float
     get() {
       val span = abs(startX - originX)
-      return if (spread && 0f < span) ((width - span) / span).coerceIn(0f, .5f) else .5f
+      return if (spread && 0f < span) { ((width - span) / span).coerceIn(0f, .5f) } else { .5f }
     }
   val creaseX get() = startX + signX * reach * bend * .25f
   val creaseY get() = originY + signY * lift * bend * .25f
-  val sideControl get() = if (0f == lift) Float.POSITIVE_INFINITY else distance * distance / (2f * lift)
+  val sideControl get() = if (0f == lift) { Float.POSITIVE_INFINITY } else { distance * distance / (2f * lift) }
 
   fun follow(gripX: Float, x: Float, y: Float, minimumGrip: Float) {
     val travel = corner.inward(x - gripX).coerceAtLeast(0f)
     val gap = abs(gripX - originX)
-    val offset = if (spread) min(gap, width * .3f) else gap
+    val offset = if (spread) { min(gap, width * .3f) } else { gap }
     val grip = min(1f, travel / maxOf(minimumGrip, min(offset, width * .22f)))
     val horizontal = travel + offset * grip
-    val vertical = if (corner.bottom) height - y else y
-    val rise = if (straight) 0f else vertical.coerceIn(0f, height) * grip
+    val vertical = if (corner.bottom) { height - y } else { y }
+    val rise = if (straight) { 0f } else { vertical.coerceIn(0f, height) * grip }
     // Keep the outer tangent on the page during a steep pull. Preserve the finger's angle.
     val squared = horizontal * horizontal + rise * rise
     val scale = when {
@@ -113,7 +117,7 @@ internal class CornerFold(val corner: PageCorner, val width: Float, val height: 
     reach = horizontal.coerceIn(0f, 2f * width)
     // The tip cannot move farther from the fixed spine than one page width.
     val limit = sqrt(reach * (2f * width - reach))
-    lift = if (straight) 0f else vertical.coerceIn(0f, min(height, limit))
+    lift = if (straight) { 0f } else { vertical.coerceIn(0f, min(height, limit)) }
     val halfSquared = .5f * (reach * reach + lift * lift)
     distance = sqrt(2f * halfSquared)
     if (0f == distance) {

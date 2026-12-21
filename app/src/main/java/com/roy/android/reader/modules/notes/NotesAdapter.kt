@@ -9,7 +9,7 @@ import com.roy.android.reader.modules.library.RowAdapter
 import kotlinx.coroutines.CoroutineScope
 
 class NotesAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : RowAdapter(scope, click) {
-  override fun getItemViewType(position: Int) = if (item(position).key.startsWith(MARK_ROW_PREFIX)) MARK else super.getItemViewType(position)
+  override fun getItemViewType(position: Int) = if (item(position).key.startsWith(MARK_ROW_PREFIX)) { MARK } else { super.getItemViewType(position) }
 
   fun markId(holder: RecyclerView.ViewHolder): String? {
     val position = holder.bindingAdapterPosition

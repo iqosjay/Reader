@@ -39,13 +39,13 @@ internal class StatisticsRowView(context: Context, attrs: AttributeSet?, style: 
     val body = LinearLayout(context).apply {
       this.orientation = LinearLayout.VERTICAL
       val inset = 24.dpi
-      setPadding(inset, inset, inset, inset)
-      addView(eyebrow, WRAP_CONTENT, WRAP_CONTENT)
-      addView(headline, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+      this.setPadding(inset, inset, inset, inset)
+      this.addView(eyebrow, WRAP_CONTENT, WRAP_CONTENT)
+      this.addView(headline, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
         this.marginEnd = 40.dpi
         this.topMargin = 8.dpi
       })
-      addView(action, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+      this.addView(action, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
         this.topMargin = 24.dpi
       })
     }

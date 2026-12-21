@@ -54,9 +54,9 @@ class ScannerGuideView(
     this.duration = 1_800L
     this.repeatCount = ValueAnimator.INFINITE
     this.interpolator = LinearInterpolator()
-    addUpdateListener {
-      sweep = it.animatedFraction
-      invalidate()
+    this.addUpdateListener {
+      this@ScannerGuideView.sweep = it.animatedFraction
+      this@ScannerGuideView.invalidate()
     }
   }
 
@@ -66,10 +66,9 @@ class ScannerGuideView(
     this.gravity = Gravity.CENTER
     val style = TypedValue()
     if (context.theme.resolveAttribute(com.google.android.material.R.attr.textAppearanceBody2, style, true)) {
-      setTextAppearance(style.resourceId)
+      this.setTextAppearance(style.resourceId)
     }
-    setText(R.string.scanner_message_ready)
-    setTextColor(Color.WHITE)
+    this.setTextColor(Color.WHITE)
   }
   val torchButton = AppCompatImageButton(context).apply {
     this.id = R.id.scanner_torch
@@ -80,9 +79,9 @@ class ScannerGuideView(
     this.imageTintList = ColorStateList.valueOf(Color.WHITE)
     val ripple = TypedValue()
     if (context.theme.resolveAttribute(androidx.appcompat.R.attr.selectableItemBackgroundBorderless, ripple, true)) {
-      setBackgroundResource(ripple.resourceId)
+      this.setBackgroundResource(ripple.resourceId)
     }
-    setImageResource(R.drawable.ic_scanner_torch)
+    this.setImageResource(R.drawable.ic_scanner_torch)
   }
 
   init {
@@ -177,10 +176,10 @@ class ScannerGuideView(
     frame.set(left, top, left + size, top + size)
 
     mask.apply {
-      rewind()
+      this.rewind()
       this.fillType = Path.FillType.EVEN_ODD
-      addRect(0f, 0f, width.toFloat(), height.toFloat(), Path.Direction.CW)
-      addRect(frame, Path.Direction.CW)
+      this.addRect(0f, 0f, this@ScannerGuideView.width.toFloat(), this@ScannerGuideView.height.toFloat(), Path.Direction.CW)
+      this.addRect(frame, Path.Direction.CW)
     }
 
     val length = minOf(20.dpf, size / 4f)

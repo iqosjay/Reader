@@ -35,7 +35,7 @@ internal class FloatingMenu(private val root: FrameLayout, private val shelf: Li
     this.id = R.id.menu_scrim
     this.visibility = View.GONE
     this.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-    setBackgroundColor(0x99000000.toInt())
+    this.setBackgroundColor(0x99000000.toInt())
   }
   private val menuActions = LinearLayout(context).apply {
     this.id = R.id.menu_actions
@@ -44,7 +44,7 @@ internal class FloatingMenu(private val root: FrameLayout, private val shelf: Li
     this.gravity = Gravity.BOTTOM or Gravity.END
     this.orientation = LinearLayout.VERTICAL
     this.visibility = View.INVISIBLE
-    setPaddingRelative(0, 0, 12.dpi, 84.dpi)
+    this.setPaddingRelative(0, 0, 12.dpi, 84.dpi)
   }
   val iconDevice = icon(R.id.icon_device, R.drawable.ic_device)
   val iconNetwork = icon(R.id.icon_network, R.drawable.ic_network)
@@ -54,8 +54,8 @@ internal class FloatingMenu(private val root: FrameLayout, private val shelf: Li
     this.id = R.id.menu_fab
     this.contentDescription = context.getString(R.string.open_menu)
     this.customSize = 56.dpi
-    setRippleColor(context.getColorStateList(R.color.fab_ripple))
-    setImageResource(R.drawable.ic_add)
+    this.setRippleColor(context.getColorStateList(R.color.fab_ripple))
+    this.setImageResource(R.drawable.ic_add)
   }
   private val buttons = listOf(menuDevice, menuNetwork)
   private val interpolator = FastOutSlowInInterpolator()
@@ -70,6 +70,7 @@ internal class FloatingMenu(private val root: FrameLayout, private val shelf: Li
       menuScrim.alpha = 1f
     }
   }
+  var onExpandedChanged: (Boolean) -> Unit = {}
   private var expanded = false
   private var transition: AnimatorSet? = null
   private var taskRunning = false
@@ -124,17 +125,17 @@ internal class FloatingMenu(private val root: FrameLayout, private val shelf: Li
 
   private fun icon(viewId: Int, image: Int) = ImageView(context, null, 0, R.style.Widget_Reader_FanActionIcon).apply {
     this.id = viewId
-    setImageResource(image)
+    this.setImageResource(image)
   }
 
   private fun button(viewId: Int, icon: ImageView, label: Int) = LinearLayout(context, null, 0, R.style.Widget_Reader_FanAction).apply {
     this.id = viewId
     this.contentDescription = context.getString(label)
-    addView(icon, 48.dpi, 48.dpi)
+    this.addView(icon, 48.dpi, 48.dpi)
     val caption = TextView(context, null, 0, R.style.Widget_Reader_FanActionLabel).apply {
-      setText(label)
+      this.setText(label)
     }
-    addView(caption, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+    this.addView(caption, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
       this.topMargin = 4.dpi
     })
   }
@@ -152,16 +153,18 @@ internal class FloatingMenu(private val root: FrameLayout, private val shelf: Li
   }
 
   fun action(button: View, execute: () -> Unit) {
-    button.accessibilityDelegate = object : View.AccessibilityDelegate() {
-      override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-        super.onInitializeAccessibilityNodeInfo(host, info)
-        info.className = Button::class.java.name
+    button.let { control ->
+      control.accessibilityDelegate = object : View.AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+          super.onInitializeAccessibilityNodeInfo(host, info)
+          info.className = Button::class.java.name
+        }
       }
-    }
-    button.setClickAction {
-      if (expanded && button.isEnabled) {
-        collapse()
-        execute()
+      control.setClickAction {
+        if (expanded && control.isEnabled) {
+          collapse()
+          execute()
+        }
       }
     }
   }
@@ -193,6 +196,7 @@ internal class FloatingMenu(private val root: FrameLayout, private val shelf: Li
   }
 
   fun release() {
+    onExpandedChanged = {}
     root.removeOnLayoutChangeListener(layoutListener)
     shelf.list.removeOnScrollListener(scrollListener)
     menuFab.run {
@@ -214,6 +218,7 @@ internal class FloatingMenu(private val root: FrameLayout, private val shelf: Li
       return
     }
     expanded = open
+    onExpandedChanged(open)
     closeOnBack.isEnabled = open
     stopTransition()
     val menuDescription = if (open) {
@@ -230,23 +235,23 @@ internal class FloatingMenu(private val root: FrameLayout, private val shelf: Li
           this.visibility = View.VISIBLE
         }
         this.visibility = View.VISIBLE
-        shelf.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        this@FloatingMenu.shelf.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
       }
       this.importantForAccessibility = if (open) {
         View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
       } else {
         View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
       }
-      sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+      this.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     }
-    val rotation = if (open) EXPANDED_ROTATION else 0f
-    val alpha = if (open) 1f else 0f
+    val rotation = if (open) { EXPANDED_ROTATION } else { 0f }
+    val alpha = if (open) { 1f } else { 0f }
     val animations = mutableListOf<Animator>(
       ObjectAnimator.ofFloat(menuFab, View.ROTATION, rotation),
       ObjectAnimator.ofFloat(menuScrim, View.ALPHA, alpha)
     )
     for (button in buttons) {
-      val translationY = if (open) 0f else collapsedTranslationY(button)
+      val translationY = if (open) { 0f } else { collapsedTranslationY(button) }
       val scales = if (open) {
         floatArrayOf(button.scaleX, EXPANDED_SCALE_PEAK, 1f)
       } else {
@@ -261,10 +266,10 @@ internal class FloatingMenu(private val root: FrameLayout, private val shelf: Li
       )
     }
     transition = AnimatorSet().apply {
-      playTogether(animations)
-      this.duration = if (context.repo.options.value.flag(PreferenceKeys.E_INK)) 0L else 240L
+      this.playTogether(animations)
+      this.duration = if (context.repo.options.value.flag(PreferenceKeys.E_INK)) { 0L } else { 240L }
       this.interpolator = this@FloatingMenu.interpolator
-      addListener(object : AnimatorListenerAdapter() {
+      this.addListener(object : AnimatorListenerAdapter() {
         override fun onAnimationEnd(animation: Animator) {
           if (animation === transition) {
             transition = null
@@ -284,13 +289,13 @@ internal class FloatingMenu(private val root: FrameLayout, private val shelf: Li
     menuFab.top + menuFab.height / 2f - menuActions.top - button.top - button.height / 2f
 
   private fun applyPositions(open: Boolean) {
-    val alpha = if (open) 1f else 0f
-    val scale = if (open) 1f else COLLAPSED_SCALE
+    val alpha = if (open) { 1f } else { 0f }
+    val scale = if (open) { 1f } else { COLLAPSED_SCALE }
     val fabCenterX = menuFab.left + menuFab.width / 2f
     for (button in buttons) {
       button.apply {
         this.translationX = fabCenterX - menuActions.left - this.left - this.width / 2f
-        this.translationY = if (open) 0f else collapsedTranslationY(this)
+        this.translationY = if (open) { 0f } else { collapsedTranslationY(this) }
         this.alpha = alpha
         this.scaleX = scale
         this.scaleY = scale

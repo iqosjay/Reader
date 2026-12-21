@@ -5,15 +5,17 @@ option(LOGCAT_ENABLED "Enable Java and native Logcat output in Debug builds" ON)
 
 # All Reader native features belong to this one shared target.
 add_library(reader SHARED
+  jni_direct.cpp
+  jni_logger.cpp
+  jni_sqlite.cpp
+  jni_transfer.cpp
   common/logger.cpp
   event/channel.cpp
   event/epoll.cpp
   event/event_looper.cpp
+  transfer/direct_transfer.cpp
   transfer/http_request.cpp
   transfer/transfer_server.cpp
-  transfer/transfer_jni.cpp
-  jni_logger.cpp
-  sqlite_jni.cpp
   third_party/sqlite/sqlite3.c
 )
 target_compile_features(reader PRIVATE cxx_std_17)

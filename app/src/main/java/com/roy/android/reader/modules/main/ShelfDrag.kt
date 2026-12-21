@@ -8,7 +8,8 @@ internal class ShelfDrag(
   private val list: RecyclerView,
   private val adapter: BookListAdapter,
   private val enabled: () -> Boolean,
-  private val save: (List<String>) -> Unit
+  private val save: (List<String>) -> Unit,
+  private val onDragChanged: (Boolean) -> Unit
 ) : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
   private val helper = ItemTouchHelper(this)
   private var dragged: RecyclerView.ViewHolder? = null
@@ -34,7 +35,7 @@ internal class ShelfDrag(
     enabled() && !list.isComputingLayout && holder.itemView.parent === list && adapter.canDrag(holder.bindingAdapterPosition)
 
   override fun getDragDirs(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
-    return if (canMove(viewHolder)) super.getDragDirs(recyclerView, viewHolder) else 0
+    return if (canMove(viewHolder)) { super.getDragDirs(recyclerView, viewHolder) } else { 0 }
   }
 
   override fun canDropOver(recyclerView: RecyclerView, current: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder) =
@@ -48,10 +49,12 @@ internal class ShelfDrag(
     super.onSelectedChanged(viewHolder, actionState)
     if (ItemTouchHelper.ACTION_STATE_DRAG == actionState && null != viewHolder && canMove(viewHolder)) {
       dragged = viewHolder
+      onDragChanged(true)
       origin = viewHolder.bindingAdapterPosition
     } else if (ItemTouchHelper.ACTION_STATE_IDLE == actionState) {
       val holder = dragged ?: return
       dragged = null
+      onDragChanged(false)
       if (origin != holder.bindingAdapterPosition && canMove(holder)) {
         save(adapter.shelfIds())
       }
@@ -90,6 +93,7 @@ internal class ShelfDrag(
       return
     }
     dragged = null
+    onDragChanged(false)
     // End ItemTouchHelper's selection and edge auto-scroll before detaching the list.
     list.run {
       requestDisallowInterceptTouchEvent(true)

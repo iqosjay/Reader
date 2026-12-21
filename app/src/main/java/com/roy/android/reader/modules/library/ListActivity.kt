@@ -1,6 +1,7 @@
 package com.roy.android.reader.modules.library
 
 import android.os.Bundle
+import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -11,7 +12,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
 import com.roy.android.reader.base.BaseActivity
-import com.roy.android.reader.base.paint
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.data.Task
 import com.roy.android.reader.modules.settings.palette
@@ -34,16 +34,16 @@ abstract class ListActivity<P : ListPresenter>(args: Bundle = Bundle.EMPTY) : Ba
   private lateinit var manager: LinearLayoutManager
   private var initial = false
   @get:StringRes protected abstract val heading: Int
-  protected open val home = false
   protected open val searchHint = 0
   protected open val initiallySearching = false
   protected open val pageTitle get() = getString(heading)
   protected lateinit var adapter: RowAdapter
     private set
   private var action: Job? = null
+  private val cancelTask = View.OnClickListener { presenter.cancelTask() }
   private val backSearch = object : OnBackPressedCallback(false) {
     override fun handleOnBackPressed() {
-      panel.bar.handleBack()
+      actionbar.handleBack()
     }
   }
 
@@ -63,47 +63,57 @@ abstract class ListActivity<P : ListPresenter>(args: Bundle = Bundle.EMPTY) : Ba
     manager = LinearLayoutManager(context)
     adapter = createAdapter()
     adapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
+    useActionbar(panel.barSlot, pageTitle)
     panel.let { views ->
-      views.bar.setTitle(pageTitle)
       views.list.let {
         it.layoutManager = manager
         it.adapter = adapter
       }
-      views.cancel.setClickAction { presenter.cancelTask() }
-      if (!home) {
-        views.bar.navigation(R.drawable.ic_scanner_back, getString(R.string.back)) { onBackPressedDispatcher.onBackPressed() }
-      }
-      if (0 != searchHint) {
-        onBackPressedDispatcher.addCallback(viewLifecycleOwner, backSearch)
-        views.bar.let { bar ->
-          bar.inflateMenu(if (home) R.menu.shelf else R.menu.search)
-          bar.enableSearch(R.id.search, getString(searchHint), getString(R.string.clear_search), getString(R.string.close_search))
-          bar.onSearchChanged = { text ->
-            if (text != presenter.searchText) {
-              presenter.changeQuery(text)
-              manager.scrollToPositionWithOffset(0, 0)
-            }
-          }
-          bar.onSearchMode = { backSearch.isEnabled = it }
-          if (savedInstanceState?.getBoolean(STATE_SEARCH_OPEN) ?: initiallySearching) {
-            val text = savedInstanceState?.getString(STATE_QUERY) ?: presenter.searchText
+      views.cancel.setClickAction(cancelTask)
+    }
+    if (0 != searchHint) {
+      onBackPressedDispatcher.addCallback(viewLifecycleOwner, backSearch)
+      actionbar.let { bar ->
+        bar.enableSearch(R.id.search, getString(R.string.search), getString(searchHint), getString(R.string.clear_search), getString(R.string.close_search))
+        bar.onSearchChanged = { text ->
+          if (text != presenter.searchText) {
             presenter.changeQuery(text)
-            bar.restoreSearch(text, null == savedInstanceState)
-          } else {
-            presenter.changeQuery("")
+            manager.scrollToPositionWithOffset(0, 0)
           }
+        }
+        bar.onSearchMode = { searching ->
+          backSearch.isEnabled = searching
+          onSearchModeChanged(searching)
+        }
+        if (savedInstanceState?.getBoolean(STATE_SEARCH_OPEN) ?: initiallySearching) {
+          val text = savedInstanceState?.getString(STATE_QUERY) ?: presenter.searchText
+          presenter.changeQuery(text)
+          bar.restoreSearch(text, null == savedInstanceState)
+        } else {
+          presenter.changeQuery("")
         }
       }
     }
   }
 
+  protected open fun onSearchModeChanged(open: Boolean) {}
+
   override fun showTask(task: Task?) {
-    panel.job.isVisible = null != task
-    if (null != task) {
-      panel.status.text = task.message
-      panel.progress.let {
-        it.isIndeterminate = 0 > task.percent
-        it.progress = task.percent.coerceIn(0, 100)
+    panel.let { views ->
+      if (null != task && task.importing) {
+        views.job.isVisible = false
+        val loadingView = views.loadingView?.takeIf { it.isVisible } ?: views.startLoading(repo.options.value.palette(context), cancelTask)
+        loadingView.render(task)
+        return
+      }
+      views.stopLoading()
+      views.job.isVisible = null != task
+      if (null != task) {
+        views.status.text = task.message
+        views.progress.let {
+          it.isIndeterminate = 0 > task.percent
+          it.progress = task.percent.coerceIn(0, 100)
+        }
       }
     }
   }
@@ -118,7 +128,7 @@ abstract class ListActivity<P : ListPresenter>(args: Bundle = Bundle.EMPTY) : Ba
       panel.list.let {
         it.emptyText = getText(state.text)
         it.emptyIcon = state.icon
-        it.emptyHint = if (0 == state.hint) "" else getText(state.hint)
+        it.emptyHint = if (0 == state.hint) { "" } else { getText(state.hint) }
       }
     }
     adapter.render(rows, repo.options.value.palette(context))
@@ -137,12 +147,14 @@ abstract class ListActivity<P : ListPresenter>(args: Bundle = Bundle.EMPTY) : Ba
   }
 
   override fun onPalette(colors: Palette) {
-    panel.bar.paint(colors)
-    panel.list.let {
-      it.setBackgroundColor(colors.background)
-      it.setEmptyColors(colors.text, colors.muted)
-      if (colors.eink) {
-        it.itemAnimator = null
+    panel.let { views ->
+      views.loadingView?.takeIf { it.isVisible }?.paint(colors)
+      views.list.let {
+        it.setBackgroundColor(colors.background)
+        it.setEmptyColors(colors.text, colors.muted)
+        if (colors.eink) {
+          it.itemAnimator = null
+        }
       }
     }
     adapter.recolor(colors)
@@ -165,15 +177,18 @@ abstract class ListActivity<P : ListPresenter>(args: Bundle = Bundle.EMPTY) : Ba
   }
 
   override fun onSaveInstanceState(outState: Bundle) {
-    outState.putBoolean(STATE_SEARCH_OPEN, panel.bar.searchOpen)
-    if (panel.bar.searchOpen) {
+    outState.putBoolean(STATE_SEARCH_OPEN, actionbar.searchOpen)
+    if (actionbar.searchOpen) {
       outState.putString(STATE_QUERY, presenter.searchText.take(1024))
     }
     super.onSaveInstanceState(outState)
   }
 
   override fun onViewDestroyed() {
-    panel.list.adapter = null
+    panel.let { views ->
+      views.stopLoading()
+      views.list.adapter = null
+    }
     super.onViewDestroyed()
   }
 

@@ -75,7 +75,12 @@ class LocalNovel(
         } else {
           first = index
           ++ordinal
-          sections.add(if (part.title.isBlank()) part.copy(title = fallback(ordinal, part.path.isNotEmpty())) else part)
+          val chapter = if (part.title.isBlank()) {
+            part.copy(title = fallback(ordinal, part.path.isNotEmpty()))
+          } else {
+            part
+          }
+          sections.add(chapter)
         }
       }
     } finally {
@@ -88,7 +93,7 @@ class LocalNovel(
 
   private fun Chapter.legacyContinuation(previous: Chapter, original: String, part: Int, input: Lazy<RandomAccessFile>): Boolean {
     // EPUB split at a newline in the second half. TXT buffered at most one more 8,193-unit line.
-    val minimum = if (path.isEmpty()) 24000 - 8193 else 12001
+    val minimum = if (path.isEmpty()) { 24000 - 8193 } else { 12001 }
     if (previous.path != path || start != previous.start + previous.bytes || previous.length !in minimum..24000) {
       return false
     }
@@ -107,7 +112,7 @@ class LocalNovel(
     if (bytes < heading.size) {
       return true
     }
-    val expected = if (bytes == heading.size) heading else heading + '\n'.code.toByte()
+    val expected = if (bytes == heading.size) { heading } else { heading + '\n'.code.toByte() }
     val prefix = ByteArray(expected.size)
     input.value.let {
       it.seek(start)
@@ -142,7 +147,7 @@ class LocalNovel(
       return Position(location.getInt(0), location.getInt(1))
     }
     val index = chapters.indexOfFirst { target.substringBefore('#') == it.path }
-    return if (0 <= index) Position(index) else null
+    return if (0 <= index) { Position(index) } else { null }
   }
 
   override fun image(key: String): File? {

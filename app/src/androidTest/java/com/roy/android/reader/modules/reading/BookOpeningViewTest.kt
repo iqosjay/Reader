@@ -161,8 +161,8 @@ class BookOpeningViewTest {
     // A dark line on the page must already be visible while the green cover is still turning.
     Canvas(content).drawRect(0f, 350f, 400f, 390f, Paint())
     return BookOpeningView(context).apply {
-      prepare(cover, Rect(40, 140, 140, 290), Color.WHITE, content)
-      sizeTo(400, 800)
+      this.prepare(cover, Rect(40, 140, 140, 290), Color.WHITE, content)
+      this.sizeTo(400, 800)
     }
   }
 

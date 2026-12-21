@@ -1,20 +1,26 @@
 package com.roy.android.reader.modules.theme
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Point
 import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import android.view.View.MeasureSpec
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withTranslation
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
 import com.roy.android.reader.base.BaseActivity
-import com.roy.android.reader.base.paint
 import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.widgets.Actionbar
 import com.roy.android.reader.common.widgets.RecyclerListView
@@ -26,12 +32,14 @@ import kotlinx.coroutines.launch
 
 class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), ThemeContract.IView {
   private val content get() = contentView as ThemeContentView
-  private val adapter = ThemePaletteAdapter { color, swatch ->
+  private val adapter: ThemePaletteAdapter = ThemePaletteAdapter { color, swatch ->
     if (isResumed && !isFinishing && !content.reveal.active) {
-      content.themePalette.stopScroll()
-      content.reveal.start(color, content.origin(swatch), animationsEnabled()) {
-        if (isResumed && !isFinishing) {
-          presenter.select(color)
+      content.let { views ->
+        views.themePalette.stopScroll()
+        views.reveal.start(views.origin(swatch), animationsEnabled(), swatch, { renderPreview(color, swatch) }) {
+          if (isResumed && !isFinishing) {
+            presenter.select(color)
+          }
         }
       }
     }
@@ -49,13 +57,9 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
   override fun onViewCreated(savedInstanceState: Bundle?) {
     super.onViewCreated(savedInstanceState)
     scrollToSelection = null == savedInstanceState
-    content.bar.let {
-      it.navigation(R.drawable.ic_scanner_back, getString(R.string.back)) { finish() }
-      it.inflateMenu(R.menu.theme)
-      it.onMenuItemClick = menuClick@{ item ->
-        if (content.reveal.active) {
-          return@menuClick true
-        }
+    useActionbar(content.barSlot, getString(R.string.theme))
+    actionbar.overflow(R.id.theme_overflow, R.menu.theme, getString(androidx.appcompat.R.string.abc_action_menu_overflow_description)) { item ->
+      if (!content.reveal.active) {
         when (item.itemId) {
           R.id.mode  -> viewLifecycleOwner.lifecycleScope.launch { host.chooseSetting(PreferenceKeys.THEME_MODE, viewLifecycleOwner) }
           R.id.reset -> {
@@ -63,13 +67,13 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
             presenter.reset()
           }
         }
-        true
       }
+      true
     }
     adapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
     grid = GridLayoutManager(context, 4).also { manager ->
       manager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-        override fun getSpanSize(position: Int) = if (adapter.isHeading(position)) grid.spanCount else 1
+        override fun getSpanSize(position: Int) = if (adapter.isHeading(position)) { grid.spanCount } else { 1 }
       }
     }
     content.themePalette.let {
@@ -88,7 +92,7 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
   }
 
   override fun showSelection(index: Int, label: String, textColor: Int) {
-    content.bar.setSubtitle(label)
+    actionbar.subtitle = label
     adapter.updateSelection(index, textColor)
     if (scrollToSelection) {
       scrollToSelection = false
@@ -99,11 +103,52 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
 
   override fun onPalette(colors: Palette) {
     content.let {
-      it.bar.paint(colors)
       it.backdrop.setBackgroundColor(colors.background)
       it.themePalette.setEmptyColors(colors.text, colors.muted)
     }
     presenter.updateSelection(colors)
+  }
+
+  internal fun renderPreview(color: Int, swatch: View? = null): ThemeSnapshot {
+    val preview = presenter.preview(color)
+    val colors = preview.colors
+    val image = Bitmap.createBitmap(content.width, content.height, Bitmap.Config.ARGB_8888)
+    var selected: View? = null
+    val canvas = Canvas(image)
+    canvas.drawColor(windowSurface(colors))
+    val backdrop = content.backdrop
+    canvas.withClip(backdrop.left, backdrop.top, backdrop.right, backdrop.bottom) {
+      canvas.drawColor(colors.background)
+      content.themePalette.let { list ->
+        canvas.withTranslation(list.x, list.y) {
+          canvas.clipRect(0, 0, list.width, list.height)
+          selected = adapter.drawPreview(canvas, list, preview.index, swatch)
+        }
+      }
+      val slot = content.barSlot
+      canvas.withTranslation(backdrop.x + slot.x, backdrop.y + slot.y) {
+        // Render the same widgets off screen without rebinding the window's live bar.
+        val bar = Actionbar(context)
+        try {
+          bar.let { toolbar ->
+            toolbar.layoutDirection = slot.layoutDirection
+            toolbar.show(actionbar.preview(preview.label, colors.brand, colors.onBrand))
+            toolbar.measure(MeasureSpec.makeMeasureSpec(slot.width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(slot.height, MeasureSpec.EXACTLY))
+            toolbar.layout(0, 0, slot.width, slot.height)
+            toolbar.draw(canvas)
+          }
+        } finally {
+          bar.release()
+        }
+        // A software Canvas omits the elevation shadow.
+        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x28000000, 0x10000000, Color.TRANSPARENT)).run {
+          setBounds(0, slot.height, slot.width, slot.height + 6.dpi)
+          draw(canvas)
+        }
+      }
+    }
+    val waveColor = if (Color.WHITE == color) { colors.action } else { color }
+    return ThemeSnapshot(image, waveColor, selected)
   }
 
   override fun onPause() {
@@ -112,8 +157,10 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
   }
 
   override fun onViewDestroyed() {
-    content.reveal.cancel()
-    content.themePalette.adapter = null
+    content.let { views ->
+      views.reveal.cancel()
+      views.themePalette.adapter = null
+    }
     super.onViewDestroyed()
   }
 
@@ -135,28 +182,25 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
     val reveal = ThemeReveal(revealSurface)
     private var tap: Point? = null
 
-    val bar = Actionbar(context).apply {
-      this.id = R.id.bar
-      setTitle(context.getString(R.string.theme))
-    }
+    val barSlot = FrameLayout(context)
     val themePalette = RecyclerListView(context).apply {
       this.id = R.id.theme_palette
       this.background = null
       this.clipToPadding = false
       this.isVerticalScrollBarEnabled = true
       val inset = 16.dpi
-      setPadding(inset, 0, inset, inset)
+      this.setPadding(inset, 0, inset, inset)
     }
 
     init {
       clipToPadding = false
       val barHeight = 56.dpi
-      backdrop.addView(bar, MATCH_PARENT, barHeight)
+      backdrop.addView(barSlot, MATCH_PARENT, barHeight)
       addView(backdrop, MATCH_PARENT, MATCH_PARENT)
-      addView(revealSurface, MATCH_PARENT, MATCH_PARENT)
       addView(themePalette, LayoutParams(MATCH_PARENT, MATCH_PARENT).apply {
         this.topMargin = barHeight
       })
+      addView(revealSurface, MATCH_PARENT, MATCH_PARENT)
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -175,7 +219,11 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
         return true
       }
       // Capture in the full page's coordinates, including insets and the scrolled grid.
-      val up = if (MotionEvent.ACTION_UP == event.actionMasked) Point(event.x.roundToInt(), event.y.roundToInt()) else null
+      val up = if (MotionEvent.ACTION_UP == event.actionMasked) {
+        Point(event.x.roundToInt(), event.y.roundToInt())
+      } else {
+        null
+      }
       tap = up
       val handled = super.dispatchTouchEvent(event)
       if (null != up) {

@@ -37,12 +37,17 @@ class ReaderWidget : AppWidgetProvider() {
       val minutes = (context.repo.db.history().first().find { today() == it.day }?.seconds ?: 0L) / 60
       val intent = Intent(context, LauncherActivity::class.java).putExtra(LauncherActivity.EXTRA_RESUME, recent?.id)
       val action = PendingIntent.getActivity(context, 19, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-      val views = RemoteViews(context.packageName, R.layout.reader_widget)
-      views.let {
-        it.setTextViewText(R.id.today, context.repo.strings.getString(R.string.widget_today, minutes))
-        it.setTextViewText(R.id.recent, recent?.title ?: context.repo.strings.getString(R.string.shelf))
-        it.setTextViewText(R.id.resume, if (null == recent) context.repo.strings.getString(R.string.widget_arrow) else context.repo.strings.getString(R.string.widget_resume, recent.progress))
-        it.setOnClickPendingIntent(R.id.widget, action)
+      val strings = context.repo.strings
+      val resumeLabel = if (null == recent) {
+        strings.getString(R.string.widget_arrow)
+      } else {
+        strings.getString(R.string.widget_resume, recent.progress)
+      }
+      val views = RemoteViews(context.packageName, R.layout.reader_widget).apply {
+        this.setTextViewText(R.id.today, strings.getString(R.string.widget_today, minutes))
+        this.setTextViewText(R.id.recent, recent?.title ?: strings.getString(R.string.shelf))
+        this.setTextViewText(R.id.resume, resumeLabel)
+        this.setOnClickPendingIntent(R.id.widget, action)
       }
       manager.updateAppWidget(ids, views)
     }

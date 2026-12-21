@@ -7,7 +7,7 @@ import com.roy.android.reader.modules.library.round
 import kotlinx.coroutines.CoroutineScope
 
 class StatisticsAdapter(scope: CoroutineScope) : RowAdapter(scope, { _, _ -> }) {
-  override fun getItemViewType(position: Int) = if (StatisticsRowKeys.SUMMARY == item(position).key) STATS else 0
+  override fun getItemViewType(position: Int) = if (StatisticsRowKeys.SUMMARY == item(position).key) { STATS } else { 0 }
 
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
     return if (STATS == viewType) {

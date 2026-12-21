@@ -1,6 +1,9 @@
 <resources>
   <string name="app_name">Reader</string>
   <string name="shelf">我的书架</string>
+  <string name="open_navigation_drawer">打开导航抽屉</string>
+  <string name="drawer_books_label">书架藏书</string>
+  <string name="drawer_book_count">%1$d 本</string>
   <string name="history">阅读历史</string>
   <string name="marks">书签与笔记</string>
   <string name="groups">书架分组</string>
@@ -27,7 +30,7 @@
   <string name="multiple_files">支持多选 TXT 和 EPUB</string>
   <string name="scan_folder">扫描文件夹</string>
   <string name="scan_nested">扫描所选目录和子目录</string>
-  <string name="wifi_brief">通过同一局域网的浏览器传书</string>
+  <string name="wifi_brief">从浏览器传书，或在两台手机之间扫码直传</string>
   <string name="txt_options">TXT 导入选项</string>
   <string name="encoding">文件编码</string>
   <string name="auto_detect">自动识别</string>
@@ -227,12 +230,44 @@
   <string name="scanner_gallery_open_error">无法打开相册</string>
   <string name="scanner_gallery_no_code">图片中没有找到二维码</string>
   <string name="scanner_gallery_read_error">无法读取所选图片</string>
+  <string name="wifi_browser">浏览器传书 · HTTP</string>
+  <string name="direct_title">手机直传 · TCP</string>
+  <string name="direct_send">发送书籍</string>
+  <string name="direct_receive">扫码接收</string>
+  <string name="direct_choose_book">选择要发送的书籍</string>
+  <string name="direct_no_books">请先将 TXT 或 EPUB 书籍导入书架</string>
+  <string name="direct_send_hint">选一本书开启临时热点，让对方扫码接收。</string>
+  <string name="direct_scan_hint">扫描发送方的二维码，按系统提示连接对方的热点。</string>
+  <string name="direct_invalid_code">请扫描 Reader 的手机直传二维码</string>
+  <string name="direct_connecting">正在连接对方的热点，请按系统提示确认…</string>
+  <string name="direct_starting">正在开启临时热点…</string>
+  <string name="direct_sender_unsupported">发送书籍需要 Android 8.0 或更高版本。</string>
+  <string name="direct_permissions">请允许所请求的网络和附近设备权限。旧版 Android 还需允许精确定位。</string>
+  <string name="direct_hotspot_failed">无法开启临时热点。请关闭已有的个人热点，检查 Wi-Fi 和定位设置后重试。</string>
+  <string name="direct_join_failed">未能连接热点。请开启 Wi-Fi，确认对方的二维码仍有效后重新扫码。</string>
+  <string name="direct_waiting">%1$s · 请让接收方扫码，2 分钟内有效。传输时请保持此页打开。</string>
+  <string name="direct_qr">一次性传书二维码</string>
+  <string name="direct_sending">正在发送 · %1$d%%</string>
+  <string name="direct_receiving">正在接收 · %1$d%%</string>
+  <string name="direct_sent">对方已接收文件</string>
+  <string name="direct_expired">二维码已过期，请重新选择书籍</string>
+  <string name="direct_failed">直传中断，请保持两台手机在附近并重新扫码。</string>
+  <string name="direct_same_phone">请用另一台手机扫码接收</string>
+  <string name="direct_missing">书籍已不在书架上</string>
+  <string name="direct_size_limit">只支持非空且不超过 512 MiB 的书籍</string>
+  <string name="direct_corrupt">文件校验失败，未导入书籍</string>
+  <string name="direct_import_failed">文件已接收，导入失败</string>
+  <string name="import_loading">正在导入书籍</string>
+  <string name="import_preparing">正在准备复制文件…</string>
+  <string name="import_copying">正在复制 · %1$s</string>
+  <string name="import_indexing">正在建立目录 · %1$s</string>
+  <string name="icon_download" translatable="false">&#xe2c4;</string>
   <string name="wifi_connecting">正在启动传书服务…</string>
   <string name="wifi_required">请先连接 Wi-Fi</string>
   <string name="wifi_no_address">无法获取 Wi-Fi 地址</string>
   <string name="wifi_start_failed">传书服务启动失败</string>
   <string name="wifi_help">让两台设备连接同一 Wi-Fi，在另一台设备的浏览器中打开下方地址。传书时请保持此页面打开。</string>
-  <string name="wifi_start">开启 Wi-Fi 传书</string>
+  <string name="wifi_start">开启浏览器传书</string>
   <string name="wifi_stop">停止传书</string>
   <string name="wifi_scan_again">连接其他浏览器</string>
   <string name="wifi_connected">浏览器已连接</string>
@@ -355,6 +390,7 @@
   <string name="icon_folder" translatable="false">&#xe2c7;</string>
   <string name="icon_back" translatable="false">&#xe5c4;</string>
   <string name="icon_search" translatable="false">&#xe8b6;</string>
+  <string name="icon_about" translatable="false">&#xe88e;</string>
   <string name="icon_settings" translatable="false">&#xe8b8;</string>
   <string name="icon_add" translatable="false">&#xe145;</string>
   <string name="icon_more" translatable="false">&#xe5d4;</string>

@@ -15,4 +15,5 @@ Reader 的 [BaseActivity](../app/src/main/java/com/roy/android/reader/base/BaseA
 - 旋转屏幕或切换主题时，新宿主通过会话标识接管页面栈，重新创建页面和视图。进程重建时，系统 Bundle 只保存稳定的页面标识、参数、结果和显式保存的小型状态。新增页面需在 [ReaderRoutes](../app/src/main/java/com/roy/android/reader/modules/main/ReaderRoutes.kt) 中登记标识、参数检查和恢复方式。
 - 系统返回交给 `ActivityLayout.onBackPressed()`，返回 `false` 时由宿主处理。
 - 两页转场期间最多处于 `STARTED`，转场完成后只有栈顶页面可以进入 `RESUMED`。被覆盖的页面停在 `CREATED`。
+- 在 `bind()` 前设置 `ActivityLayout.transitionListener` 可让共享控件跟随页面转场。动画开始前收到 `onPrepare()`，随后每帧通过 `onProgress()` 获得插值后的进度。初次挂载、直接切换和动画结束都会在目标页恢复前调用 `onSettled()`。宿主销毁时在 `onDetached()` 释放控件引用。
 - 设置相同的 `transitionName` 并传入 `sharedKey` 可共享文字、图片或组合封面。目标内容异步加载时可调用 `postponeEnterTransition()`，加载完成后调用 `startPostponedEnterTransition()`。超时或匹配失败时回退到普通转场。

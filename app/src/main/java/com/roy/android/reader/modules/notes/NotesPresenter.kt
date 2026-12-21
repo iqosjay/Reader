@@ -32,7 +32,7 @@ internal class DeletedMark(val mark: Mark, private val now: () -> Long = SystemC
 
   // Start when visible so a queued snackbar gets the full window, even after a rapid second swipe.
   val remaining: Int
-    get() = if (0L == deadline) UNDO_MILLIS else (deadline - now()).coerceAtLeast(0L).toInt()
+    get() = if (0L == deadline) { UNDO_MILLIS } else { (deadline - now()).coerceAtLeast(0L).toInt() }
 
   fun startTimer(): Boolean {
     if (0L != deadline) {
@@ -132,7 +132,13 @@ class NotesPresenter : ListPresenter() {
       marks.filter {
         (id.isEmpty() || id == it.book) && (it.excerpt.contains(query, true) || it.note.contains(query, true))
       }.map { mark ->
-        val label = if (0 == mark.color) context.getString(R.string.bookmark) else if (mark.note.isBlank()) context.getString(R.string.highlight) else context.getString(R.string.notes)
+        val label = if (0 == mark.color) {
+          context.getString(R.string.bookmark)
+        } else if (mark.note.isBlank()) {
+          context.getString(R.string.highlight)
+        } else {
+          context.getString(R.string.notes)
+        }
         val name = catalog[mark.book]?.title.orEmpty()
         val title = mark.note.ifBlank { mark.excerpt }.trim()
         if (mark.book !in indices) {

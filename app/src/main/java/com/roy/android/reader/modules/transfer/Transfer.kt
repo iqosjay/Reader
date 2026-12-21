@@ -74,7 +74,7 @@ class Transfer(private val repo: Repository) {
         WifiNetworks(manager).use { wifi ->
           val endpoint = wifi.awaitEndpoint()
           if (null == endpoint) {
-            repo.notice(repo.strings.getString(if (wifi.connected) R.string.wifi_no_address else R.string.wifi_required))
+            repo.notice(repo.strings.getString(if (wifi.connected) { R.string.wifi_no_address } else { R.string.wifi_required }))
             return@launch
           }
           val callbacks = Uploads(this)
@@ -144,7 +144,7 @@ class Transfer(private val repo: Repository) {
         scope.launch {
           try {
             val imported = ParcelFileDescriptor.AutoCloseInputStream(file).use { repo.receive(it, name) }
-            listener.complete(id, if (imported) 1 else 0)
+            listener.complete(id, if (imported) { 1 } else { 0 })
           } catch (x: Throwable) {
             if (x is CancellationException) {
               throw x

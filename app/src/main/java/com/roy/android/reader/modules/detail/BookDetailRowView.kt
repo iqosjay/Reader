@@ -30,9 +30,9 @@ internal class BookDetailRowView(context: Context, attrs: AttributeSet?, style: 
   val file = context.rowText(R.id.file, 14, compact = true)
   val fileRow = LinearLayout(context).apply {
     this.id = R.id.file_row
-    addView(format, WRAP_CONTENT, WRAP_CONTENT)
-    addView(separator)
-    addView(file, Line(0, WRAP_CONTENT, 1f))
+    this.addView(format, WRAP_CONTENT, WRAP_CONTENT)
+    this.addView(separator)
+    this.addView(file, Line(0, WRAP_CONTENT, 1f))
   }
   val count = context.rowText(R.id.count, 14, compact = true)
   val meter = context.bookMeter()
@@ -41,14 +41,14 @@ internal class BookDetailRowView(context: Context, attrs: AttributeSet?, style: 
     this.id = R.id.book_summary
     this.minimumHeight = 156.dpi
     this.orientation = LinearLayout.VERTICAL
-    addView(title, MATCH_PARENT, WRAP_CONTENT)
-    addView(author, line(2))
-    addView(Space(context), Line(MATCH_PARENT, 0, 1f))
-    addView(fileRow, line(4))
-    addView(count, line(2))
-    addView(Space(context), Line(MATCH_PARENT, 0, 1f))
-    addView(meter, line(4, 4.dpi))
-    addView(progress, line(4))
+    this.addView(title, MATCH_PARENT, WRAP_CONTENT)
+    this.addView(author, line(2))
+    this.addView(Space(context), Line(MATCH_PARENT, 0, 1f))
+    this.addView(fileRow, line(4))
+    this.addView(count, line(2))
+    this.addView(Space(context), Line(MATCH_PARENT, 0, 1f))
+    this.addView(meter, line(4, 4.dpi))
+    this.addView(progress, line(4))
   }
 
   init {

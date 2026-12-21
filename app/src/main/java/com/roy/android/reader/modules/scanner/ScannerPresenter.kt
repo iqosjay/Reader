@@ -6,6 +6,7 @@ import androidx.annotation.StringRes
 import com.roy.android.reader.R
 import com.roy.android.reader.base.BasePresenter
 import com.roy.android.reader.base.IBaseView
+import com.roy.android.reader.modules.transfer.DirectInvitation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -19,13 +20,16 @@ interface ScannerContract {
     fun showHint(@StringRes message: Int)
     fun showFeedback(@StringRes message: Int)
     fun setGalleryEnabled(enabled: Boolean)
-    fun closeScanner()
+    fun closeScanner(invitation: String? = null)
   }
 }
 
 class ScannerPresenter : BasePresenter<ScannerContract.IView>() {
+  private val direct get() = args.getBoolean(ScannerActivity.EXTRA_DIRECT)
+  private val readyMessage get() = if (direct) { R.string.direct_scan_hint } else { R.string.scanner_message_ready }
   private var asked = false
-  private var messageId = R.string.scanner_message_ready
+  private var messageId: Int? = null
+  private var completed = false
   private val codes = Channel<List<String>>(Channel.CONFLATED)
   private val messages = Channel<Int>(Channel.CONFLATED)
   @Volatile private var scanning = false
@@ -34,20 +38,29 @@ class ScannerPresenter : BasePresenter<ScannerContract.IView>() {
       field = value
       iv?.setGalleryEnabled(!value)
     }
-  val transferRunning get() = repo.transfer.status.value.isNotEmpty()
+  val canScan get() = direct || repo.transfer.status.value.isNotEmpty()
 
   override fun onAttach(iv: ScannerContract.IView) {
-    iv.showHint(messageId)
-    iv.setGalleryEnabled(!galleryActive)
+    iv.let {
+      it.showHint(messageId ?: readyMessage)
+      it.setGalleryEnabled(!galleryActive)
+    }
   }
 
   // Only the resumed page may approve a transfer. Gallery results wait through recreation.
   suspend fun scanWhileResumed() = coroutineScope {
-    launch {
-      repo.transfer.status.first { it.isEmpty() }
-      iv?.closeScanner()
+    if (completed) {
+      return@coroutineScope
     }
-    launch {
+    val browser = if (direct) {
+      null
+    } else {
+      launch {
+        repo.transfer.status.first { it.isEmpty() }
+        complete()
+      }
+    }
+    val feedback = launch {
       for (message in messages) {
         iv?.showFeedback(message)
       }
@@ -55,14 +68,32 @@ class ScannerPresenter : BasePresenter<ScannerContract.IView>() {
     scanning = true
     try {
       for (result in codes) {
-        if (result.any(repo.transfer::approve)) {
-          iv?.closeScanner()
+        if (direct) {
+          val invitation = result.firstOrNull { null != DirectInvitation.parse(it) }
+          if (null != invitation) {
+            complete(invitation)
+            break
+          }
+          showMessage(R.string.direct_invalid_code)
+        } else if (result.any(repo.transfer::approve)) {
+          complete()
           break
+        } else {
+          showMessage(R.string.scanner_message_invalid_code)
         }
-        showMessage(R.string.scanner_message_invalid_code)
       }
     } finally {
       scanning = false
+      browser?.cancel()
+      feedback.cancel()
+    }
+  }
+
+  private fun complete(invitation: String? = null) {
+    val view = iv ?: return
+    if (!completed) {
+      completed = true
+      view.closeScanner(invitation)
     }
   }
 
@@ -75,9 +106,13 @@ class ScannerPresenter : BasePresenter<ScannerContract.IView>() {
   }
 
   fun onBackground() {
-    if (!galleryActive) {
+    if (!direct && !galleryActive) {
       repo.transfer.stop()
     }
+  }
+
+  fun showReady() {
+    showMessage(readyMessage)
   }
 
   fun showMessage(@StringRes id: Int) {
@@ -89,7 +124,7 @@ class ScannerPresenter : BasePresenter<ScannerContract.IView>() {
     if (error) {
       showMessage(R.string.scanner_message_camera_unavailable)
     } else if (R.string.scanner_message_camera_unavailable == messageId) {
-      showMessage(R.string.scanner_message_ready)
+      showReady()
     }
   }
 

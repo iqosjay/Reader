@@ -47,7 +47,7 @@ class transfer_server {
   resources strings_;                                               // 本次启动的本地化网页与响应
   std::unique_ptr<channel> listener_;                               // 接收连接就绪事件
   transfer_callbacks* callbacks_ = nullptr;                         // 只在同步 run 调用期间借用
-  int64_t next_id_ = 0;                                             // 异步结果按序号匹配，防止 fd 复用
+  int64_t id_next_ = 0;                                             // 异步结果按序号匹配，防止 fd 复用
   std::unordered_map<int64_t, std::unique_ptr<connection>> peers_;  // 批次结束后统一清理失效连接
 };
 

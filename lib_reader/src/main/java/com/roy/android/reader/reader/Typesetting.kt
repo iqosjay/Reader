@@ -158,8 +158,10 @@ class TextTransform(context: Context, mode: Int, rules: String) {
 internal class ParagraphGap(private val extra: Int) : LineHeightSpan {
   override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, v: Int, fm: Paint.FontMetricsInt) {
     if (0 < end && '\n' == text[end - 1]) {
-      fm.descent += extra
-      fm.bottom += extra
+      fm.let {
+        it.descent += extra
+        it.bottom += extra
+      }
     }
   }
 }
@@ -168,12 +170,16 @@ private class HeadingGap(private val lines: IntRange, private val before: Int, p
   override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, v: Int, fm: Paint.FontMetricsInt) {
     // Only the outer lines get padding when a long title wraps.
     if (lines.first == start) {
-      fm.ascent -= before
-      fm.top -= before
+      fm.let {
+        it.ascent -= before
+        it.top -= before
+      }
     }
     if (lines.last + 1 == end && end < text.length) {
-      fm.descent += after
-      fm.bottom += after
+      fm.let {
+        it.descent += after
+        it.bottom += after
+      }
     }
   }
 }
@@ -219,7 +225,7 @@ internal class Typesetting(
       --previous
     }
     // A viewport can contain more than four unusually short chapters in scroll mode.
-    val coverage = if (scrolling) height else 0
+    val coverage = if (scrolling) { height } else { 0 }
     var covered = after.sumOf { it.height }
     var next = index + 1
     while ((4 > after.size || coverage > covered) && next < book.chapters.size) {
@@ -310,7 +316,7 @@ internal class Typesetting(
       }
       val start = layout.getLineStart(first)
       if (start < text.length) {
-        val offset = if (0 == start) 0 else original(offsets, start)
+        val offset = if (0 == start) { 0 } else { original(offsets, start) }
         pages.add(Sheet(Position(index, offset), source, offsets, layout, top, layout.getLineBottom(last) - top))
       }
       first = last + 1
@@ -354,17 +360,19 @@ internal class Sheet(
     layout.getLineStart(layout.getLineForVertical(top + height)) == layout.text.length
 
   fun draw(canvas: Canvas, left: Float, y: Float, selection: Selection?, selectionColor: Int = 0x6081baff) {
-    canvas.save()
-    canvas.translate(left, y)
-    canvas.clipRect(0, 0, layout.width, height)
-    canvas.translate(0f, -top.toFloat())
-    layout.draw(canvas)
-    // A saved highlight is itself drawn by the layout. Keep the active tint visible above it.
-    if (null != selection && prepareSelection(selection)) {
-      canvas.translate(0f, top.toFloat())
-      selectionLayout.draw(canvas, selectionColor)
+    canvas.let { target ->
+      target.save()
+      target.translate(left, y)
+      target.clipRect(0, 0, layout.width, height)
+      target.translate(0f, -top.toFloat())
+      layout.draw(target)
+      // A saved highlight is itself drawn by the layout. Keep the active tint visible above it.
+      if (null != selection && prepareSelection(selection)) {
+        target.translate(0f, top.toFloat())
+        selectionLayout.draw(target, selectionColor)
+      }
+      target.restore()
     }
-    canvas.restore()
   }
 
   fun characterAt(x: Float, y: Float): IntRange? {
@@ -384,7 +392,7 @@ internal class Sheet(
     if (index == source.text.length || (characters.isBoundary(index) && (start || offsets[index] == display))) {
       return index
     }
-    return if (start) characters.preceding(index) else characters.following(index)
+    return if (start) { characters.preceding(index) } else { characters.following(index) }
   }
 
   private fun prepareSelection(selection: Selection): Boolean {
@@ -414,7 +422,7 @@ internal class Sheet(
     // At an exact line boundary the next line is still outside the viewport.
     val line = layout.getLineForVertical(top + ceil(bottom).toInt() - 1)
     val end = layout.getLineEnd(line)
-    return if (layout.text.length == end) source.text.length else original(offsets, end)
+    return if (layout.text.length == end) { source.text.length } else { original(offsets, end) }
   }
 
   fun at(x: Float, y: Float): Int {

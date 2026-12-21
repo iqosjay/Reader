@@ -66,12 +66,12 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
     this.minimumHeight = 48.dpi
     this.tabGravity = TabLayout.GRAVITY_CENTER
     this.tabMode = TabLayout.MODE_AUTO
-    setTabIndicatorFullWidth(false)
-    setSelectedTabIndicator(GradientDrawable().also {
+    this.setTabIndicatorFullWidth(false)
+    this.setSelectedTabIndicator(GradientDrawable().also {
       it.setColor(Color.WHITE)
       it.setSize(-1, 2.dpi)
     })
-    setBackgroundColor(Color.TRANSPARENT)
+    this.setBackgroundColor(Color.TRANSPARENT)
   }
   private val divider = View(context).apply {
     this.id = R.id.divider
@@ -237,7 +237,7 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
   }
 
   internal fun canPage(y: Float, dx: Float): Boolean {
-    val direction = if (0f < dx) -1 else 1
+    val direction = if (0f < dx) { -1 } else { 1 }
     return when {
       y >= column.top + pager.top  -> pager.canScrollHorizontally(direction)
       y >= column.top + tabBar.top -> tabBar.canScrollHorizontally(direction)

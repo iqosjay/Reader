@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.ViewOutlineProvider
 import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -64,7 +65,7 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
   }
   val selectionArea = FrameLayout(context).apply {
     this.id = R.id.selection_area
-    addView(selectionToolbar, WRAP_CONTENT, WRAP_CONTENT)
+    this.addView(selectionToolbar, WRAP_CONTENT, WRAP_CONTENT)
   }
 
   val back = backButton(R.id.back)
@@ -79,6 +80,7 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
     sheet.isClickable = true
     sheet.visibility = INVISIBLE
     sheet.elevation = 4.dpf
+    sheet.outlineProvider = ViewOutlineProvider.BOUNDS
     val row = context.readingRow(back, title, bookmark, more)
     row.setPaddingRelative(4.dpi, 0, 4.dpi, 0)
     sheet.addView(row, LayoutParams(MATCH_PARENT, 56.dpi))
@@ -107,7 +109,7 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
     this.maxLines = 2
     this.ellipsize = TextUtils.TruncateAt.END
     this.layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
-    setText(R.string.follow_system)
+    this.setText(R.string.follow_system)
   }
   val eyeCare = SwitchCompat(context).apply {
     this.id = R.id.eye_care
@@ -115,7 +117,7 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
     this.typeface = Typography.regular(context)
     this.textSize = 14f
     this.layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, 48.dpi)
-    setText(R.string.eye_care)
+    this.setText(R.string.eye_care)
   }
   val brightnessPanel = sheet(
     R.id.brightness_panel,
@@ -192,7 +194,7 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
   ).apply {
     this.id = R.id.stop_auto
     this.gravity = Gravity.CENTER
-    readingRipple()
+    this.readingRipple()
   }
   val speedPanel = sheet(
     R.id.speed_panel, context.readingRow(speed, scroll, cover), context.readingRow(slower, faster), stopAuto,
@@ -230,8 +232,8 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
   private fun renderBookmark(present: Boolean) {
     bookmark.let {
       it.isSelected = present
-      it.contentDescription = context.getString(if (present) R.string.remove_bookmark else R.string.add_bookmark)
-      it.setText(if (present) R.string.icon_bookmark_filled else R.string.icon_bookmark)
+      it.contentDescription = context.getString(if (present) { R.string.remove_bookmark } else { R.string.add_bookmark })
+      it.setText(if (present) { R.string.icon_bookmark_filled } else { R.string.icon_bookmark })
       TooltipCompat.setTooltipText(it, it.contentDescription)
     }
   }

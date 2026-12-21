@@ -6,17 +6,19 @@ import android.animation.ValueAnimator
 import android.content.DialogInterface
 import android.os.SystemClock
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.MenuItem
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.widget.CompoundButton
+import android.widget.EditText
 import android.widget.RadioButton
 import android.widget.TextView
 import androidx.annotation.ColorInt
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.PopupMenu
-import androidx.appcompat.widget.Toolbar
+import androidx.core.graphics.ColorUtils
 import com.roy.android.reader.common.R
 import java.util.Locale
 import java.util.WeakHashMap
@@ -24,6 +26,7 @@ import kotlin.math.abs
 
 object ViewUtils {
   const val CLICK_INTERVAL = 200L
+  private const val REVEAL_ALPHA = 51 // 20% of 255
   private const val DEFAULT_DURATION = 600L
   private const val DEFAULT_STYLE_ANIMATION_DURATION = 180L
 
@@ -32,6 +35,15 @@ object ViewUtils {
   private val textColorAnimators = WeakHashMap<TextView, ValueAnimator>()
   private val highlightBlinkAnimators = WeakHashMap<View, ValueAnimator>()
   private val numberTextStyles = WeakHashMap<TextView, TextStyle>()
+
+  @ColorInt
+  fun revealTint(@ColorInt color: Int) = ColorUtils.setAlphaComponent(color, REVEAL_ALPHA)
+
+  fun EditText.centerInputText(verticalPadding: Int = (paddingTop + paddingBottom) / 2) {
+    gravity = Gravity.START or Gravity.CENTER_VERTICAL
+    includeFontPadding = false
+    setPaddingRelative(paddingStart, verticalPadding, paddingEnd, verticalPadding)
+  }
 
   fun TextView.setNumberText(text: String, duration: Long = DEFAULT_DURATION) {
     this.setNumberText(text, "", "", duration)
@@ -61,13 +73,17 @@ object ViewUtils {
       duration,
       onAnimationStart = {
         numberTextStyles[textView] = originalStyle
-        textView.setTextColorAnimated(animatingTextColor)
-        textView.setTextSizeAnimated(animatingTextSizePx)
+        textView.let {
+          it.setTextColorAnimated(animatingTextColor)
+          it.setTextSizeAnimated(animatingTextSizePx)
+        }
       },
       onAnimationFinish = {
         val targetStyle = numberTextStyles[textView] ?: originalStyle
-        textView.setTextColorAnimated(targetStyle.textColor)
-        textView.setTextSizeAnimated(targetStyle.textSizePx)
+        textView.let {
+          it.setTextColorAnimated(targetStyle.textColor)
+          it.setTextSizeAnimated(targetStyle.textSizePx)
+        }
       }
     )
   }
@@ -143,13 +159,13 @@ object ViewUtils {
     }
 
     val colors = IntArray(times * 2 + 1) { index ->
-      if (0 == index % 2) colorBeg else colorEnd
+      if (0 == index % 2) { colorBeg } else { colorEnd }
     }
     ValueAnimator.ofArgb(*colors).apply {
       this.duration = duration
       this.interpolator = AccelerateDecelerateInterpolator()
       this.addUpdateListener { animator ->
-        setBackgroundColor(animator.animatedValue as Int)
+        this@highlightBlink.setBackgroundColor(animator.animatedValue as Int)
       }
       this.addListener(object : AnimatorListenerAdapter() {
         override fun onAnimationEnd(animation: Animator) {
@@ -183,15 +199,6 @@ object ViewUtils {
   fun View.clearClickAction() {
     setTag(R.id.item_click_interval, null)
     setOnClickListener(null)
-  }
-
-  fun Toolbar.setNavigationClickAction(callback: View.OnClickListener) {
-    setNavigationOnClickListener(clickListener(ClickInterval(CLICK_INTERVAL), callback))
-  }
-
-  fun Toolbar.setMenuClickAction(callback: (MenuItem) -> Boolean) {
-    val action = menuAction(callback)
-    setOnMenuItemClickListener { action(it) }
   }
 
   fun PopupMenu.setMenuClickAction(callback: (MenuItem) -> Boolean) {
@@ -277,7 +284,7 @@ object ViewUtils {
         private var canceled = false
 
         override fun onAnimationCancel(animation: Animator) {
-          canceled = true
+          this.canceled = true
         }
 
         override fun onAnimationEnd(animation: Animator) {
@@ -310,7 +317,7 @@ object ViewUtils {
 
   private fun String.fractionDigits(): Int {
     val pointIndex = indexOf('.')
-    return if (0 <= pointIndex) length - pointIndex - 1 else 0
+    return if (0 <= pointIndex) { length - pointIndex - 1 } else { 0 }
   }
 
   private fun Float.formatNumber(fractionDigits: Int): String {

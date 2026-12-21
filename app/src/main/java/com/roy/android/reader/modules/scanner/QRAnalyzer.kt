@@ -12,7 +12,7 @@ import com.google.zxing.common.HybridBinarizer
 
 internal class QRAnalyzer(private val onDecoded: (String) -> Unit) : ImageAnalysis.Analyzer {
   private val reader = MultiFormatReader().apply {
-    setHints(
+    this.setHints(
       mapOf(
         DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
         DecodeHintType.ALSO_INVERTED to true

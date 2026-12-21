@@ -77,10 +77,12 @@ internal class ReadingPanels(
 
   init {
     views.run {
-      reader.setClickAction { presenter.tap() }
-      reader.onAutoEnd = presenter::stopAuto
-      reader.onPaperChanged = {
-        surfaces.forEach { (it.background as? PanelPaperDrawable)?.invalidateSelf() }
+      reader.let { pageView ->
+        pageView.setClickAction { presenter.tap() }
+        pageView.onAutoEnd = presenter::stopAuto
+        pageView.onPaperChanged = {
+          surfaces.forEach { (it.background as? PanelPaperDrawable)?.invalidateSelf() }
+        }
       }
       outside.setClickAction { presenter.tap() }
       back.setClickAction { closeBook() }
@@ -116,7 +118,7 @@ internal class ReadingPanels(
       })
       dimmer.setClickAction { adjustLight(-1) }
       brighter.setClickAction { adjustLight(1) }
-      systemLight.setClickAction { presenter.setBrightness(if (systemLight.isChecked) -1 else lightPercent()) }
+      systemLight.setClickAction { presenter.setBrightness(if (systemLight.isChecked) { -1 } else { lightPercent() }) }
       eyeCare.setClickAction { presenter.setEyeCare(eyeCare.isChecked) }
       scroll.setClickAction { presenter.switchMode(AutoMode.SCROLL) }
       cover.setClickAction { presenter.switchMode(AutoMode.COVER) }
@@ -170,7 +172,7 @@ internal class ReadingPanels(
   private fun dots() {
     val scheme = colors ?: return
     listOf(views.firstDot, views.secondDot).forEachIndexed { index, view ->
-      view.round(if (presenter.settingsPage == index) scheme.ink else scheme.muted, 4)
+      view.round(if (presenter.settingsPage == index) { scheme.ink } else { scheme.muted }, 4)
     }
   }
 
@@ -184,7 +186,7 @@ internal class ReadingPanels(
   fun render(o: Options, style: ReadingStyle) {
     val accent = Palette.readable(o.palette(host).action, style.paper)
     val scheme = SheetColors(style.paper, style.ink, accent)
-    val initialPage = if (null == colors) presenter.settingsPage else null
+    val initialPage = if (null == colors) { presenter.settingsPage } else { null }
     val textured = null != style.texture && style.texture == ReadingPaper.PARCHMENT.texture
     val tinted = textured && o.flag(PreferenceKeys.EYE_CARE)
     if (colors != scheme || useParchment != textured || warmPaper != tinted) {
@@ -205,14 +207,18 @@ internal class ReadingPanels(
     theme.render(o, scheme)
     views.run {
       val dark = o.flag(PreferenceKeys.READING_NIGHT)
-      nightIcon.setText(if (dark) R.string.icon_light else R.string.icon_night)
-      nightLabel.setText(if (dark) R.string.reader_day else R.string.reader_night)
-      night.isEnabled = !style.eink
-      night.alpha = if (style.eink) .48f else 1f
+      nightIcon.setText(if (dark) { R.string.icon_light } else { R.string.icon_night })
+      nightLabel.setText(if (dark) { R.string.reader_day } else { R.string.reader_night })
+      night.let {
+        it.isEnabled = !style.eink
+        it.alpha = if (style.eink) { .48f } else { 1f }
+      }
       warm.isVisible = null != style.texture && o.flag(PreferenceKeys.EYE_CARE)
       systemLight.isChecked = 0 > o.setting(PreferenceKeys.BRIGHTNESS)
-      eyeCare.isChecked = o.flag(PreferenceKeys.EYE_CARE)
-      eyeCare.isEnabled = !style.eink && !dark
+      eyeCare.let {
+        it.isChecked = o.flag(PreferenceKeys.EYE_CARE)
+        it.isEnabled = !style.eink && !dark
+      }
       if (!brightness.isPressed) {
         brightness.progress = lightPercent() / 5 - 1
       }
@@ -223,10 +229,12 @@ internal class ReadingPanels(
       }
       slower.isEnabled = 120 > interval
       faster.isEnabled = 5 < interval
-      scheme.paint(slower)
-      scheme.paint(faster)
-      scheme.paint(scroll, AutoMode.SCROLL == o.autoMode(), scheme.paper)
-      scheme.paint(cover, AutoMode.COVER == o.autoMode(), scheme.paper)
+      scheme.let {
+        it.paint(slower)
+        it.paint(faster)
+        it.paint(scroll, AutoMode.SCROLL == o.autoMode(), it.paper)
+        it.paint(cover, AutoMode.COVER == o.autoMode(), it.paper)
+      }
     }
   }
 
@@ -241,7 +249,11 @@ internal class ReadingPanels(
     }
     views.run {
       surfaces.forEach {
-        it.background = if (useParchment) PanelPaperDrawable(reader, it, scheme.paper, warmPaper) else ColorDrawable(scheme.paper)
+        it.background = if (useParchment) {
+          PanelPaperDrawable(reader, it, scheme.paper, warmPaper)
+        } else {
+          ColorDrawable(scheme.paper)
+        }
         tint(it)
       }
       val active = ColorStateList.valueOf(scheme.accent)
@@ -262,10 +274,12 @@ internal class ReadingPanels(
   }
 
   fun release() {
-    views.reader.onPaperChanged = null
-    views.pages.let {
-      it.unregisterOnPageChangeCallback(selection)
-      it.adapter = null
+    views.let { panel ->
+      panel.reader.onPaperChanged = null
+      panel.pages.let {
+        it.unregisterOnPageChangeCallback(selection)
+        it.adapter = null
+      }
     }
     spacing.release()
     theme.release()

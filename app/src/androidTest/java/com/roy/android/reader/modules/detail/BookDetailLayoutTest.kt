@@ -24,7 +24,7 @@ class BookDetailLayoutTest {
           val base = instrumentation.targetContext
           val config = Configuration(base.resources.configuration).apply {
             this.fontScale = scale
-            setLocale(locale)
+            this.setLocale(locale)
           }
           val context = ContextThemeWrapper(base.createConfigurationContext(config), R.style.Theme_Reader)
           BookDetailRowView(context).run {

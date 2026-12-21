@@ -10,7 +10,7 @@ internal class BookmarkIndex(positions: List<Position>) {
   fun first(chapter: Int, start: Int, end: Int): Int? {
     val offsets = chapters[chapter] ?: return null
     val index = offsets.binarySearch(start)
-    val next = if (0 > index) -index - 1 else index
+    val next = if (0 > index) { -index - 1 } else { index }
     return offsets.getOrNull(next)?.takeIf { it < end }
   }
 }

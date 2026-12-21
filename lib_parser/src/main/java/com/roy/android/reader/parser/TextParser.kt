@@ -16,10 +16,11 @@ internal fun detect(sample: ByteArray): String {
       0xfeff -> return TextEncoding.UTF_16BE
     }
   }
-  val detector = UniversalDetector(null)
-  detector.handleData(sample, 0, sample.size)
-  detector.dataEnd()
-  val guessed = detector.detectedCharset.orEmpty().uppercase()
+  val guessed = UniversalDetector(null).let {
+    it.handleData(sample, 0, sample.size)
+    it.dataEnd()
+    it.detectedCharset.orEmpty().uppercase()
+  }
   if (guessed.startsWith(TextEncoding.UTF_16)) {
     return guessed
   }
@@ -41,7 +42,7 @@ internal suspend fun parseText(source: File, writer: BookWriter, name: String, e
     data.copyOf(input.read(data).coerceAtLeast(0))
   }
   val charset = Charset.forName(encoding.ifBlank { detect(sample) })
-  val matcher = if (pattern.isBlank()) heading else Regex(pattern)
+  val matcher = if (pattern.isBlank()) { heading } else { Regex(pattern) }
   val prefix = String(sample, charset).removePrefix("\uFEFF").take(3000)
   if (prefix.contains('\u0000')) {
     throw ParseFailure(R.string.parse_encoding)

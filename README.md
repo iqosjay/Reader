@@ -1,12 +1,19 @@
 # Reader
 
-Reader 是一款 Android 离线小说阅读器，支持 **TXT 和无 DRM 的 EPUB**。可以从手机导入文件，也可以让电脑浏览器通过局域网传书。书籍、阅读进度和笔记保存在设备上，导入后即可离线阅读。
+Reader 是一款 Android 离线小说阅读器，支持 **TXT 和无 DRM 的 EPUB**。可以从手机导入文件，用电脑浏览器在局域网内传书，或让两台手机通过临时热点直接传书。书籍、阅读进度和笔记保存在设备上，导入后即可离线阅读。
 
-**[下载 Reader 1.0.0（APK）](./app_1.0.0.apk?raw=true)** · Release · 15.85 MiB · Android 7.0（API 24）及以上
+**[下载 Reader 2.0.0（APK）](./app_2.0.0.apk?raw=true)** · Release · 15.94 MiB · Android 7.0（API 24）及以上
 
-`versionName` 为 `1.0.0`，`versionCode` 为 `1`。安装包使用公开测试密钥签名。请从本仓库下载，更新前建议备份书籍和笔记。
+`versionName` 为 `2.0.0`，`versionCode` 为 `2`。安装包使用公开测试密钥签名。请从本仓库下载，更新前建议备份书籍和笔记。若升级后桌面上的旧图标无法打开 Reader，请从应用列表重新添加图标。
 
 [导入第一本书](#从书架开始) · [Wi-Fi 传书](#wi-fi-传书) · [阅读操作](#阅读与自动翻页) · [从源码构建](#从源码构建) · [工程结构](#工程结构)
+
+## 2.0.0 更新
+
+- 两台手机可以通过临时热点扫码传书，无需路由器。电脑仍可通过浏览器传书。
+- 批量导入时可以查看正在复制的文件和导入进度，也可以中途取消。
+- 书架新增侧边菜单，常用功能可直接打开。搜索框展开时覆盖整个顶部栏，左侧菜单图标变为返回箭头。
+- 选择主题时，新配色从点击的色块向全屏展开，可同时看到列表和顶部栏的变化。
 
 ## 功能一览
 
@@ -19,7 +26,7 @@ Reader 是一款 Android 离线小说阅读器，支持 **TXT 和无 DRM 的 EPU
 | 标注与记录 | 全文搜索、书签、划线、笔记、阅读统计和本地备份 |
 | 界面 | 256 种主题色、深浅模式、自定义字体和纸张、电子墨水屏模式 |
 
-界面支持简体中文、繁体中文、英文和日语。默认跟随系统，未匹配到支持的语言时使用简体中文。点书架右上角的三点菜单，选择「设置 → 语言」可手动切换。
+界面支持简体中文、繁体中文、英文和日语。默认跟随系统，未匹配到支持的语言时使用简体中文。打开书架左上角的侧边菜单，选择「设置 → 语言」可手动切换。
 
 ## 从书架开始
 
@@ -33,6 +40,25 @@ Reader 是一款 Android 离线小说阅读器，支持 **TXT 和无 DRM 的 EPU
 
 ## Wi-Fi 传书
 
+从书架侧边菜单或「＋ → 本机导入」进入「Wi-Fi 传书」。手机直传会建立临时热点，浏览器传书使用现有局域网。切换方式前请先停止当前传输。
+
+在 Android 17（API 37）及以上，两种传书方式都会请求本地网络权限。使用手机直传时，Reader 在 Android 13 及以上会请求附近 Wi-Fi 设备权限，在更早的系统上会请求位置权限。
+
+### 手机直传（TCP）
+
+两台手机都需要安装 Reader 2.0.0 或更高版本，无需提前连接同一个 Wi-Fi。
+
+1. 在发送端（Android 8.0 及以上）点「发送书籍」，按书名或作者选择一本书。按系统提示授权后，Reader 会申请仅供本地通信的临时热点，显示有效期为 2 分钟的一次性二维码。
+2. 打开接收端的 Wi-Fi，点「扫码接收」扫描二维码。若系统弹出连接请求，请确认连接。二维码包含热点凭据，请只向接收方展示。
+3. 保持双方传书页打开。发送端显示「对方已接收文件」后，接收端还会校验原文件、去重并导入书架。导入结果以接收端为准。
+4. 可点「取消」中断传输。离开传书页或应用进入后台也会停止直传。传输结束或取消时，Reader 会释放热点和连接请求。断开后请重新选择书籍并扫码。
+
+Android 7–9 的接收端仅支持未保存过的 WPA2 热点，连接时可能暂时断开原来的 Wi-Fi。部分机型要求打开定位服务。若系统不支持本地热点或无法识别热点地址，请改用浏览器传书。
+
+直传使用 TCP 和 Android 平台提供的 AES-GCM，单次发送一本不超过 512 MiB 的 TXT 或 EPUB 原文件。阅读进度、笔记、自定义封面等本机数据不随文件发送。
+
+### 浏览器传书（HTTP）
+
 1. 让手机和电脑连接同一个可信局域网。在手机上点「＋ → 本机导入 → Wi-Fi 传书」，开启服务。
 2. 在电脑浏览器中打开手机上显示的地址。用 Reader 的「扫一扫」扫描网页二维码，也可以从相册选择二维码图片。二维码有效期为 2 分钟，只能使用一次。
 3. 在浏览器中选择 TXT 或 EPUB 并发送。传输期间请保持手机传书页打开。每次只授权一个浏览器标签页，换用其他标签页时须重新扫码。
@@ -40,16 +66,17 @@ Reader 是一款 Android 离线小说阅读器，支持 **TXT 和无 DRM 的 EPU
 
 开启 VPN 时，Reader 会选择手机 Wi-Fi 网络的局域网地址。Wi-Fi 断开或该地址失效时，传书服务会停止。重新开启服务后，请使用页面显示的新地址和端口。
 
-传书使用明文 HTTP，单个文件上限为 512 MiB。新打开的传书网页使用应用当前语言。
+浏览器传书使用明文 HTTP，单个文件上限为 512 MiB。新打开的传书网页使用应用当前语言。
 
 ## 书架与主题
 
+- 点书架左上角的三横线，或从屏幕左边缘向右滑，打开侧边菜单。点「今日阅读」查看统计，点「书架藏书」回到书架顶部。菜单还提供应用主题、阅读设置、Wi-Fi 传书、已移出书架、设置、关于和开源许可的快捷入口。
 - 在主书架拖动书籍右侧的手柄，松手后自动保存为「手动排序」。切换到其他排序方式后，可在排序菜单中选回「手动排序」。阅读历史始终按最近阅读时间排列。
 - 向上滑动书架时，右下角的「＋」会隐藏。向下滑动即可重新显示。
 - 长按书籍进入批量管理，可以分组、移出书架或删除应用内副本。
 - 在书籍详情页点「修改书名和作者」，可在同一个弹窗中编辑并保存两项信息。书名必填，作者留空时显示「未知作者」。
-- 点搜索图标，搜索框会从点击处以强调色展开，再渐变回主题主色。输入书名或作者即可筛选书籍。点右侧的 × 可清空输入，输入为空时再点即可退出搜索。
-- 在「设置 → 应用主题」的四列色板中点选一种主题色，强调色会随主题色和深浅模式自动调整。右上角菜单可切换深浅模式或恢复默认的白色主题。
+- 点搜索图标，搜索框从点击处展开，背景在主色上叠加 20% 的强调色，再渐变回主色。输入书名或作者即可筛选书籍。点右侧的 × 清空输入，输入为空时再点一次退出搜索。点左侧返回箭头可直接退出搜索。
+- 在「设置 → 应用主题」的四列色板中点选一种主题色，新配色会从触点扩展到整个页面，覆盖顶部栏后完成切换。强调色会随主题色和深浅模式自动调整。右上角菜单可切换深浅模式或恢复默认的白色主题。
 
 ## 阅读与自动翻页
 
@@ -71,7 +98,7 @@ Reader 是一款 Android 离线小说阅读器，支持 **TXT 和无 DRM 的 EPU
 
 ## 文件和数据
 
-导入会复制文件，原文件可以移走。内容相同的文件按 SHA-256 去重。移出书架后仍可在设置中找回。删除应用内副本会同时删除这本书的标注。
+选完本地文件返回后，导入面板会显示文件名、复制进度和目录生成状态。可以随时取消，已经导入的书籍会保留。导入会复制文件，原文件可以移走。内容相同的文件按 SHA-256 去重。移出书架后仍可在设置中找回。删除应用内副本会同时删除这本书的标注。
 
 备份是未加密的 ZIP 文件，包含书籍原文、用户封面、笔记、统计、字体、纸张和配置。请妥善保存。恢复时按书籍摘要合并，逐本处理，取消后已经恢复的内容会保留。重新选择 TXT 编码或章节规则会重置进度，标注位置也可能发生变化。
 
@@ -96,14 +123,14 @@ Set-Location Reader
 | Release APK | `app/build/outputs/apk/release/app-release.apk` |
 | Release 混淆映射 | `app/build/outputs/mapping/release/mapping.txt` |
 
-仓库根目录的 `app_1.0.0.apk` 是供下载的 Release 包。更新下载包时，在构建成功后执行以下命令，并同步更新文首的下载链接、大小和下方的校验值。
+仓库根目录的 `app_2.0.0.apk` 是供下载的 Release 包。更新下载包时，在构建成功后执行以下命令，并同步更新文首的下载链接、大小和下方的校验值。
 
 ```powershell
-Copy-Item -LiteralPath .\app\build\outputs\apk\release\app-release.apk -Destination .\app_1.0.0.apk
-Get-FileHash -LiteralPath .\app_1.0.0.apk -Algorithm SHA256
+Copy-Item -LiteralPath .\app\build\outputs\apk\release\app-release.apk -Destination .\app_2.0.0.apk
+Get-FileHash -LiteralPath .\app_2.0.0.apk -Algorithm SHA256
 ```
 
-当前下载包的 SHA-256 为 `11BA07AAD2607BF67AE9A5F7A9B7216770E4DDC4A32E65280C9FCEB87F0BFC58`。
+当前下载包的 SHA-256 为 `C9D75EE3189CC989913536CD0CA80769B09C6055C22FCABFC59D9E7BBAB892D9`。
 
 Release 启用 R8 代码优化、混淆和资源缩减。排查崩溃时，请使用对应版本的 `mapping.txt` 还原堆栈。
 
@@ -118,7 +145,7 @@ Reader 使用 Kotlin、Java 和 Android 原生 View，界面遵循 Material Desi
 | 模块 | 负责内容 |
 | --- | --- |
 | app | App、LauncherActivity、虚拟页面基类 BaseActivity、业务页面、书库、偏好、备份、朗读、传书、桌面组件 |
-| lib_common | Actionbar、RecyclerListView、EmptyView、基础适配器、MyLogger、SQLite JNI、基于 epoll 的传书服务 |
+| lib_common | Actionbar、RecyclerListView、EmptyView、基础适配器、MyLogger、SQLite JNI、基于 epoll 的 HTTP 传书和手机 TCP 直传 |
 | [lib_ktv](lib_ktv/README.md) | VirtualActivity、页面栈、生命周期、页面转场和共享元素 |
 | lib_parser | TXT 和 EPUB 解析、原始章节与内部分段的索引、按需读取 |
 | lib_reader | 排版、正文绘制、翻页、手势、简繁字形转换 |
@@ -126,15 +153,15 @@ Reader 使用 Kotlin、Java 和 Android 原生 View，界面遵循 Material Desi
 
 [LauncherActivity](app/src/main/java/com/roy/android/reader/modules/main/LauncherActivity.kt) 是唯一的 Android Activity，负责接收外部文件、桌面组件和朗读通知的请求。它通过 `ActivityLayout` 承载页面，书架 `MainActivity` 是栈底页面。
 
-[VirtualActivity](lib_ktv/src/main/java/lib/roy/ktv/base/VirtualActivity.kt) 无泛型，管理页面生命周期和导航。业务页继承 [BaseActivity](app/src/main/java/com/roy/android/reader/base/BaseActivity.kt) 并实现视图接口，在 `onCreate()` 里通过 `setContentView()` 设置内容。列表页复用 `ListContentView`。每个栈项独立管理一个 [Presenter](app/src/main/java/com/roy/android/reader/base/BasePresenter.kt)，旋转屏幕时保留 Presenter，重建页面和视图。
+[VirtualActivity](lib_ktv/src/main/java/lib/roy/android/ktv/base/VirtualActivity.kt) 无泛型，管理页面生命周期和导航。`lib_ktv` 的命名空间为 `lib.roy.android.ktv`。业务页继承 [BaseActivity](app/src/main/java/com/roy/android/reader/base/BaseActivity.kt) 并实现视图接口，在 `onCreate()` 里通过 `setContentView()` 设置内容。列表页复用 `ListContentView`。普通页面共享由 [ActionbarHost](app/src/main/java/com/roy/android/reader/modules/main/ActionbarHost.kt) 管理的一个 `Actionbar`，每个页面独立保存标题、操作和搜索状态。阅读页保留全屏控件和章节抽屉。每个栈项独立管理一个 [Presenter](app/src/main/java/com/roy/android/reader/base/BasePresenter.kt)，旋转屏幕时保留 Presenter，重建页面和视图。
 
 页面通过 `presentActivity(SettingsActivity())` 直接打开新实例。宿主重建时，[ReaderRoutes](app/src/main/java/com/roy/android/reader/modules/main/ReaderRoutes.kt) 根据稳定的页面标识和参数重新创建页面。全文搜索通过页面栈回传阅读位置，文件选择和权限请求由宿主的 Activity Result API 处理。
 
-`App.onCreate` 统一加载 `libreader.so`。新增的 C 或 C++ 文件加入 [CMakeLists.txt](lib_common/src/main/cpp/CMakeLists.txt) 中的 `reader` 目标。SQLiteDatabase、SQLiteStatement、SQLiteCursor、TransferServer 和 MyLogger 各自声明 JNI 方法，相关混淆规则在 [consumer-rules.pro](lib_common/consumer-rules.pro) 中维护。
+`App.onCreate` 统一加载 `libreader.so`。新增的 C 或 C++ 文件加入 [CMakeLists.txt](lib_common/src/main/cpp/CMakeLists.txt) 中的 `reader` 目标。SQLiteDatabase、SQLiteStatement、SQLiteCursor、TransferServer、DirectTransfer 和 MyLogger 各自声明 JNI 方法，桥接文件统一放在 [cpp 根目录](lib_common/src/main/cpp)，使用 `jni_xxx.h` 和 `jni_xxx.cpp` 命名。相关混淆规则在 [consumer-rules.pro](lib_common/consumer-rules.pro) 中维护。
 
 Java 和 Kotlin 通过 [MyLogger](lib_common/src/main/java/com/roy/android/reader/common/util/MyLogger.java) 输出日志，与 C++ 共用 CMake 的 `LOGCAT_ENABLED` 开关。`App` 加载原生库后读取一次开关。Debug 默认开启，传入 CMake 参数 `-DLOGCAT_ENABLED=OFF` 可关闭。Release 始终关闭这套日志输出。
 
-点书架右上角的三点菜单，选择「关于」查看当前版本。点作者邮箱可打开邮件应用并填好收件人，点 GitHub 地址可在浏览器中查看项目。进入「开源许可」后可按组件查看许可证名称和全文。SQLite 的版本、来源与校验信息见 [SOURCE.md](lib_common/src/main/cpp/third_party/sqlite/SOURCE.md)。
+打开书架侧边菜单，选择「关于」查看当前版本。点作者邮箱可打开邮件应用并填好收件人，点 GitHub 地址可在浏览器中查看项目。进入「开源许可」后可按组件查看许可证名称和全文。SQLite 的版本、来源与校验信息见 [SOURCE.md](lib_common/src/main/cpp/third_party/sqlite/SOURCE.md)。
 
 ## 验收清单
 
@@ -143,13 +170,14 @@ Java 和 Kotlin 通过 [MyLogger](lib_common/src/main/java/com/roy/android/reade
 
 - 检查搜索框展开后是否渐变回主色，旋转屏幕后是否保留关键词。测试加号菜单展开和收起，以及列表与详情页之间的封面共享元素动画。
 - 在详情页修改书名和作者，确认书架列表和「最近阅读」卡片同步更新。检查长作者名是否单行省略、空书名是否有提示。
-- 切换应用语言和配色，检查重启后保留设置、四种语言下的显示，以及电子墨水屏模式下的动画降级。
+- 切换应用语言和配色，检查重启后保留设置、四种语言下的显示，以及电子墨水屏模式下的动画降级。在主题列表中滚动后点选色块，检查顶部栏和勾选标记随圆形揭露同步更新，中途返回时不保存新配色。
 - 在飞行模式下，分别导入 UTF-8、UTF-16、GB18030、Big5、无分章长文、100 MB 以上 TXT 和含图片及内部跳转的 EPUB。检查章节顺序、重复文件、无效文件、存储不足和中途取消。
 - 在长章节的后半段添加书签，检查详情页目录和阅读抽屉是否选中同一章。切换上下章后，从书签返回并核对正文位置。
 - 分别检查仿真、覆盖、平移、弧面、连续滚动和无动画模式。验证跨章、拖动撤销、横屏双页、自动翻页和音量键翻页。切换羊皮纸，检查状态栏和导航栏区域的纸纹与翻页阴影是否连续。
 - 检查不同系统字号下的 A+ 和 A− 对齐。测试两页设置的滑动、目录抽屉开关、标签滑动、章节定位和长按标注。切换亮色、暗色、自定义纸张和护眼模式，检查状态栏图标及正文位置。
 - 分别开启覆盖和滚屏，检查暂停、调速、切后台、恢复、跨短章节和书末停止。确认退出后恢复原来的手动翻页模式和音量键行为。
 - 更改字号、旋转、切换主题和系统回收进程后，确认恢复到相同文本附近。尝试在导入、翻页和朗读过程中反复打开和退出页面。
+- 用两台未连接同一网络的手机测试热点直传，检查拒绝连接、取消、超时、重复文件、导入结果和热点释放。单独验证浏览器在同一局域网内仍可传书。
 - 验证搜索、笔记、书签、阅读统计、桌面组件和备份恢复。检查语音包缺失、通知权限拒绝、局域网权限拒绝和离开传书页后端口关闭。
 - 以实际设备检查画面、无障碍字号、内存占用和帧耗时。电子墨水屏模式提供高对比度和减动画效果，未使用特定厂商的刷屏接口。
 

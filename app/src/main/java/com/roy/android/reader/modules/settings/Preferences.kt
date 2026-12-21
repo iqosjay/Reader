@@ -71,7 +71,7 @@ data class Setting(
 ) {
   fun display(context: Context, number: Int): String {
     val choice = labels.getOrNull(values.indexOf(number)) ?: 0
-    return if (0 == choice) context.getString(unit, number) else context.getString(choice)
+    return if (0 == choice) { context.getString(unit, number) } else { context.getString(choice) }
   }
 
   fun choices(context: Context) = values.map { display(context, it) }
@@ -137,7 +137,7 @@ fun Options.setting(key: String): Int {
 }
 
 internal val Options.turnMode: Mode
-  get() = if (flag(PreferenceKeys.E_INK)) Mode.INSTANT else Mode.entries[setting(PreferenceKeys.TURN_MODE)]
+  get() = if (flag(PreferenceKeys.E_INK)) { Mode.INSTANT } else { Mode.entries[setting(PreferenceKeys.TURN_MODE)] }
 
 fun Options.rows(context: Context, vararg keys: String): List<Row> = keys.map { key ->
   val spec = settings[key]
@@ -146,7 +146,7 @@ fun Options.rows(context: Context, vararg keys: String): List<Row> = keys.map { 
   } else {
     val (label, default) = flags.getValue(key)
     val active = flag(key, default)
-    Row(key, context.getString(label), context.getString(if (active) R.string.enabled else R.string.disabled), checked = active)
+    Row(key, context.getString(label), context.getString(if (active) { R.string.enabled } else { R.string.disabled }), checked = active)
   }
 }
 
@@ -158,7 +158,7 @@ fun Options.readingRows(context: Context): List<Row> = buildList {
   ))
 
   add(Row(SettingsRowKeys.TYPE_HEADER, context.getString(R.string.typography)))
-  val font = if (text(PreferenceKeys.FONT).isNotBlank()) R.string.imported else R.string.system_font
+  val font = if (text(PreferenceKeys.FONT).isNotBlank()) { R.string.imported } else { R.string.system_font }
   add(Row(PreferenceKeys.FONT, context.getString(R.string.local_font), context.getString(font)))
   addAll(rows(
     context, PreferenceKeys.FONT_SIZE, PreferenceKeys.TITLE_SIZE, PreferenceKeys.LETTER_SPACING, PreferenceKeys.LINE_SPACING,
@@ -193,7 +193,7 @@ fun Repository.readingStyle(o: Options): ReadingStyle {
   // Textured pages receive the tint over the image in the reading view.
   val warm = !eink && !dark && null == image && o.flag(PreferenceKeys.EYE_CARE)
   val foreground = o.inkColor
-  val paper = if (warm) ColorUtils.compositeColors(EYE_CARE_TINT, background) else background
+  val paper = if (warm) { ColorUtils.compositeColors(EYE_CARE_TINT, background) } else { background }
   val ink = when {
     eink || dark -> Palette.contrast(paper)
     warm         -> Palette.readable(ColorUtils.compositeColors(EYE_CARE_TINT, foreground), paper)
@@ -218,7 +218,7 @@ fun Repository.readingStyle(o: Options): ReadingStyle {
     bottom = o.setting(PreferenceKeys.BOTTOM_MARGIN),
     justify = o.flag(PreferenceKeys.JUSTIFY, true),
     spread = o.flag(PreferenceKeys.SPREAD, true),
-    duration = if (eink) 0 else o.setting(PreferenceKeys.TURN_DURATION),
+    duration = if (eink) { 0 } else { o.setting(PreferenceKeys.TURN_DURATION) },
     conversion = o.setting(PreferenceKeys.CONVERSION),
     rules = o.text(PreferenceKeys.RULES)
   )

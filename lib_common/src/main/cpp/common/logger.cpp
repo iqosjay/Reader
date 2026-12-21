@@ -8,6 +8,7 @@ namespace roy {
 
 #if defined(LOGCAT_ENABLED)
 namespace {
+
 constexpr char kLogTag[] = "Reader";
 
 constexpr int priority(log_level level) {
@@ -33,6 +34,7 @@ constexpr int priority(log_level level) {
   }
   return ANDROID_LOG_INFO;
 }
+
 } // namespace
 #endif
 
@@ -42,24 +44,24 @@ logger::~logger() = default;
 
 void logger::print_logcat() const {
 #if defined(LOGCAT_ENABLED)
-  __android_log_write(priority(level_), kLogTag, ss_.str().c_str());
+  __android_log_write(priority(level_), kLogTag, stream_.str().c_str());
 #endif
 }
 
 #if defined(LOGCAT_ENABLED)
 
 logger& logger::operator<<(int8_t n) {
-  ss_ << static_cast<int32_t>(n);
+  stream_ << static_cast<int32_t>(n);
   return *this;
 }
 
 logger& logger::operator<<(uint8_t n) {
-  ss_ << static_cast<uint32_t>(n);
+  stream_ << static_cast<uint32_t>(n);
   return *this;
 }
 
 logger& logger::operator<<(bool flag) {
-  ss_ << (flag ? "true" : "false");
+  stream_ << (flag ? "true" : "false");
   return *this;
 }
 

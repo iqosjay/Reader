@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-  namespace = "lib.roy.ktv"
+  namespace = "lib.roy.android.ktv"
   compileSdk = 37
 
   defaultConfig {

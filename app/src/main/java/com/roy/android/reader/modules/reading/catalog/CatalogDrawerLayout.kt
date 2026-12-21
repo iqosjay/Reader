@@ -46,7 +46,7 @@ class CatalogDrawerLayout(context: Context, attrs: AttributeSet?, style: Int) : 
       return super.onInterceptTouchEvent(event)
     }
     // E-ink readers should not repaint the drawer on every frame of a drag or a fling.
-    val distance = if (LAYOUT_DIRECTION_RTL == layoutDirection) dx else -dx
+    val distance = if (LAYOUT_DIRECTION_RTL == layoutDirection) { dx } else { -dx }
     return outside || (distance > slop && distance > abs(event.y - downY))
   }
 

@@ -21,7 +21,7 @@ data class ReadingControls(
     else         -> copy(panel = ReadingPanel.MENU)
   }
 
-  fun rest() = if (paused) this else tap()
+  fun rest() = if (paused) { this } else { tap() }
 
   fun back() = when (panel) {
     ReadingPanel.SPACING, ReadingPanel.THEME -> copy(panel = ReadingPanel.SETTINGS)
@@ -30,7 +30,7 @@ data class ReadingControls(
   }
 }
 
-internal fun Options.autoMode() = if (AutoMode.SCROLL.name == text(PreferenceKeys.AUTO_MODE)) AutoMode.SCROLL else AutoMode.COVER
+internal fun Options.autoMode() = if (AutoMode.SCROLL.name == text(PreferenceKeys.AUTO_MODE)) { AutoMode.SCROLL } else { AutoMode.COVER }
 
 internal fun Options.withPaper(index: Int) = change(PreferenceKeys.PAPER, index)
   .change(PreferenceKeys.READING_NIGHT, false)

@@ -1,12 +1,18 @@
 #include "http_request.h"
 
 #include <algorithm>
-#include <charconv>
 #include <cctype>
+#include <charconv>
+#include <cstddef>
 #include <unordered_map>
 
 namespace roy {
 namespace {
+
+constexpr size_t kSessionLength = 64;
+constexpr size_t kNameLimit = 2048;
+constexpr uint64_t kFileLimit = 512ULL * 1024 * 1024;
+constexpr std::string_view kLineTerminator = "\r\n";
 
 constexpr std::string_view kHomeRequest = "GET / HTTP/1.1";
 constexpr std::string_view kPairRequest = "POST /pair HTTP/1.1";
@@ -26,9 +32,9 @@ constexpr std::string_view kEpubSuffix = ".epub";
 constexpr std::string_view kTextSuffix = ".txt";
 
 std::string_view take_line(std::string_view& header) {
-  const auto end = header.find("\r\n");
+  const auto end = header.find(kLineTerminator);
   const auto line = header.substr(0, end);
-  header.remove_prefix(std::string_view::npos == end ? header.size() : end + 2);
+  header.remove_prefix(std::string_view::npos == end ? header.size() : end + kLineTerminator.size());
   return line;
 }
 
@@ -78,7 +84,7 @@ std::optional<http_request> http_request::parse(std::string_view header, std::st
   }
   if (route::kStatus == request.route_ || route::kUpload == request.route_) {
     const auto token = fields[kSessionHeader];
-    if (64 != token.size() || std::string_view::npos != token.find_first_not_of(kHexDigits)) {
+    if (kSessionLength != token.size() || std::string_view::npos != token.find_first_not_of(kHexDigits)) {
       return std::nullopt;
     }
     request.session_ = token;
@@ -86,7 +92,7 @@ std::optional<http_request> http_request::parse(std::string_view header, std::st
   if (route::kUpload == request.route_) {
     const auto size = fields[kLengthHeader];
     const auto name = fields[kFilenameHeader];
-    if (size.empty() || name.empty() || 2048 < name.size()) {
+    if (size.empty() || name.empty() || kNameLimit < name.size()) {
       return std::nullopt;
     }
     for (const unsigned char c : name) {
@@ -96,7 +102,7 @@ std::optional<http_request> http_request::parse(std::string_view header, std::st
     }
     const auto end = size.data() + size.size();
     const auto parsed = std::from_chars(size.data(), end, request.length_);
-    if (std::errc{} != parsed.ec || parsed.ptr != end || 0 == request.length_ || 512ULL * 1024 * 1024 < request.length_) {
+    if (std::errc{} != parsed.ec || parsed.ptr != end || 0 == request.length_ || kFileLimit < request.length_) {
       return std::nullopt;
     }
     constexpr auto kSuffixLength = std::max(kEpubSuffix.size(), kTextSuffix.size());

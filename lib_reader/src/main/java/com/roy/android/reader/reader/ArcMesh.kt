@@ -49,7 +49,7 @@ internal class ArcMesh {
         1f - t * t * (3f - 2f * t)
       }
       val rise = lift * profile
-      val screenX = if (COLUMNS == column) right else x * width
+      val screenX = if (COLUMNS == column) { right } else { x * width }
       projectColumn(column, screenX, height, rise)
     }
   }
@@ -79,7 +79,7 @@ internal class ArcMesh {
           rise = lift * (1f - .75f * t * t * (3f - 2f * t))
         }
       }
-      projectColumn(column, if (COLUMNS == column) arc.edge else x, height, rise)
+      projectColumn(column, if (COLUMNS == column) { arc.edge } else { x }, height, rise)
     }
   }
 

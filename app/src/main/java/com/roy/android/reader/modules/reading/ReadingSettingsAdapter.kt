@@ -18,15 +18,15 @@ internal data class SheetColors(val paper: Int, val ink: Int, val accent: Int) {
   val surface = ColorUtils.blendARGB(paper, ink, .09f)
 
   fun paint(button: MaterialButton, selected: Boolean = false, fill: Int = surface) {
-    val color = if (selected) ink else fill
-    val label = if (selected) Palette.contrast(color) else ink
+    val color = if (selected) { ink } else { fill }
+    val label = if (selected) { Palette.contrast(color) } else { ink }
     button.run {
       isSelected = selected
       backgroundTintList = ColorStateList.valueOf(color)
       setTextColor(label)
       iconTint = ColorStateList.valueOf(label)
       rippleColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(label, 40))
-      alpha = if (isEnabled) 1f else .48f
+      alpha = if (isEnabled) { 1f } else { .48f }
     }
   }
 
@@ -34,8 +34,8 @@ internal data class SheetColors(val paper: Int, val ink: Int, val accent: Int) {
     paint(button, false, fill)
     button.run {
       isSelected = selected
-      strokeWidth = if (selected) 3.dpi else 1.dpi
-      strokeColor = ColorStateList.valueOf(if (selected) Palette.contrast(fill) else ColorUtils.setAlphaComponent(ink, 42))
+      strokeWidth = if (selected) { 3.dpi } else { 1.dpi }
+      strokeColor = ColorStateList.valueOf(if (selected) { Palette.contrast(fill) } else { ColorUtils.setAlphaComponent(ink, 42) })
     }
   }
 }

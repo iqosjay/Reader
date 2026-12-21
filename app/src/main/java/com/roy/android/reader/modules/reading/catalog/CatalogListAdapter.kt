@@ -108,16 +108,19 @@ internal class CatalogListAdapter : BaseListAdapter<CatalogRow, CatalogListAdapt
       itemView.let {
         it.isSelected = active
         it.setClickAction(row.key) { jump(Position(row.chapter, mark?.start ?: 0)) }
-        it.setOnLongClickListener(if (null == mark) null else View.OnLongClickListener {
-          edit(mark)
-          true
-        })
+        val editListener = mark?.let { selectedMark ->
+          View.OnLongClickListener {
+            edit(selectedMark)
+            true
+          }
+        }
+        it.setOnLongClickListener(editListener)
         it.isLongClickable = null != mark
       }
       title.let {
         it.text = row.title
-        it.setTextColor(if (active) colors.accent else colors.ink)
-        it.setTypeface(it.typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
+        it.setTextColor(if (active) { colors.accent } else { colors.ink })
+        it.setTypeface(it.typeface, if (active) { Typeface.BOLD } else { Typeface.NORMAL })
       }
       note.let {
         it.isVisible = !mark?.note.isNullOrBlank()
@@ -130,7 +133,7 @@ internal class CatalogListAdapter : BaseListAdapter<CatalogRow, CatalogListAdapt
           mark?.excerpt
         } else {
           SpannableString(mark.excerpt).apply {
-            setSpan(BackgroundColorSpan(mark.color), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            this.setSpan(BackgroundColorSpan(mark.color), 0, this.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
           }
         }
         it.setTextColor(colors.ink)

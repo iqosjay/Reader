@@ -68,16 +68,16 @@ class logger {
  private:
   void print_logcat() const;
 
-  const log_level level_;  // 保留本条消息的日志等级，输出时选择对应 logcat 优先级
+  const log_level level_;     // 保留本条消息的日志等级，输出时选择对应 logcat 优先级
 #if defined(LOGCAT_ENABLED)
-  std::stringstream ss_;   // 按条暂存消息，避免多个线程的流式输出交错
+  std::stringstream stream_;  // 按条暂存消息，避免多个线程的流式输出交错
 #endif
 };
 
 template<typename T>
 inline logger& logger::operator<<(T&& data) {
 #if defined(LOGCAT_ENABLED)
-  ss_ << std::forward<T>(data);
+  stream_ << std::forward<T>(data);
 #endif
   return *this;
 }
