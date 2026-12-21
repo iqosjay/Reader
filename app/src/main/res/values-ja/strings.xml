@@ -34,7 +34,11 @@
   <string name="auto_detect">自動検出</string>
   <string name="chapter_pattern">章を検出する正規表現</string>
   <string name="independent_copy">アプリ内にコピーを保存し、重複するファイルはスキップします。</string>
-  <string name="theme_summary">テーマカラーとダークモード</string>
+  <string name="settings_general">外観と一般設定</string>
+  <string name="settings_reading">読書</string>
+  <string name="theme_summary">%1$s · 太陽または月のアイコンを長押ししてモードを選択</string>
+  <string name="theme_mode_switch_light">ライトモードに切り替えます。長押しで表示モードを選択します。</string>
+  <string name="theme_mode_switch_dark">ダークモードに切り替えます。長押しで表示モードを選択します。</string>
   <string name="reading_summary">ページめくり、フォント、背景、読み上げ</string>
   <string name="data">本とデータ</string>
   <string name="backup">ローカルバックアップ</string>
@@ -44,6 +48,38 @@
   <string name="version_name">バージョン %1$s</string>
   <string name="next_page">次のページへ</string>
   <string name="theme_default">テーマをリセット</string>
+  <string name="theme_snow">初雪</string>
+  <string name="theme_cinnabar">朱色</string>
+  <string name="theme_sakura">桜</string>
+  <string name="theme_violet">すみれ</string>
+  <string name="theme_indigo">藍色</string>
+  <string name="theme_sky">青空</string>
+  <string name="theme_celadon">青磁</string>
+  <string name="theme_bamboo">青竹</string>
+  <string name="theme_amber">琥珀</string>
+  <string name="theme_sunset">夕日</string>
+  <string name="theme_coffee">コーヒー</string>
+  <string name="theme_ink">墨色</string>
+  <string name="theme_curated">おすすめのテーマ</string>
+  <string name="theme_personal">マイテーマ</string>
+  <string name="theme_new">カスタムテーマ</string>
+  <string name="theme_edit">テーマを編集</string>
+  <string name="theme_preview">本棚のプレビュー</string>
+  <string name="theme_primary">メインカラー</string>
+  <string name="theme_accent">アクセントカラー</string>
+  <string name="theme_auto">アクセントカラーを自動で選択</string>
+  <string name="theme_gallery">画像から色を抽出</string>
+  <string name="theme_cover">最後に読んだ本の表紙から色を抽出</string>
+  <string name="theme_no_cover">最近読んだ本はありません</string>
+  <string name="theme_name">テーマ名</string>
+  <string name="theme_save">保存して適用</string>
+  <string name="theme_number">マイテーマ %1$d</string>
+  <string name="theme_remove">「%1$s」を削除しますか？</string>
+  <string name="theme_manage">「%1$s」を管理</string>
+  <string name="theme_hue">色相</string>
+  <string name="theme_saturation">彩度</string>
+  <string name="theme_value">明度</string>
+  <string name="theme_hex">カラーコード（HEX）</string>
   <string name="bookmark">しおり</string>
   <string name="highlight">ハイライト</string>
   <string name="notes">メモ</string>
@@ -354,27 +390,6 @@
   <string name="main_text">本文</string>
   <string name="chapter_number">第 %1$d 節</string>
   <string name="bad_pattern">章の正規表現が無効です</string>
-  <string-array name="palette_names">
-    <item>赤</item>
-    <item>ピンク</item>
-    <item>紫</item>
-    <item>ディープパープル</item>
-    <item>インディゴ</item>
-    <item>青</item>
-    <item>ライトブルー</item>
-    <item>シアン</item>
-    <item>ティール</item>
-    <item>緑</item>
-    <item>ライトグリーン</item>
-    <item>ライム</item>
-    <item>黄</item>
-    <item>アンバー</item>
-    <item>オレンジ</item>
-    <item>ディープオレンジ</item>
-    <item>茶</item>
-    <item>グレー</item>
-    <item>ブルーグレー</item>
-  </string-array>
   <string-array name="marker_names">
     <item>黄</item>
     <item>緑</item>
@@ -392,7 +407,6 @@
   <string name="resume_reading">続きを読む</string>
   <string name="book_byline">%1$s · %2$s</string>
   <string name="chapter_count">全 %1$d 節</string>
-  <string name="swatch_label">%1$s %2$s</string>
   <string name="book_options">その他の操作</string>
 
   <string name="catalog_bookmarks">しおり</string>

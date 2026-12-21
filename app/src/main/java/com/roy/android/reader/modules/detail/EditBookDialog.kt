@@ -2,6 +2,7 @@ package com.roy.android.reader.modules.detail
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.os.Build
 import android.text.InputType
 import android.util.AttributeSet
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -38,8 +39,12 @@ internal class EditBookDialog private constructor(builder: Builder) {
     val colors = host.repo.options.value.palette(host)
     views.run {
       listOf(titleBox, authorBox).forEach {
-        it.boxStrokeColor = colors.action
-        it.hintTextColor = ColorStateList.valueOf(colors.action)
+        it.boxStrokeColor = colors.actionControl
+        it.hintTextColor = ColorStateList.valueOf(colors.actionText)
+        it.setEndIconTintList(ColorStateList.valueOf(colors.actionIcon))
+        if (Build.VERSION_CODES.Q <= Build.VERSION.SDK_INT) {
+          it.setCursorColor(ColorStateList.valueOf(colors.actionControl))
+        }
         it.isHintAnimationEnabled = !colors.eink
       }
       titleInput.run {

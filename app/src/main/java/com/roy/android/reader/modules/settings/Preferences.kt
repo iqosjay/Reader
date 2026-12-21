@@ -9,7 +9,8 @@ import com.roy.android.reader.data.Repository
 import com.roy.android.reader.database.Options
 import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.modules.library.Row
-import com.roy.android.reader.modules.theme.ThemeColors
+import com.roy.android.reader.modules.theme.AppearanceMode
+import com.roy.android.reader.modules.theme.appearanceMode
 import com.roy.android.reader.parser.TextEncoding
 import com.roy.android.reader.reader.Mode
 import com.roy.android.reader.reader.PaperTexture
@@ -17,10 +18,15 @@ import com.roy.android.reader.reader.ReadingStyle
 import com.roy.android.reader.theme.Palette
 
 fun Options.palette(context: Context): Palette {
-  val dark = Palette.night(context, number(PreferenceKeys.THEME_MODE))
-  val primary = number(PreferenceKeys.PRIMARY, context.getColor(R.color.brand))
-  val accent = ThemeColors.accent(primary, dark)
-  return Palette(primary, accent, dark, flag(PreferenceKeys.E_INK))
+  val primary = number(PreferenceKeys.PRIMARY, Color.WHITE) or Color.BLACK
+  val accent = values[PreferenceKeys.THEME_ACCENT]?.toIntOrNull()?.or(Color.BLACK)
+  return palette(context, primary, accent)
+}
+
+internal fun Options.palette(context: Context, primary: Int, accent: Int?): Palette {
+  // AppCompat may still be forcing the previous mode on the activity when previewing "Follow system".
+  val dark = Palette.night(context.applicationContext, appearanceMode.value)
+  return Palette(primary, accent ?: Palette.accent(context, primary), dark, flag(PreferenceKeys.E_INK))
 }
 
 val encodings = listOf(
@@ -91,7 +97,9 @@ internal val turnModes = linkedMapOf(
 )
 
 val settings = linkedMapOf(
-  PreferenceKeys.THEME_MODE to Setting(R.string.appearance_mode, 0, listOf(R.string.follow_system, R.string.light, R.string.dark)),
+  PreferenceKeys.THEME_MODE to Setting(
+    R.string.appearance_mode, AppearanceMode.FOLLOW_SYSTEM.value, AppearanceMode.entries.map { it.label }, AppearanceMode.entries.map { it.value }
+  ),
   PreferenceKeys.SORT to Setting(
     R.string.shelf_sort, 0,
     listOf(R.string.widget_title, R.string.last_import, R.string.book_title, R.string.author, R.string.progress, R.string.manual_sort)

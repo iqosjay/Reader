@@ -92,7 +92,7 @@ class AboutActivity : BaseActivity<AboutContract.IView, AboutPresenter>(), About
       views.aboutScroll.setBackgroundColor(colors.background)
       views.aboutName.setTextColor(colors.text)
       views.aboutVersion.setTextColor(colors.muted)
-      val icon = ColorStateList.valueOf(Palette.readable(colors.action, colors.surface))
+      val icon = ColorStateList.valueOf(colors.actionIcon)
       val surface = ColorStateList.valueOf(colors.surface)
       val ripple = ColorStateList.valueOf(ColorUtils.setAlphaComponent(colors.text, 32))
       listOf(views.aboutEmail, views.aboutGithub, views.aboutLicenses).forEach { button ->

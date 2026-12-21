@@ -1,10 +1,13 @@
 package com.roy.android.reader.util
 
 import android.content.DialogInterface
+import android.content.res.ColorStateList
+import android.os.Build
 import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -65,7 +68,7 @@ internal suspend fun AlertDialog.Builder.await(
       val palette = host.repo.options.value.palette(host)
       for (choice in listOf(CANCEL, ACCEPT)) {
         dialog.getButton(choice)?.let { button ->
-          button.setTextColor(palette.ink)
+          button.setTextColor(palette.actionText)
           button.setClickAction {
             if (ACCEPT == choice && !validate()) {
               return@setClickAction
@@ -90,11 +93,20 @@ suspend fun AppCompatActivity.choose(owner: LifecycleOwner, title: String, items
 
 suspend fun AppCompatActivity.input(title: String, before: String, lines: Int = 1): String? {
   val padding = 24.dpi
+  val colors = repo.options.value.palette(this)
   val field = EditText(this).apply {
     this.textSize = 16f
     this.setSingleLine(1 == lines)
     this.maxLines = lines
     this.minHeight = 48.dpi
+    this.backgroundTintList = ColorStateList(
+      arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
+      intArrayOf(colors.actionControl, colors.muted)
+    )
+    this.highlightColor = ColorUtils.setAlphaComponent(colors.actionControl, 64)
+    if (Build.VERSION_CODES.Q <= Build.VERSION.SDK_INT) {
+      this.textCursorDrawable?.mutate()?.setTint(colors.actionControl)
+    }
     this.centerInputText()
     this.setText(before)
     this.setSelection(before.length)

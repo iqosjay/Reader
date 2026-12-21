@@ -1,6 +1,7 @@
 package com.roy.android.reader.modules.settings
 
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
 import com.roy.android.reader.R
 import com.roy.android.reader.data.MimeTypes
 import com.roy.android.reader.database.PreferenceKeys
@@ -11,6 +12,7 @@ import com.roy.android.reader.util.input
 
 class ReadingSettingsActivity : RowsActivity<ReadingSettingsPresenter>() {
   override fun createPresenter() = ReadingSettingsPresenter()
+  override fun createAdapter() = SettingsAdapter(viewLifecycleOwner.lifecycleScope, ::select, withIcons = false)
   override val heading = R.string.reading_settings
   private val texture by activityResult(ActivityResultContracts.OpenDocument()) { uri ->
     uri?.let(presenter::importTexture)

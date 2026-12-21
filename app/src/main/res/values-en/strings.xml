@@ -34,7 +34,11 @@
   <string name="auto_detect">Detect automatically</string>
   <string name="chapter_pattern">Chapter regular expression</string>
   <string name="independent_copy">Reader keeps a local copy and skips duplicates.</string>
-  <string name="theme_summary">Theme color and dark mode</string>
+  <string name="settings_general">Appearance and general</string>
+  <string name="settings_reading">Reading</string>
+  <string name="theme_summary">%1$s · Hold the sun or moon to choose a mode</string>
+  <string name="theme_mode_switch_light">Switch to light mode. Touch and hold to choose a display mode.</string>
+  <string name="theme_mode_switch_dark">Switch to dark mode. Touch and hold to choose a display mode.</string>
   <string name="reading_summary">Page turns, fonts, paper and narration</string>
   <string name="data">Books and data</string>
   <string name="backup">Back up locally</string>
@@ -44,6 +48,38 @@
   <string name="version_name">Version %1$s</string>
   <string name="next_page">Turn the page</string>
   <string name="theme_default">Reset theme</string>
+  <string name="theme_snow">Snow White</string>
+  <string name="theme_cinnabar">Cinnabar</string>
+  <string name="theme_sakura">Cherry Blossom</string>
+  <string name="theme_violet">Violet</string>
+  <string name="theme_indigo">Indigo</string>
+  <string name="theme_sky">Clear Sky</string>
+  <string name="theme_celadon">Celadon</string>
+  <string name="theme_bamboo">Bamboo</string>
+  <string name="theme_amber">Amber</string>
+  <string name="theme_sunset">Sunset</string>
+  <string name="theme_coffee">Coffee</string>
+  <string name="theme_ink">Ink</string>
+  <string name="theme_curated">Featured themes</string>
+  <string name="theme_personal">My themes</string>
+  <string name="theme_new">Custom theme</string>
+  <string name="theme_edit">Edit theme</string>
+  <string name="theme_preview">Library preview</string>
+  <string name="theme_primary">Primary color</string>
+  <string name="theme_accent">Accent color</string>
+  <string name="theme_auto">Auto-match accent color</string>
+  <string name="theme_gallery">Pick colors from an image</string>
+  <string name="theme_cover">Pick colors from the last book’s cover</string>
+  <string name="theme_no_cover">No recently read books</string>
+  <string name="theme_name">Theme name</string>
+  <string name="theme_save">Save and apply</string>
+  <string name="theme_number">My theme %1$d</string>
+  <string name="theme_remove">Delete “%1$s”?</string>
+  <string name="theme_manage">Manage “%1$s”</string>
+  <string name="theme_hue">Hue</string>
+  <string name="theme_saturation">Saturation</string>
+  <string name="theme_value">Brightness</string>
+  <string name="theme_hex">Hex color</string>
   <string name="bookmark">Bookmark</string>
   <string name="highlight">Highlight</string>
   <string name="notes">Notes</string>
@@ -354,27 +390,6 @@
   <string name="main_text">Main text</string>
   <string name="chapter_number">Section %1$d</string>
   <string name="bad_pattern">Invalid chapter pattern</string>
-  <string-array name="palette_names">
-    <item>Red</item>
-    <item>Pink</item>
-    <item>Purple</item>
-    <item>Deep purple</item>
-    <item>Indigo</item>
-    <item>Blue</item>
-    <item>Light blue</item>
-    <item>Cyan</item>
-    <item>Teal</item>
-    <item>Green</item>
-    <item>Light green</item>
-    <item>Lime</item>
-    <item>Yellow</item>
-    <item>Amber</item>
-    <item>Orange</item>
-    <item>Deep orange</item>
-    <item>Brown</item>
-    <item>Grey</item>
-    <item>Blue grey</item>
-  </string-array>
   <string-array name="marker_names">
     <item>Yellow</item>
     <item>Green</item>
@@ -392,7 +407,6 @@
   <string name="resume_reading">Continue reading</string>
   <string name="book_byline">%1$s · %2$s</string>
   <string name="chapter_count">Sections · %1$d</string>
-  <string name="swatch_label">%1$s %2$s</string>
   <string name="book_options">More options</string>
 
   <string name="catalog_bookmarks">Bookmarks</string>

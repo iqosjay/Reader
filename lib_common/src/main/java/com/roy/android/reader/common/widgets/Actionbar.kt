@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.text.InputType
@@ -35,8 +36,10 @@ import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.animation.doOnEnd
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.OneShotPreDrawListener
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
@@ -86,7 +89,7 @@ internal class ActionbarContent(private val context: Context, navigation: ImageV
     this.setTextAppearance(appearance)
   }
 
-  fun bind(owner: ActionbarState, detail: CharSequence?, foreground: Int) {
+  fun bind(owner: ActionbarState, detail: CharSequence?, foreground: Int, drawable: Drawable?) {
     title.let {
       it.text = owner.title
       it.setTextColor(foreground)
@@ -100,7 +103,11 @@ internal class ActionbarContent(private val context: Context, navigation: ImageV
       it.isVisible = null != owner.action
       it.isEnabled = owner.actionEnabled
       it.alpha = if (owner.actionEnabled) { 1f } else { .38f }
-      it.setImageResource(owner.action?.icon ?: 0)
+      if (null != drawable) {
+        it.setImageDrawable(drawable)
+      } else {
+        it.setImageResource(owner.action?.icon ?: 0)
+      }
       it.setColorFilter(foreground)
     }
   }
@@ -185,6 +192,15 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     page?.navigation?.icon ?: MenuDrawable.Icon.BACK
   }
   private var reveal: Animator? = null
+  private var preparingReveal: OneShotPreDrawListener? = null
+  private val searchTransitionActive get() = null != preparingReveal || null != reveal
+  private val startPreparedReveal = Runnable {
+    if (null != preparingReveal) {
+      preparingReveal = null
+      searchLayer.clipBounds = null
+      animateSearch(open = true)
+    }
+  }
   private var searchFade: ValueAnimator? = null
   private var primary = Color.TRANSPARENT
   private var onPrimary = Color.BLACK
@@ -241,7 +257,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
       if (interactive) {
         if (searchOpen && keepsNavigation) {
           closeSearch()
-        } else if (null == reveal && !searchOpen) {
+        } else if (!searchTransitionActive && !searchOpen) {
           page?.navigation?.click?.invoke()
         }
       }
@@ -267,7 +283,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
       return
     }
     when {
-      null != owner.search -> if (!searchOpen && null == reveal) {
+      null != owner.search -> if (!searchOpen && !searchTransitionActive) {
         revealOffset = touch
         touch = null
         transition(true)
@@ -287,11 +303,11 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
           menu.show()
         }
       }
-      else                 -> action.click?.invoke()
+      else                 -> action.click?.invoke(trailing)
     }
   }
 
-  private fun updateNavigation(animate: Boolean, revealing: Boolean = null != reveal) {
+  private fun updateNavigation(animate: Boolean, revealing: Boolean = searchTransitionActive) {
     val owner = page ?: return
     val nav = owner.navigation
     navigation.let {
@@ -315,7 +331,21 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     trailing.let {
       it.id = action?.id ?: View.NO_ID
       it.contentDescription = action?.description
-      TooltipCompat.setTooltipText(it, action?.description)
+      // TooltipCompat installs its own long-click listener on older devices.
+      val longClick = action?.longClick
+      if (null != longClick) {
+        TooltipCompat.setTooltipText(it, null)
+        it.setOnLongClickListener { anchor ->
+          if (interactive && owner.actionEnabled && page === owner && action === owner.action) {
+            longClick(anchor)
+          }
+          true
+        }
+      } else {
+        it.setOnLongClickListener(null)
+        it.isLongClickable = false
+        TooltipCompat.setTooltipText(it, action?.description)
+      }
     }
     owner.colors.let {
       primary = it.primary
@@ -326,9 +356,9 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
       searchTint = ColorUtils.compositeColors(revealTint(accent), primary)
     }
     setBackgroundColor(primary)
-    normal.bind(owner, owner.subtitle, onPrimary)
+    normal.bind(owner, owner.subtitle, onPrimary, action?.drawable)
     arrow.iconColor = onPrimary
-    if (null == reveal && null == searchFade) {
+    if (!searchTransitionActive && null == searchFade) {
       paintSearch(primary)
     }
   }
@@ -367,6 +397,12 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
 
   private fun unbind() {
     suspendInput()
+    trailing.let {
+      TooltipCompat.setTooltipText(it, null)
+      it.setOnLongClickListener(null)
+      it.isLongClickable = false
+      it.setImageDrawable(null)
+    }
     page?.let {
       it.changed = null
       it.back = null
@@ -382,6 +418,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     popup = null
     settleSearch()
     arrow.jumpToCurrentState()
+    trailing.drawable?.jumpToCurrentState()
     if (query.hasFocus() || pendingKeyboard) {
       hideKeyboard()
     }
@@ -482,7 +519,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     query.setHintTextColor(ColorUtils.setAlphaComponent(foreground, hintAlpha.coerceAtLeast(184)))
     if (keepsNavigation) {
       // The leading icon is the last part reached by the circle and the first uncovered on close.
-      arrow.iconColor = if (searchOpen && null == reveal) { foreground } else { onPrimary }
+      arrow.iconColor = if (searchOpen && !searchTransitionActive) { foreground } else { onPrimary }
     }
     if (searchInk == foreground) {
       return
@@ -601,6 +638,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
   }
 
   private fun transition(open: Boolean) {
+    val cancelledBeforeDraw = null != preparingReveal
     stopAnimation()
     searchOpen = open
     page?.searchOpen = open
@@ -628,9 +666,26 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     val motion = animated && isAttachedToWindow &&
       (Build.VERSION_CODES.O > Build.VERSION.SDK_INT || ValueAnimator.areAnimatorsEnabled())
     updateNavigation(motion, revealing = true)
-    // Moving the shared bar between parents clears isLaidOut even for a child
-    // that retained its measured bounds. Only the reveal needs hardware clipping.
-    if (!motion || !isHardwareAccelerated || 0 >= searchLayer.width || 0 >= searchLayer.height ||
+    if (!motion || !isHardwareAccelerated || cancelledBeforeDraw) {
+      resetSearchColor()
+      finishTransition(open)
+      return
+    }
+    if (open) {
+      // The hidden layer may never have drawn since the bar was attached. Record a clipped
+      // frame before starting the hardware reveal, without flashing the complete search field.
+      searchLayer.clipBounds = Rect()
+      preparingReveal = searchLayer.doOnPreDraw {
+        searchLayer.postOnAnimation(startPreparedReveal)
+      }
+      paintSearch(searchTint)
+    } else {
+      animateSearch(open = false)
+    }
+  }
+
+  private fun animateSearch(open: Boolean) {
+    if (!isAttachedToWindow || !isHardwareAccelerated || 0 >= searchLayer.width || 0 >= searchLayer.height ||
       0 >= trailing.width || 0 >= trailing.height
     ) {
       resetSearchColor()
@@ -650,9 +705,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
       searchLayer, x, y, if (open) { 0f } else { radius }, if (open) { radius } else { 0f }
     )
     reveal = animator
-    if (open) {
-      paintSearch(searchTint)
-    } else {
+    if (!open) {
       fadeSearchTo(searchTint)
     }
     animator.let {
@@ -703,6 +756,12 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
   }
 
   private fun stopAnimation() {
+    if (null != preparingReveal) {
+      preparingReveal?.removeListener()
+      preparingReveal = null
+      searchLayer.removeCallbacks(startPreparedReveal)
+      searchLayer.clipBounds = null
+    }
     val old = reveal
     reveal = null
     old?.cancel()
@@ -711,7 +770,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
   }
 
   private fun settleSearch() {
-    val revealing = null != reveal
+    val revealing = searchTransitionActive
     if (revealing || null != searchFade) {
       // A pause may keep the same page alive, including its Back callback and drawer lock.
       stopAnimation()

@@ -83,6 +83,18 @@ class ActivityNavigationTest {
   }
 
   @Test
+  fun firstShelfSearchPreparesTheHiddenLayerBeforeRevealingIt() {
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+      val bar = currentBar(MenuDrawable.Icon.MENU)
+      openSearchAndCheckReveal(scenario, bar)
+      onView(withId(CommonR.id.clear)).perform(click())
+      onView(withId(CommonR.id.query)).perform(awaitVisibility(false))
+      onView(withId(R.id.search)).perform(awaitClickInterval())
+      openSearchAndCheckReveal(scenario, bar)
+    }
+  }
+
+  @Test
   fun shelfSearchStillRevealsAfterReturningFromSettings() {
     ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
       val bar = currentBar(MenuDrawable.Icon.MENU)
@@ -90,23 +102,7 @@ class ActivityNavigationTest {
       awaitPage(SettingsActivity::class.java)
       pressBack()
       awaitPage(MainActivity::class.java)
-      scenario.onActivity { host ->
-        val query = bar.descendants.single { CommonR.id.query == it.id }
-        val clear = bar.descendants.single { CommonR.id.clear == it.id }
-        val palette = host.repo.options.value.palette(host)
-        val motion = bar.isHardwareAccelerated && ReaderMotion.enabled(host) && !palette.eink
-        // Waiting for Espresso to idle would make a skipped reveal look like a completed one.
-        assertTrue(bar.descendants.single { R.id.search == it.id }.performClick())
-        assertTrue(query.isShown)
-        if (motion) {
-          val layer = bar.descendants.single { CommonR.id.search_layer == it.id }
-          val tint = ColorUtils.compositeColors(ColorUtils.setAlphaComponent(palette.action, 51), palette.brand)
-          assertEquals(tint, (layer.background as ColorDrawable).color)
-          assertFalse(query.isEnabled)
-          assertFalse(clear.isShown)
-        }
-      }
-      onView(withId(CommonR.id.clear)).perform(awaitVisibility(true))
+      openSearchAndCheckReveal(scenario, bar)
       assertSame(bar, currentBar(MenuDrawable.Icon.BACK))
       onView(allOf(withContentDescription(R.string.back), isDisplayed())).perform(click())
       onView(withId(CommonR.id.query)).perform(awaitVisibility(false))
@@ -169,7 +165,7 @@ class ActivityNavigationTest {
         assertTrue(closedWhileHidden)
       }
       assertDrawerClosed()
-      onView(withId(R.id.theme_overflow)).check(matches(isDisplayed()))
+      onView(withId(R.id.theme_mode)).check(matches(isDisplayed()))
       pressBack()
       awaitPage(MainActivity::class.java)
       assertDrawerClosed()
@@ -327,8 +323,7 @@ class ActivityNavigationTest {
       openDrawerItem(DrawerItem.ARCHIVE)
       awaitPage(ArchiveActivity::class.java)
       val bar = currentBar(MenuDrawable.Icon.BACK)
-      onView(withId(R.id.search)).perform(click())
-      onView(withId(CommonR.id.clear)).perform(awaitVisibility(true))
+      openSearchAndCheckReveal(scenario, bar)
       onView(withId(CommonR.id.magnifier)).check(matches(isDisplayed()))
       scenario.onActivity {
         val layer = bar.descendants.single { CommonR.id.search_layer == it.id }
@@ -355,6 +350,7 @@ class ActivityNavigationTest {
         bar.descendants.single { R.id.search == it.id }.performClick()
         bar.suspendInput()
         bar.resumeInput()
+        assertTrue(null == bar.descendants.single { CommonR.id.search_layer == it.id }.clipBounds)
         assertTrue(query.isEnabled && clear.isShown)
         clear.performClick()
         bar.suspendInput()
@@ -566,6 +562,32 @@ class ActivityNavigationTest {
         }
       }
     })
+  }
+
+  private fun openSearchAndCheckReveal(scenario: ActivityScenario<LauncherActivity>, bar: Actionbar) {
+    scenario.onActivity { host ->
+      val query = bar.descendants.single { CommonR.id.query == it.id }
+      val clear = bar.descendants.single { CommonR.id.clear == it.id }
+      val palette = host.repo.options.value.palette(host)
+      val motion = bar.isHardwareAccelerated && ReaderMotion.enabled(host) && !palette.eink
+      // Waiting for Espresso to idle would make a skipped reveal look like a completed one.
+      assertTrue(bar.descendants.single { R.id.search == it.id }.performClick())
+      assertTrue(query.isShown)
+      if (motion) {
+        val layer = bar.descendants.single { CommonR.id.search_layer == it.id }
+        val tint = ColorUtils.compositeColors(ColorUtils.setAlphaComponent(palette.action, 51), palette.brand)
+        assertEquals(tint, (layer.background as ColorDrawable).color)
+        assertEquals(Rect(), layer.clipBounds)
+        assertFalse(query.isEnabled)
+        assertFalse(clear.isShown)
+      }
+    }
+    onView(withId(CommonR.id.clear)).perform(awaitVisibility(true))
+    scenario.onActivity {
+      val layer = bar.descendants.single { CommonR.id.search_layer == it.id }
+      assertTrue(null == layer.clipBounds)
+      assertTrue(bar.descendants.single { CommonR.id.query == it.id }.isEnabled)
+    }
   }
 
   private fun awaitSearchPrimary() = object : ViewAction {

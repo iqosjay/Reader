@@ -36,7 +36,11 @@
   <string name="auto_detect">自动识别</string>
   <string name="chapter_pattern">章节正则表达式</string>
   <string name="independent_copy">导入后保留独立副本，重复文件会自动跳过。</string>
-  <string name="theme_summary">主题色与深色模式</string>
+  <string name="settings_general">外观与通用</string>
+  <string name="settings_reading">阅读</string>
+  <string name="theme_summary">%1$s · 长按日月图标选择模式</string>
+  <string name="theme_mode_switch_light">切换至浅色模式，长按选择界面模式</string>
+  <string name="theme_mode_switch_dark">切换至深色模式，长按选择界面模式</string>
   <string name="reading_summary">翻页、字体、纸张、朗读</string>
   <string name="data">书籍与数据</string>
   <string name="backup">本地备份</string>
@@ -46,6 +50,39 @@
   <string name="version_name">版本 %1$s</string>
   <string name="next_page">遇见下一页</string>
   <string name="theme_default">恢复默认主题</string>
+  <string name="theme_snow">初雪白</string>
+  <string name="theme_cinnabar">朱砂</string>
+  <string name="theme_sakura">樱花</string>
+  <string name="theme_violet">紫罗兰</string>
+  <string name="theme_indigo">靛蓝</string>
+  <string name="theme_sky">晴空</string>
+  <string name="theme_celadon">青瓷</string>
+  <string name="theme_bamboo">青竹</string>
+  <string name="theme_amber">琥珀</string>
+  <string name="theme_sunset">落日</string>
+  <string name="theme_coffee">咖啡</string>
+  <string name="theme_ink">墨色</string>
+  <string name="theme_curated">精选主题</string>
+  <string name="theme_personal">我的主题</string>
+  <string name="theme_new">自定义主题</string>
+  <string name="theme_edit">编辑主题</string>
+  <string name="theme_preview">书架预览</string>
+  <string name="theme_primary">主色</string>
+  <string name="theme_accent">强调色</string>
+  <string name="theme_auto">自动搭配强调色</string>
+  <string name="theme_gallery">从图片取色</string>
+  <string name="theme_cover">从最近阅读的封面取色</string>
+  <string name="theme_no_cover">暂无最近阅读的书籍</string>
+  <string name="theme_name">主题名称</string>
+  <string name="theme_save">保存并应用</string>
+  <string name="theme_number">我的主题 %1$d</string>
+  <string name="theme_remove">确定删除「%1$s」吗？</string>
+  <string name="theme_manage">管理「%1$s」</string>
+  <string name="theme_hue">色相</string>
+  <string name="theme_saturation">饱和度</string>
+  <string name="theme_value">明度</string>
+  <string name="theme_hex">HEX 色值</string>
+  <string name="theme_degrees" translatable="false">%1$d°</string>
   <string name="bookmark">书签</string>
   <string name="highlight">划线</string>
   <string name="notes">笔记</string>
@@ -357,27 +394,6 @@
   <string name="main_text">正文</string>
   <string name="chapter_number">第 %1$d 节</string>
   <string name="bad_pattern">章节正则表达式无效</string>
-  <string-array name="palette_names">
-    <item>红</item>
-    <item>粉</item>
-    <item>紫</item>
-    <item>深紫</item>
-    <item>靛蓝</item>
-    <item>蓝</item>
-    <item>浅蓝</item>
-    <item>青</item>
-    <item>蓝绿</item>
-    <item>绿</item>
-    <item>浅绿</item>
-    <item>青柠</item>
-    <item>黄</item>
-    <item>琥珀</item>
-    <item>橙</item>
-    <item>深橙</item>
-    <item>棕</item>
-    <item>灰</item>
-    <item>蓝灰</item>
-  </string-array>
   <string-array name="marker_names">
     <item>黄色</item>
     <item>绿色</item>
@@ -409,6 +425,8 @@
   <string name="icon_file" translatable="false">&#xe873;</string>
   <string name="icon_wifi" translatable="false">&#xe63e;</string>
   <string name="icon_theme" translatable="false">&#xe40a;</string>
+  <string name="icon_reset_theme" translatable="false">&#xe8b3;</string>
+  <string name="icon_eink" translatable="false">&#xe330;</string>
   <string name="icon_upload" translatable="false">&#xe2c6;</string>
   <string name="icon_archive" translatable="false">&#xe02f;</string>
   <string name="icon_cancel" translatable="false">&#xe5cd;</string>
@@ -432,7 +450,6 @@
   <string name="book_byline">%1$s · %2$s</string>
   <string name="book_separator" translatable="false">·</string>
   <string name="chapter_count">全书 %1$d 节</string>
-  <string name="swatch_label">%1$s %2$s</string>
   <string name="book_options">更多操作</string>
   <string name="format_txt" translatable="false">TXT</string>
   <string name="format_epub" translatable="false">EPUB</string>

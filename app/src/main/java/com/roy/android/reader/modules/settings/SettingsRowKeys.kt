@@ -2,8 +2,11 @@ package com.roy.android.reader.modules.settings
 
 // Settings that persist a value use their PreferenceKeys entry as the row ID.
 internal object SettingsRowKeys {
+  const val GENERAL_HEADER = "#general"
   const val APPEARANCE = "appearance"
+  const val RESET_THEME = "resetTheme"
   const val LANGUAGE = "language"
+  const val READING_HEADER = "#reading"
   const val READING = "reading"
   const val DATA_HEADER = "#data"
   const val IMPORT = "import"

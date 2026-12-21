@@ -243,12 +243,12 @@ internal class ShelfDrawerAdapter(
       icon.let {
         if (DrawerItem.LICENSES == item) {
           val license = context.getDrawable(R.drawable.ic_open_source_licenses)?.mutate()
-          license?.setTint(colors.muted)
+          license?.setTint(colors.actionIcon)
           it.text = null
           it.setCompoundDrawablesWithIntrinsicBounds(license, null, null, null)
         } else {
           it.setCompoundDrawables(null, null, null, null)
-          it.setTextColor(colors.muted)
+          it.setTextColor(colors.actionIcon)
           it.setText(item.icon)
         }
       }

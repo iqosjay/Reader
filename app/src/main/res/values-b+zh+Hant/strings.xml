@@ -34,7 +34,11 @@
   <string name="auto_detect">自動偵測</string>
   <string name="chapter_pattern">章節正規表示式</string>
   <string name="independent_copy">匯入後會保留獨立副本，並自動略過重複檔案。</string>
-  <string name="theme_summary">主題色與深色模式</string>
+  <string name="settings_general">外觀與一般設定</string>
+  <string name="settings_reading">閱讀</string>
+  <string name="theme_summary">%1$s · 長按日月圖示選擇模式</string>
+  <string name="theme_mode_switch_light">切換至淺色模式，長按選擇介面模式</string>
+  <string name="theme_mode_switch_dark">切換至深色模式，長按選擇介面模式</string>
   <string name="reading_summary">翻頁、字型、紙張、朗讀</string>
   <string name="data">書籍與資料</string>
   <string name="backup">本機備份</string>
@@ -44,6 +48,38 @@
   <string name="version_name">版本 %1$s</string>
   <string name="next_page">遇見下一頁</string>
   <string name="theme_default">還原預設主題</string>
+  <string name="theme_snow">初雪白</string>
+  <string name="theme_cinnabar">朱砂</string>
+  <string name="theme_sakura">櫻花</string>
+  <string name="theme_violet">紫羅蘭</string>
+  <string name="theme_indigo">靛藍</string>
+  <string name="theme_sky">晴空</string>
+  <string name="theme_celadon">青瓷</string>
+  <string name="theme_bamboo">青竹</string>
+  <string name="theme_amber">琥珀</string>
+  <string name="theme_sunset">落日</string>
+  <string name="theme_coffee">咖啡</string>
+  <string name="theme_ink">墨色</string>
+  <string name="theme_curated">精選主題</string>
+  <string name="theme_personal">我的主題</string>
+  <string name="theme_new">自訂主題</string>
+  <string name="theme_edit">編輯主題</string>
+  <string name="theme_preview">書架預覽</string>
+  <string name="theme_primary">主色</string>
+  <string name="theme_accent">強調色</string>
+  <string name="theme_auto">自動搭配強調色</string>
+  <string name="theme_gallery">從圖片取色</string>
+  <string name="theme_cover">從最近閱讀的書籍封面取色</string>
+  <string name="theme_no_cover">尚無最近閱讀的書籍</string>
+  <string name="theme_name">主題名稱</string>
+  <string name="theme_save">儲存並套用</string>
+  <string name="theme_number">我的主題 %1$d</string>
+  <string name="theme_remove">確定要刪除「%1$s」嗎？</string>
+  <string name="theme_manage">管理「%1$s」</string>
+  <string name="theme_hue">色相</string>
+  <string name="theme_saturation">飽和度</string>
+  <string name="theme_value">明度</string>
+  <string name="theme_hex">HEX 色碼</string>
   <string name="bookmark">書籤</string>
   <string name="highlight">畫線</string>
   <string name="notes">筆記</string>
@@ -354,27 +390,6 @@
   <string name="main_text">內文</string>
   <string name="chapter_number">第 %1$d 節</string>
   <string name="bad_pattern">章節規則運算式無效</string>
-  <string-array name="palette_names">
-    <item>紅</item>
-    <item>粉</item>
-    <item>紫</item>
-    <item>深紫</item>
-    <item>靛藍</item>
-    <item>藍</item>
-    <item>淺藍</item>
-    <item>青</item>
-    <item>藍綠</item>
-    <item>綠</item>
-    <item>淺綠</item>
-    <item>青檸</item>
-    <item>黃</item>
-    <item>琥珀</item>
-    <item>橙</item>
-    <item>深橙</item>
-    <item>棕</item>
-    <item>灰</item>
-    <item>藍灰</item>
-  </string-array>
   <string-array name="marker_names">
     <item>黃色</item>
     <item>綠色</item>
@@ -392,7 +407,6 @@
   <string name="resume_reading">繼續閱讀</string>
   <string name="book_byline">%1$s · %2$s</string>
   <string name="chapter_count">全書 %1$d 節</string>
-  <string name="swatch_label">%1$s %2$s</string>
   <string name="book_options">更多操作</string>
 
   <string name="catalog_bookmarks">書籤</string>

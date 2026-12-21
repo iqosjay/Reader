@@ -119,13 +119,13 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
         }
       }
       is QuickRowView -> views.shortcuts.forEach { (key, slot) ->
-        slot.icon.setTextColor(palette.ink)
+        slot.icon.setTextColor(palette.actionIcon)
         slot.label.setTextColor(palette.text)
         slot.setClickAction(key) { click(Row(key), false) }
       }
       is SortRowView  -> views.run {
         heading.showLabel(row.title, palette.text)
-        order.setTextColor(palette.muted)
+        order.setTextColor(palette.actionIcon)
         choice.showLabel(row.detail, palette.muted)
       }
       is BookRowView  -> views.run {
@@ -138,7 +138,7 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
           click(row, true)
           true
         }
-        label.showLabel(row.title, if (checked) { palette.ink } else { palette.text })
+        label.showLabel(row.title, if (checked) { palette.actionText } else { palette.text })
         author.showLabel(book.displayAuthor(context), palette.muted)
         separator.setTextColor(palette.muted)
         format.showLabel(book.formatName(context), palette.muted)
@@ -150,7 +150,7 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
         meter.showProgress(book.progress)
         dragHandle.let {
           it.isVisible = row.draggable
-          it.setTextColor(palette.muted)
+          it.setTextColor(palette.actionIcon)
         }
       }
       else            -> super.bind(holder, row)

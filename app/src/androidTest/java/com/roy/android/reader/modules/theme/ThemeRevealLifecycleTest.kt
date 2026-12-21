@@ -11,22 +11,36 @@ import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import androidx.core.view.children
 import androidx.core.view.descendants
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.UiController
 import androidx.test.espresso.ViewAction
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.longClick
+import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.roy.android.reader.R
 import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.widgets.Actionbar
+import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.launchPage
 import com.roy.android.reader.modules.settings.palette
 import com.roy.android.reader.reader.ReaderMotion
+import com.roy.android.reader.repo
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -37,6 +51,110 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ThemeRevealLifecycleTest {
+  @Test
+  fun galleryStartsWithPureWhiteAndKeepsTwelveDistinctPresets() {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    val presets = curatedThemes(context)
+    assertEquals(12, presets.size)
+    assertEquals(12, presets.map { it.primary }.distinct().size)
+    assertEquals(Color.WHITE, presets.first().primary)
+    assertEquals(context.getString(R.string.theme_snow), presets.first().name)
+    assertTrue(presets.all { null == it.id && null == it.accent })
+  }
+
+  @Test
+  fun tappingTheIconCommitsOnlyTheOppositeAppearance() {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    val context = instrumentation.targetContext
+    val repo = context.repo
+    runBlocking { withTimeout(5.seconds) { repo.ready.first { it } } }
+    val original = repo.options.value
+    val target = AppearanceMode.toggle(original.palette(context).dark)
+    try {
+      launchPage(ThemeActivity()).use {
+        onView(withId(R.id.theme_mode)).perform(click())
+        val updated = runBlocking {
+          withTimeout(10.seconds) { repo.options.first { it.appearanceMode == target } }
+        }
+        assertEquals(original.change(PreferenceKeys.THEME_MODE, target.value), updated)
+        instrumentation.waitForIdleSync()
+        onView(withId(R.id.theme_mode)).check(matches(isDisplayed()))
+      }
+    } finally {
+      instrumentation.runOnMainSync { repo.configure(original) }
+    }
+  }
+
+  @Test
+  fun longPressOpensAllModesAndCancellingPreservesTheTheme() {
+    val activity = ThemeActivity()
+    launchPage(activity).use {
+      val original = activity.repo.options.value
+      onView(withId(R.id.theme_mode)).perform(longClick())
+      for (mode in AppearanceMode.entries) {
+        onView(withText(mode.label)).check(matches(isDisplayed()))
+      }
+      pressBack()
+      onView(withId(R.id.theme_mode)).check(matches(isDisplayed()))
+      assertEquals(original, activity.repo.options.value)
+    }
+  }
+
+  @Test
+  fun nightPreviewRepaintsTheBarAndShelfWithoutReplacingTheLiveButton() {
+    val activity = ThemeActivity()
+    launchPage(activity).use {
+      onView(withId(R.id.theme_palette)).check { view, error ->
+        if (null != error) {
+          throw error
+        }
+        val list = checkNotNull(view) as RecyclerView
+        val page = list.parent as ViewGroup
+        val button = page.descendants.single { R.id.theme_mode == it.id } as ImageView
+        val icon = button.drawable
+        assertTrue(icon is DayNightDrawable)
+        val options = activity.repo.options.value
+        val current = options.palette(page.context)
+        val mode = AppearanceMode.toggle(current.dark)
+        val next = options.change(PreferenceKeys.THEME_MODE, mode.value).palette(page.context)
+        val preview = activity.renderModePreview(next)
+        assertEquals(next.background, preview.backgroundColor)
+        val slot = checkNotNull(activity.barSlot)
+        val bounds = Rect()
+        slot.getDrawingRect(bounds)
+        page.offsetDescendantRectToMyCoords(slot, bounds)
+        preview.content.layoutExactly(page.width, page.height)
+        assertEquals(next.brand, preview.content.sample(bounds.left + 1, bounds.centerY()))
+        if (next.dark) {
+          assertNull(preview.reverseFrom)
+        } else {
+          val source = checkNotNull(preview.reverseFrom)
+          assertEquals(current.background, source.backgroundColor)
+          source.content.layoutExactly(page.width, page.height)
+          assertEquals(current.brand, source.content.sample(bounds.left + 1, bounds.centerY()))
+        }
+        assertFalse(preview.content.descendants.any { it is RecyclerView })
+        val visible = list.children.count { it is ThemeBookshelfPreview && 0 < it.bottom && list.height > it.top }
+        assertEquals(visible, preview.content.descendants.count { it is ThemeBookshelfPreview })
+        val icons = listOfNotNull(preview.content, preview.reverseFrom?.content).map { layer ->
+          layer.descendants.filterIsInstance<ImageView>().map { it.drawable }.filterIsInstance<DayNightDrawable>().single()
+        }
+        val live = icon as DayNightDrawable
+        val initial = live.sunFraction
+        val frame = checkNotNull(preview.onFrame)
+        frame(60f)
+        val expected = themeEasing(reverse = false).getInterpolation(if (next.dark) { .25f } else { .75f })
+        assertEquals(expected, live.sunFraction, .0001f)
+        assertTrue(icons.all { it !== live && it.sunFraction == live.sunFraction })
+        frame(240f)
+        assertEquals(if (next.dark) { 1f } else { 0f }, live.sunFraction, 0f)
+        live.sunFraction = initial
+        assertSame(icon, button.drawable)
+        assertSame(options, activity.repo.options.value)
+      }
+    }
+  }
+
   @Test
   fun fullPageRevealCoversThePaletteAndBackdrop() {
     launchPage(ThemeActivity()).use {
@@ -78,7 +196,9 @@ class ThemeRevealLifecycleTest {
         val primary = options.palette(page.context).primary
         val target = if (Color.BLACK == primary) { Color.WHITE } else { Color.BLACK }
         val expected = options.withThemeColor(target).palette(page.context)
-        val preview = activity.renderPreview(target).content
+        val layer = activity.renderPreview(ThemeChoice("Test", target))
+        assertEquals(expected.background, layer.backgroundColor)
+        val preview = layer.content
         preview.layoutExactly(page.width, page.height)
         assertNull(preview.background)
         assertFalse(preview.descendants.any { it is Actionbar || it is RecyclerView })
@@ -112,38 +232,56 @@ class ThemeRevealLifecycleTest {
   fun onlyVisibleChecksAreReplacedAndTheOriginalSelectionIsUntouched() {
     launchPage(ThemeActivity()).use { scenario ->
       scenario.onActivity { host ->
-        val entries = (0 until 20).map { ThemePaletteEntry(it.toString(), Color.rgb(it, 0, 0)) }
-        val palette = ThemePaletteAdapter { _, _ -> }
-        palette.let {
-          it.updateItems(entries)
-          it.updateSelection(0, Color.BLACK)
+        val choices = curatedThemes(host)
+        val colors = host.repo.options.value.palette(host)
+        val paletteAdapter = ThemePaletteAdapter({}, {}) { _, _ -> }
+        paletteAdapter.render(choices, choices.first(), colors)
+        val manager = GridLayoutManager(host, 2)
+        manager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+          override fun getSpanSize(position: Int) = if (paletteAdapter.isPreset(position)) { 1 } else { 2 }
         }
         val list = RecyclerView(host).apply {
-          this.layoutManager = GridLayoutManager(host, 2)
-          this.adapter = palette
-          this.layoutExactly(200.dpi, 100.dpi)
+          this.layoutManager = manager
+          this.adapter = paletteAdapter
+          this.itemAnimator = null
+          this.layoutExactly(320.dpi, 360.dpi)
         }
-        val original = checkNotNull(list.findViewHolderForAdapterPosition(0)).itemView
-        val next = checkNotNull(list.findViewHolderForAdapterPosition(1)).itemView
-        val layer = FrameLayout(host)
-        val check = checkNotNull(palette.addPreviewMarks(layer, list, 1))
-        layer.layoutExactly(list.width, list.height)
-        val viewport = layer.children.single() as FrameLayout
-        assertEquals(2, viewport.childCount)
-        assertEquals(Color.BLACK, layer.sample(original.width / 2, original.height / 2))
-        assertEquals(Color.TRANSPARENT, layer.sample(1, 1))
-        assertTrue(check.left >= next.left && check.right <= next.right)
+        val first = (0 until paletteAdapter.itemCount).first { paletteAdapter.isPreset(it) }
+        val original = checkNotNull(list.findViewHolderForAdapterPosition(first)).itemView
+        val next = checkNotNull(list.findViewHolderForAdapterPosition(first + 1)).itemView
+        fun changedCells(choice: ThemeChoice): List<View> {
+          val layer = FrameLayout(host)
+          val check = paletteAdapter.addPreviewRows(layer, list, colors, choice)
+          layer.layoutExactly(list.width, list.height)
+          if (choices[1] == choice) {
+            val selected = checkNotNull(check)
+            assertEquals(next.left, selected.left)
+            assertEquals(next.right, selected.right)
+          } else {
+            assertNull(check)
+          }
+          return layer.descendants.filter { R.id.swatch_circle == it.id }.toList()
+        }
+        assertEquals(2, changedCells(choices[1]).size)
         assertTrue(original.isSelected)
         assertFalse(next.isSelected)
-        val same = FrameLayout(host)
-        assertNull(palette.addPreviewMarks(same, list, 0))
-        assertEquals(0, same.childCount)
-        palette.updateSelection(entries.lastIndex, Color.BLACK)
-        list.layoutExactly(200.dpi, 100.dpi)
-        val offscreen = FrameLayout(host)
-        checkNotNull(palette.addPreviewMarks(offscreen, list, 1))
-        assertEquals(1, (offscreen.children.single() as FrameLayout).childCount)
+        assertTrue(changedCells(choices.first()).isEmpty())
+        paletteAdapter.render(choices, choices.last(), colors)
+        list.layoutExactly(320.dpi, 360.dpi)
+        assertEquals(1, changedCells(choices[1]).size)
+        list.adapter = null
       }
+    }
+  }
+
+  @Test
+  fun reverseRevealRetracesTheForwardCircle() {
+    val forward = themeEasing(reverse = false)
+    val backward = themeEasing(reverse = true)
+    for (frame in 0..100) {
+      val elapsed = frame / 100f
+      val shrinking = 1f - backward.getInterpolation(elapsed)
+      assertEquals(forward.getInterpolation(1f - elapsed), shrinking, .0001f)
     }
   }
 
@@ -177,8 +315,9 @@ class ThemeRevealLifecycleTest {
         if (null != error) {
           throw error
         }
-        val target = activity.repo.options.value.withThemeColor(Color.WHITE).palette(checkNotNull(view).context)
-        assertEquals(target.action, activity.renderPreview(Color.WHITE).waveColor)
+        val context = checkNotNull(view).context
+        val target = activity.repo.options.value.withThemeColor(Color.WHITE).palette(context)
+        assertEquals(target.action, activity.renderPreview(curatedThemes(context).first()).waveColor)
       }
     }
   }
@@ -228,7 +367,8 @@ class ThemeRevealLifecycleTest {
     launchPage(ThemeActivity()).use { scenario ->
       scenario.onActivity { host ->
         val page = host.window.decorView as ViewGroup
-        val reveal = ThemeReveal(page)
+        var cancellations = 0
+        val reveal = ThemeReveal(page) { ++cancellations }
         val origin = Point(page.width / 3, page.height / 4)
         val swatch = View(host)
         val applied = mutableListOf<Int>()
@@ -242,6 +382,7 @@ class ThemeRevealLifecycleTest {
             it.scaleY = .9f
           }
           reveal.cancel()
+          assertEquals(1, cancellations)
           assertFalse(reveal.active)
           assertTrue(applied.isEmpty())
           assertScaleRestored(swatch)

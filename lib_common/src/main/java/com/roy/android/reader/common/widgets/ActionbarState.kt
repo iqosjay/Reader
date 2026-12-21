@@ -2,6 +2,7 @@ package com.roy.android.reader.common.widgets
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.Drawable
 import android.view.MenuItem
 import android.view.View
 import android.widget.ImageView
@@ -18,9 +19,11 @@ class ActionbarState(@IdRes internal val menuButtonId: Int) {
     @IdRes val id: Int,
     @DrawableRes val icon: Int,
     val description: String,
-    val click: (() -> Unit)? = null,
+    val click: ((View) -> Unit)? = null,
     @MenuRes val menu: Int = 0,
-    val onItem: ((MenuItem) -> Boolean)? = null
+    val onItem: ((MenuItem) -> Boolean)? = null,
+    val drawable: Drawable? = null,
+    val longClick: ((View) -> Unit)? = null
   )
   internal data class Search(val hint: String, val clear: String, val close: String)
   internal data class Colors(val primary: Int, val onPrimary: Int, val accent: Int, val onAccent: Int)
@@ -69,7 +72,13 @@ class ActionbarState(@IdRes internal val menuButtonId: Int) {
 
   fun action(@IdRes id: Int, @DrawableRes icon: Int, description: String, click: () -> Unit) {
     search = null
-    action = Action(id, icon, description, click)
+    action = Action(id, icon, description, click = { click() })
+    changed?.invoke()
+  }
+
+  fun action(@IdRes id: Int, drawable: Drawable, description: String, longClick: (View) -> Unit, click: (View) -> Unit) {
+    search = null
+    action = Action(id, 0, description, click, drawable = drawable, longClick = longClick)
     changed?.invoke()
   }
 
@@ -93,7 +102,7 @@ class ActionbarState(@IdRes internal val menuButtonId: Int) {
   }
 
   // The overlay never takes focus or registers the live bar's click and search callbacks.
-  fun createPreview(context: Context, label: CharSequence, primary: Int, onPrimary: Int): View {
+  fun createPreview(context: Context, label: CharSequence, primary: Int, onPrimary: Int, icon: Drawable? = null): View {
     val navigationIcon = navigation?.icon
     val leading = ImageView(context).apply {
       this.scaleType = ImageView.ScaleType.CENTER
@@ -107,7 +116,8 @@ class ActionbarState(@IdRes internal val menuButtonId: Int) {
     }
     val trailing = ImageView(context).apply { this.scaleType = ImageView.ScaleType.CENTER }
     val content = ActionbarContent(context, leading, trailing)
-    content.bind(this, label, onPrimary)
+    // Preview drawables need their own callback, independent of the live action.
+    content.bind(this, label, onPrimary, icon)
     return content.toolbar.apply {
       this.setBackgroundColor(primary)
       this.isSaveFromParentEnabled = false

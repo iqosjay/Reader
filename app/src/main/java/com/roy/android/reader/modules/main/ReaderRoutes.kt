@@ -22,6 +22,7 @@ import com.roy.android.reader.modules.settings.ReadingSettingsActivity
 import com.roy.android.reader.modules.settings.SettingsActivity
 import com.roy.android.reader.modules.statistics.StatisticsActivity
 import com.roy.android.reader.modules.theme.ThemeActivity
+import com.roy.android.reader.modules.theme.ThemeEditorActivity
 import com.roy.android.reader.modules.transfer.SendBookActivity
 import com.roy.android.reader.modules.transfer.TransferActivity
 import com.roy.android.reader.parser.Position
@@ -50,6 +51,7 @@ internal object ReaderRoutes : ActivityRoutes {
   private const val SETTINGS = "settings"
   private const val STATISTICS = "statistics"
   private const val THEME = "theme"
+  private const val THEME_EDITOR = "theme_editor"
   private const val SEND_BOOK = "send_book"
   private const val TRANSFER = "transfer"
 
@@ -77,21 +79,22 @@ internal object ReaderRoutes : ActivityRoutes {
     is SettingsActivity         -> SETTINGS
     is StatisticsActivity       -> STATISTICS
     is ThemeActivity            -> THEME
+    is ThemeEditorActivity      -> THEME_EDITOR
     is SendBookActivity         -> SEND_BOOK
     is TransferActivity         -> TRANSFER
     else                        -> error(ERROR_UNREGISTERED_PAGE)
   }
 
   override fun supports(key: String, args: Bundle): Boolean = when (key) {
-    BOOK_DETAIL, READING, CONTENTS, SEARCH -> !args.getString(PageArgs.BOOK).isNullOrBlank() &&
+    BOOK_DETAIL, READING, CONTENTS, SEARCH   -> !args.getString(PageArgs.BOOK).isNullOrBlank() &&
       0 <= args.getInt(PageArgs.CHAPTER) && 0 <= args.getInt(PageArgs.OFFSET)
-    GROUP_BOOKS                            -> null != args.getString(PageArgs.GROUP)
-    LICENSE_DETAIL                         -> !args.getString(LicenseDetailActivity.EXTRA_FILE).isNullOrBlank()
+    GROUP_BOOKS                              -> null != args.getString(PageArgs.GROUP)
+    LICENSE_DETAIL                           -> !args.getString(LicenseDetailActivity.EXTRA_FILE).isNullOrBlank()
     MAIN, NOTES, ABOUT, LICENSES, GROUPS,
     HISTORY, IMPORT, ARCHIVE, SCANNER, FONT,
     READING_SETTINGS, SETTINGS, STATISTICS,
-    THEME, TRANSFER, SEND_BOOK             -> true
-    else                                   -> false
+    THEME, THEME_EDITOR, TRANSFER, SEND_BOOK -> true
+    else                                     -> false
   }
 
   override fun restore(key: String, args: Bundle): VirtualActivity {
@@ -127,6 +130,7 @@ internal object ReaderRoutes : ActivityRoutes {
       SETTINGS         -> SettingsActivity()
       STATISTICS       -> StatisticsActivity()
       THEME            -> ThemeActivity()
+      THEME_EDITOR     -> ThemeEditorActivity(args.getString(ThemeEditorActivity.EXTRA_THEME))
       TRANSFER         -> TransferActivity()
       else             -> error(ERROR_INVALID_PAGE_KEY)
     }

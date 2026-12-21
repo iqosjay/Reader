@@ -5,86 +5,75 @@ import android.graphics.Color
 import com.roy.android.reader.R
 import com.roy.android.reader.base.BasePresenter
 import com.roy.android.reader.base.IBaseView
+import com.roy.android.reader.database.Options
+import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.modules.settings.palette
 import com.roy.android.reader.theme.Palette
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 
-data class ThemePaletteEntry(val label: String, val color: Int? = null)
-
-internal class ThemePreview(val colors: Palette, val index: Int, val label: String)
+internal fun curatedThemes(context: Context) = listOf(
+  ThemeChoice(context.getString(R.string.theme_snow), Color.WHITE),
+  ThemeChoice(context.getString(R.string.theme_cinnabar), 0xffd32f2f.toInt()),
+  ThemeChoice(context.getString(R.string.theme_sakura), 0xffec407a.toInt()),
+  ThemeChoice(context.getString(R.string.theme_violet), 0xff8e24aa.toInt()),
+  ThemeChoice(context.getString(R.string.theme_indigo), 0xff3f51b5.toInt()),
+  ThemeChoice(context.getString(R.string.theme_sky), 0xff1976d2.toInt()),
+  ThemeChoice(context.getString(R.string.theme_celadon), 0xff00897b.toInt()),
+  ThemeChoice(context.getString(R.string.theme_bamboo), 0xff43a047.toInt()),
+  ThemeChoice(context.getString(R.string.theme_amber), 0xffffb300.toInt()),
+  ThemeChoice(context.getString(R.string.theme_sunset), 0xfff4511e.toInt()),
+  ThemeChoice(context.getString(R.string.theme_coffee), 0xff795548.toInt()),
+  ThemeChoice(context.getString(R.string.theme_ink), 0xff212121.toInt())
+)
 
 interface ThemeContract {
   interface IView : IBaseView {
-    fun showEntries(entries: List<ThemePaletteEntry>)
-    fun showSelection(index: Int, label: String, textColor: Int)
+    fun showThemes(choices: List<ThemeChoice>, selected: ThemeChoice?, label: String, colors: Palette)
   }
 }
 
 class ThemePresenter : BasePresenter<ThemeContract.IView>() {
-  private var swatches = emptyList<ThemePaletteEntry>()
-
   override fun onAttach(iv: ThemeContract.IView) {
     observe {
       repo.ready.first { it }
-      swatches = entries(repo.strings)
-      this@ThemePresenter.iv?.showEntries(swatches)
-      updateSelection(repo.options.value.palette(repo.strings))
+      val context = repo.strings
+      val presets = curatedThemes(context)
+      repo.options.collect { options ->
+        val choices = presets + options.savedThemes()
+        val colors = options.palette(context)
+        val selected = options.activeChoice(choices, colors.primary)
+        val label = selected?.name ?: context.getString(R.string.reader_color_code, colors.primary and 0xffffff)
+        iv.showThemes(choices, selected, label, colors)
+      }
     }
   }
 
-  override fun onDetach() {
-    // The next page instance may be using a different locale and an empty adapter.
-    swatches = emptyList()
+  private fun Options.activeChoice(choices: List<ThemeChoice>, primary: Int): ThemeChoice? {
+    val id = values[PreferenceKeys.THEME_ID]
+    return choices.firstOrNull { id == it.id && primary == it.primary }
   }
 
-  fun select(color: Int) {
+  fun select(choice: ThemeChoice) {
     val current = repo.options.value
-    val next = current.withThemeColor(color)
+    val next = current.withTheme(choice)
     if (next != current) {
       repo.configure(next)
     }
   }
 
-  fun reset() {
-    val defaults = repo.options.value.withDefaultTheme()
-    repo.configure(defaults)
-    // Reset should scroll to the default family even if the selection did not change.
-    updateSelection(defaults.palette(repo.strings))
+  fun remove(id: String) {
+    repo.configure(repo.options.value.removeTheme(id))
   }
 
-  internal fun preview(color: Int) = selection(repo.options.value.withThemeColor(color).palette(repo.strings))
+  internal val mode get() = repo.options.value.appearanceMode
 
-  private fun selection(colors: Palette): ThemePreview {
-    val index = swatches.indexOfFirst { colors.primary == it.color }
-    val label = swatches.getOrNull(index)?.label ?: repo.strings.getString(R.string.reader_color_code, colors.primary and 0xffffff)
-    return ThemePreview(colors, index, label)
-  }
-
-  fun updateSelection(colors: Palette) {
-    if (swatches.isNotEmpty()) {
-      selection(colors).let { iv?.showSelection(it.index, it.label, colors.text) }
+  internal fun selectMode(next: AppearanceMode) {
+    if (next != mode) {
+      repo.configure(PreferenceKeys.THEME_MODE, next.value)
     }
   }
 
-  suspend fun entries(context: Context): List<ThemePaletteEntry> = withContext(Dispatchers.IO) {
-    val names = context.resources.getStringArray(R.array.palette_names)
-    buildList {
-      for (family in Palette.families.indices) {
-        val name = names[family]
-        add(ThemePaletteEntry(name))
-        val colors = Palette.colors(context, family)
-        for (shade in Palette.shades) {
-          val color = colors[shade] ?: continue
-          add(ThemePaletteEntry(context.getString(R.string.swatch_label, name, shade.uppercase()), color))
-        }
-      }
-      for ((resource, color) in listOf(R.string.black to Color.BLACK, R.string.white to Color.WHITE)) {
-        val name = context.getString(resource)
-        add(ThemePaletteEntry(name))
-        add(ThemePaletteEntry(name, color))
-      }
-    }
-  }
+  internal fun preview(choice: ThemeChoice) = repo.options.value.withTheme(choice).palette(repo.strings)
+
+  internal fun preview(mode: AppearanceMode) = repo.options.value.change(PreferenceKeys.THEME_MODE, mode.value).palette(repo.app)
 }

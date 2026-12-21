@@ -38,6 +38,8 @@ data class Row(
   val draggable: Boolean = false
 )
 
+internal val Row.isHeader get() = key.startsWith(HEADER_PREFIX)
+
 fun View.round(color: Int, radius: Int, ripple: Boolean = false) {
   val shape = GradientDrawable().apply {
     this.cornerRadius = radius.dpf
@@ -89,7 +91,7 @@ open class RowAdapter(
 
   private fun checkColors(colors: Palette) = ColorStateList(
     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-    intArrayOf(colors.action, colors.muted)
+    intArrayOf(colors.actionControl, colors.muted)
   )
 
   protected fun TextView.showLabel(value: String, foreground: Int) {
@@ -128,7 +130,7 @@ open class RowAdapter(
     val row = item(position)
     holder.let { views ->
       views.itemView.let { view ->
-        val interactive = !row.key.startsWith(HEADER_PREFIX) && ShelfRowKeys.QUICK != row.key
+        val interactive = !row.isHeader && ShelfRowKeys.QUICK != row.key
         if (interactive) {
           view.setClickAction(row.key) { click(row, false) }
         } else {
@@ -150,12 +152,16 @@ open class RowAdapter(
   protected open fun bind(holder: Holder, row: Row) {
     val views = holder.itemView as ItemRowView
     views.run {
-      val header = row.key.startsWith(HEADER_PREFIX) && !row.key.contains(':')
+      val header = row.isHeader && !row.key.contains(':')
       label.let {
         it.text = row.title
         it.textSize = if (header) { 14f } else { 16f }
         it.setTypeface(Typography.regular(it.context), if (header || row.selected) { Typeface.BOLD } else { Typeface.NORMAL })
-        it.setTextColor(if (header || row.selected) { palette.ink } else { palette.text })
+        it.setTextColor(when {
+          row.selected -> palette.actionText
+          header       -> palette.ink
+          else         -> palette.text
+        })
       }
       detail.let {
         it.typeface = Typography.regular(it.context)
@@ -166,12 +172,12 @@ open class RowAdapter(
       isActivated = row.checked ?: row.selected
       selectedMark.let {
         it.isVisible = row.selected && null == row.checked
-        it.setColorFilter(palette.ink)
+        it.setColorFilter(palette.actionControl)
       }
       icon.let {
         it.text = row.icon
         it.isVisible = row.icon.isNotBlank() || null != row.color
-        it.setTextColor(row.color?.let { value -> Palette.contrast(value) } ?: palette.ink)
+        it.setTextColor(row.color?.let { value -> Palette.contrast(value) } ?: palette.actionIcon)
         if (null == row.color) {
           it.background = null
         } else {

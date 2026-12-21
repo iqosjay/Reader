@@ -162,8 +162,10 @@
   <item type="id" name="system_light" />
   <item type="id" name="tabs" />
   <item type="id" name="theme_back" />
-  <item type="id" name="theme_overflow" />
+  <item type="id" name="theme_mode" />
   <item type="id" name="theme_palette" />
+  <item type="id" name="theme_color_picker" />
+  <item type="id" name="theme_editor_scroll" />
   <item type="id" name="theme_reveal_surface" />
   <item type="id" name="theme_panel" />
   <item type="id" name="theme_restore" />

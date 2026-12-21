@@ -3,14 +3,14 @@
     <item name="colorPrimary">@color/brand</item>
     <item name="colorPrimaryVariant">@color/brand</item>
     <item name="colorPrimaryDark">@color/brand</item>
-    <item name="colorOnPrimary">#000000</item>
+    <item name="colorOnPrimary">@color/on_brand</item>
     <item name="colorSecondary">@color/secondary</item>
     <item name="colorSecondaryVariant">?attr/colorSecondary</item>
     <item name="colorOnSecondary">@color/on_secondary</item>
     <item name="colorControlActivated">?attr/colorSecondary</item>
     <item name="colorAccent">@color/secondary</item>
     <item name="android:colorAccent">@color/secondary</item>
-    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightStatusBar">@bool/light_status_bar</item>
     <item name="android:windowBackground">@color/paper</item>
     <item name="android:fontFamily">@font/noto_sc</item>
     <item name="fontFamily">@font/noto_sc</item>

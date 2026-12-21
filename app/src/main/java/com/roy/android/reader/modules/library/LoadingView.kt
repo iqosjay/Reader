@@ -89,7 +89,7 @@ internal class LoadingView(context: Context, attrs: AttributeSet?, style: Int, r
     title.setTextColor(colors.text)
     status.setTextColor(colors.muted)
     percent.setTextColor(colors.text)
-    val ink = Palette.readable(colors.action, colors.surface)
+    val ink = colors.actionText
     cancel.let {
       it.setTextColor(ink)
       it.rippleColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 36))

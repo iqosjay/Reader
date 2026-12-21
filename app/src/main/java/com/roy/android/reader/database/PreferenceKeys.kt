@@ -5,6 +5,9 @@ internal object PreferenceKeys {
   const val THEME_MODE = "night"
   const val PRIMARY = "primary"
   const val LEGACY_ACCENT = "accent"
+  const val THEME_ACCENT = "themeAccent"
+  const val THEME_ID = "themeId"
+  const val SAVED_THEMES = "savedThemes"
   const val E_INK = "eink"
 
   const val SORT = "sort"

@@ -17,28 +17,56 @@ import com.roy.android.reader.R
 import com.roy.android.reader.base.BaseActivity
 import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.widgets.RecyclerListView
-import com.roy.android.reader.database.PreferenceKeys
-import com.roy.android.reader.modules.settings.chooseSetting
+import com.roy.android.reader.modules.settings.palette
 import com.roy.android.reader.theme.Palette
+import com.roy.android.reader.util.choose
+import com.roy.android.reader.util.confirm
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), ThemeContract.IView {
   private val content get() = contentView as ThemeContentView
-  private val adapter: ThemePaletteAdapter = ThemePaletteAdapter { color, swatch ->
-    if (isResumed && !isFinishing && !content.reveal.active) {
-      content.let { views ->
-        views.themePalette.stopScroll()
-        views.reveal.start(views.origin(swatch), animationsEnabled(), swatch, { renderPreview(color) }) {
-          if (isResumed && !isFinishing) {
-            presenter.select(color)
+  private val adapter = ThemePaletteAdapter(::createTheme, ::manageTheme, ::selectTheme)
+  private var dialog: Job? = null
+
+  private fun createTheme() {
+    if (canChangeTheme()) {
+      presentActivity(ThemeEditorActivity())
+    }
+  }
+
+  private fun manageTheme(choice: ThemeChoice) {
+    val id = choice.id ?: return
+    if (!canChangeTheme()) {
+      return
+    }
+    dialog = viewLifecycleOwner.lifecycleScope.launch {
+      val actions = listOf(getString(R.string.edit), getString(R.string.delete))
+      when (host.choose(viewLifecycleOwner, choice.name, actions)) {
+        0 -> presentActivity(ThemeEditorActivity(id))
+        1 -> {
+          if (host.confirm(getString(R.string.delete), getString(R.string.theme_remove, choice.name))) {
+            presenter.remove(id)
           }
         }
       }
     }
   }
-  private lateinit var grid: GridLayoutManager
-  private var scrollToSelection = false
+
+  private fun selectTheme(choice: ThemeChoice, swatch: View) {
+    if (!canChangeTheme()) {
+      return
+    }
+    content.let { views ->
+      views.themePalette.stopScroll()
+      views.reveal.start(views.origin(swatch, useTouch = true), animationsEnabled(), swatch, { renderPreview(choice) }) {
+        if (isResumed && !isFinishing) {
+          presenter.select(choice)
+        }
+      }
+    }
+  }
 
   override fun createPresenter() = ThemePresenter()
 
@@ -49,24 +77,14 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
 
   override fun onViewCreated(savedInstanceState: Bundle?) {
     super.onViewCreated(savedInstanceState)
-    scrollToSelection = null == savedInstanceState
     useActionbar(content.barSlot, getString(R.string.theme))
-    actionbar.overflow(R.id.theme_overflow, R.menu.theme, getString(androidx.appcompat.R.string.abc_action_menu_overflow_description)) { item ->
-      if (!content.reveal.active) {
-        when (item.itemId) {
-          R.id.mode  -> viewLifecycleOwner.lifecycleScope.launch { host.chooseSetting(PreferenceKeys.THEME_MODE, viewLifecycleOwner) }
-          R.id.reset -> {
-            scrollToSelection = true
-            presenter.reset()
-          }
-        }
-      }
-      true
-    }
+    bindMode(repo.options.value.palette(host).dark)
     adapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
-    grid = GridLayoutManager(context, 4).also { manager ->
+    val config = resources.configuration
+    val columns = (config.screenWidthDp / (76f * config.fontScale.coerceAtLeast(1f))).toInt().coerceIn(2, 4)
+    val grid = GridLayoutManager(context, columns).also { manager ->
       manager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-        override fun getSpanSize(position: Int) = if (adapter.isHeading(position)) { grid.spanCount } else { 1 }
+        override fun getSpanSize(position: Int) = if (adapter.isPreset(position)) { 1 } else { manager.spanCount }
       }
     }
     content.themePalette.let {
@@ -75,8 +93,84 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
     }
   }
 
-  override fun showEntries(entries: List<ThemePaletteEntry>) {
-    adapter.updateItems(entries)
+  private fun bindMode(dark: Boolean) {
+    content.let {
+      it.dark = dark
+      it.modeIcon.sunFraction = if (dark) { 1f } else { 0f }
+    }
+    val description = if (dark) { R.string.theme_mode_switch_light } else { R.string.theme_mode_switch_dark }
+    actionbar.action(R.id.theme_mode, content.modeIcon, getString(description), ::chooseMode) { button ->
+      if (canChangeTheme()) {
+        switchMode(AppearanceMode.toggle(content.dark), button)
+      }
+    }
+  }
+
+  private fun canChangeTheme() = isResumed && !isFinishing && !content.reveal.active && !(dialog?.isActive ?: false)
+
+  private fun chooseMode(button: View) {
+    if (!canChangeTheme()) {
+      return
+    }
+    dialog = viewLifecycleOwner.lifecycleScope.launch {
+      val modes = AppearanceMode.entries
+      val selected = host.choose(viewLifecycleOwner, getString(R.string.appearance_mode), modes.map { getString(it.label) }, modes.indexOf(presenter.mode))
+      val next = modes.getOrNull(selected) ?: return@launch
+      if (isResumed && !isFinishing && !content.reveal.active && next != presenter.mode) {
+        switchMode(next, button)
+      }
+    }
+  }
+
+  private fun switchMode(next: AppearanceMode, button: View) {
+    val colors = presenter.preview(next)
+    val page = content
+    if (colors.dark == page.dark) {
+      // Changing to system mode can leave the actual appearance unchanged.
+      presenter.selectMode(next)
+      return
+    }
+    page.themePalette.stopScroll()
+    val center = page.origin(button, useTouch = false)
+    page.reveal.start(center, animationsEnabled(), null, {
+      renderModePreview(colors)
+    }) {
+      if (isResumed && !isFinishing) {
+        presenter.selectMode(next)
+      }
+    }
+  }
+
+  internal fun renderModePreview(colors: Palette): ThemePreviewLayer {
+    val label = actionbar.subtitle ?: ""
+    val icons = mutableListOf(content.modeIcon)
+    fun layer(palette: Palette): FrameLayout {
+      val icon = DayNightDrawable(content.dark)
+      icons.add(icon)
+      val preview = previewChrome(palette, label, icon)
+      adapter.addPreviewRows(preview, content.themePalette, palette, changingMode = true)
+      return preview
+    }
+    // Keep the dark layer on top so it expands at night and retracts on the way back to daylight.
+    val reverse = !colors.dark
+    val from = if (reverse) {
+      val current = repo.options.value.palette(host)
+      OutgoingTheme(layer(current), current.background)
+    } else {
+      null
+    }
+    val easing = themeEasing(reverse)
+    // Drawables in detached reveal layers cannot start their own animators. Drive all copies with the same clock.
+    return ThemePreviewLayer(layer(colors), colors.action, backgroundColor = colors.background, reverseFrom = from) { elapsed ->
+      val fraction = easing.getInterpolation((elapsed / 240f).coerceIn(0f, 1f))
+      val sun = if (colors.dark) { fraction } else { 1f - fraction }
+      icons.forEach { it.sunFraction = sun }
+    }
+  }
+
+  override fun showThemes(choices: List<ThemeChoice>, selected: ThemeChoice?, label: String, colors: Palette) {
+    actionbar.subtitle = label
+    adapter.render(choices, selected, colors)
     content.themePalette.let {
       if (null == it.adapter) {
         it.adapter = adapter
@@ -84,33 +178,27 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
     }
   }
 
-  override fun showSelection(index: Int, label: String, textColor: Int) {
-    actionbar.subtitle = label
-    adapter.updateSelection(index, textColor)
-    if (scrollToSelection) {
-      scrollToSelection = false
-      val heading = (index downTo 0).firstOrNull { adapter.isHeading(it) } ?: 0
-      grid.scrollToPositionWithOffset(heading, 0)
-    }
-  }
-
   override fun onPalette(colors: Palette) {
+    if (colors.dark != content.dark) {
+      bindMode(colors.dark)
+    }
     content.let {
       it.backdrop.setBackgroundColor(colors.background)
       it.themePalette.setEmptyColors(colors.text, colors.muted)
     }
-    presenter.updateSelection(colors)
   }
 
-  internal fun renderPreview(color: Int): ThemePreviewLayer {
-    val preview = presenter.preview(color)
-    val colors = preview.colors
-    val page = content
-    val layer = FrameLayout(context).apply {
-      this.layoutDirection = page.layoutDirection
-    }
+  internal fun renderPreview(choice: ThemeChoice): ThemePreviewLayer {
+    val colors = presenter.preview(choice)
+    val layer = previewChrome(colors, choice.name, DayNightDrawable(colors.dark))
+    val check = adapter.addPreviewRows(layer, content.themePalette, colors, choice)
+    val waveColor = if (Color.WHITE == choice.primary) { colors.action } else { choice.primary }
+    return ThemePreviewLayer(layer, waveColor, check, colors.background)
+  }
 
-    // Choosing a swatch preserves the light/dark mode. Leave the grid and the real bar shadow visible.
+  private fun previewChrome(colors: Palette, label: CharSequence, icon: DayNightDrawable): FrameLayout {
+    val page = content
+    val layer = FrameLayout(context).apply { this.layoutDirection = page.layoutDirection }
     val backdrop = page.backdrop
     val surface = windowSurface(colors)
     fun edge(left: Int, top: Int, width: Int, height: Int) {
@@ -124,15 +212,15 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
     edge(0, backdrop.top, backdrop.left, backdrop.height)
     edge(backdrop.right, backdrop.top, page.width - backdrop.right, backdrop.height)
 
-    val bar = actionbar.createPreview(context, preview.label, colors.brand, colors.onBrand)
+    val bar = actionbar.createPreview(context, label, colors.brand, colors.onBrand, icon)
     val slot = page.barSlot
     layer.addView(bar, previewBounds(backdrop.left + slot.left, backdrop.top + slot.top, slot.width, slot.height))
-    val check = adapter.addPreviewMarks(layer, page.themePalette, preview.index)
-    val waveColor = if (Color.WHITE == color) { colors.action } else { color }
-    return ThemePreviewLayer(layer, waveColor, check)
+    return layer
   }
 
   override fun onPause() {
+    dialog?.cancel()
+    dialog = null
     content.reveal.cancel()
     super.onPause()
   }
@@ -160,7 +248,15 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
       this.id = R.id.theme_reveal_surface
       this.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     }
-    val reveal = ThemeReveal(revealSurface)
+    var dark = false
+    val modeIcon = DayNightDrawable(false)
+    private val backgroundReveal = FrameLayout(context).apply {
+      this.visibility = INVISIBLE
+      this.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    val reveal = ThemeReveal(revealSurface, backgroundReveal) {
+      modeIcon.sunFraction = if (dark) { 1f } else { 0f }
+    }
     private var tap: Point? = null
 
     val barSlot = FrameLayout(context)
@@ -170,12 +266,13 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
       this.clipToPadding = false
       this.isVerticalScrollBarEnabled = true
       val inset = 16.dpi
-      this.setPadding(inset, 0, inset, inset)
+      this.setPadding(inset, inset, inset, inset)
     }
 
     init {
       clipToPadding = false
       val barHeight = 56.dpi
+      backdrop.addView(backgroundReveal, MATCH_PARENT, MATCH_PARENT)
       backdrop.addView(barSlot, MATCH_PARENT, barHeight)
       addView(backdrop, MATCH_PARENT, MATCH_PARENT)
       addView(themePalette, LayoutParams(MATCH_PARENT, MATCH_PARENT).apply {
@@ -228,11 +325,11 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
       return handled
     }
 
-    fun origin(swatch: View): Point {
+    fun origin(anchor: View, useTouch: Boolean): Point {
       val bounds = Rect()
-      swatch.getDrawingRect(bounds)
-      offsetDescendantRectToMyCoords(swatch, bounds)
-      return tap?.takeIf { bounds.contains(it.x, it.y) } ?: Point(bounds.centerX(), bounds.centerY())
+      anchor.getDrawingRect(bounds)
+      offsetDescendantRectToMyCoords(anchor, bounds)
+      return tap?.takeIf { useTouch && bounds.contains(it.x, it.y) } ?: Point(bounds.centerX(), bounds.centerY())
     }
   }
 }

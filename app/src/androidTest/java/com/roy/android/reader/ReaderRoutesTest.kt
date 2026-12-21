@@ -26,6 +26,7 @@ import com.roy.android.reader.modules.settings.ReadingSettingsActivity
 import com.roy.android.reader.modules.settings.SettingsActivity
 import com.roy.android.reader.modules.statistics.StatisticsActivity
 import com.roy.android.reader.modules.theme.ThemeActivity
+import com.roy.android.reader.modules.theme.ThemeEditorActivity
 import com.roy.android.reader.modules.transfer.SendBookActivity
 import com.roy.android.reader.modules.transfer.TransferActivity
 import com.roy.android.reader.parser.Position
@@ -47,7 +48,7 @@ class ReaderRoutesTest {
         ArchiveActivity(), GroupBooksActivity("group"), NotesActivity("book"),
         ContentsActivity("book", 7), ReadingActivity("book", Position(7, 19), true, "transient-frame"),
         SearchActivity("book", true, 7), ScannerActivity(), FontActivity(), ReadingSettingsActivity(),
-        SettingsActivity(), StatisticsActivity(), ThemeActivity(), TransferActivity(), SendBookActivity()
+        SettingsActivity(), StatisticsActivity(), ThemeActivity(), ThemeEditorActivity("saved"), TransferActivity(), SendBookActivity()
       )
       val direct = ScannerActivity(direct = true)
       val restoredScanner = ReaderRoutes.restore(ReaderRoutes.key(direct), Bundle(direct.args))
