@@ -1,10 +1,14 @@
 package com.roy.android.reader.common.widgets
 
+import android.content.Context
 import android.graphics.Color
 import android.view.MenuItem
+import android.view.View
+import android.widget.ImageView
 import androidx.annotation.DrawableRes
 import androidx.annotation.IdRes
 import androidx.annotation.MenuRes
+import androidx.core.view.isVisible
 import com.roy.android.reader.common.R
 
 /** Each page owns its configuration. Only the currently displayed page can update the window's bar. */
@@ -88,15 +92,27 @@ class ActionbarState(@IdRes internal val menuButtonId: Int) {
     onSearchMode(true)
   }
 
-  // A detached render must never replace the shared bar's callbacks or own its focus.
-  fun preview(label: CharSequence, primary: Int, onPrimary: Int): ActionbarState = ActionbarState(menuButtonId).also {
-    it.animated = false
-    it.title = title
-    it.subtitle = label
-    it.navigation = navigation?.copy(click = {})
-    it.action = action?.copy(click = null, onItem = null)
-    it.actionEnabled = actionEnabled
-    it.colors = colors.copy(primary = primary, onPrimary = onPrimary)
+  // The overlay never takes focus or registers the live bar's click and search callbacks.
+  fun createPreview(context: Context, label: CharSequence, primary: Int, onPrimary: Int): View {
+    val navigationIcon = navigation?.icon
+    val leading = ImageView(context).apply {
+      this.scaleType = ImageView.ScaleType.CENTER
+      this.isVisible = null != navigationIcon
+      if (null != navigationIcon) {
+        this.setImageDrawable(MenuDrawable().apply {
+          this.iconColor = onPrimary
+          this.setIcon(navigationIcon, animated = false)
+        })
+      }
+    }
+    val trailing = ImageView(context).apply { this.scaleType = ImageView.ScaleType.CENTER }
+    val content = ActionbarContent(context, leading, trailing)
+    content.bind(this, label, onPrimary)
+    return content.toolbar.apply {
+      this.setBackgroundColor(primary)
+      this.isSaveFromParentEnabled = false
+      this.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    }
   }
 
   fun handleBack() {

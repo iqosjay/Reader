@@ -13,7 +13,7 @@ Reader 是一款 Android 离线小说阅读器，支持 **TXT 和无 DRM 的 EPU
 - 两台手机可以通过临时热点扫码传书，无需路由器。电脑仍可通过浏览器传书。
 - 批量导入时可以查看正在复制的文件和导入进度，也可以中途取消。
 - 书架新增侧边菜单，常用功能可直接打开。搜索框展开时覆盖整个顶部栏，左侧菜单图标变为返回箭头。
-- 选择主题时，新配色从点击的色块向全屏展开，可同时看到列表和顶部栏的变化。
+- 点选主题色时，色块轻微回弹，一圈淡色波纹从触点扩散。顶部栏和选中标记随波纹更新，动画结束后保存配色。
 
 ## 功能一览
 
@@ -130,7 +130,7 @@ Copy-Item -LiteralPath .\app\build\outputs\apk\release\app-release.apk -Destinat
 Get-FileHash -LiteralPath .\app_2.0.0.apk -Algorithm SHA256
 ```
 
-当前下载包的 SHA-256 为 `C9D75EE3189CC989913536CD0CA80769B09C6055C22FCABFC59D9E7BBAB892D9`。
+当前下载包的 SHA-256 为 `54DAE3B054DD66E46D64FE9AFBF8BBE15ADC9973CB101568BF3A29ED99B0108D`。
 
 Release 启用 R8 代码优化、混淆和资源缩减。排查崩溃时，请使用对应版本的 `mapping.txt` 还原堆栈。
 
@@ -154,6 +154,8 @@ Reader 使用 Kotlin、Java 和 Android 原生 View，界面遵循 Material Desi
 [LauncherActivity](app/src/main/java/com/roy/android/reader/modules/main/LauncherActivity.kt) 是唯一的 Android Activity，负责接收外部文件、桌面组件和朗读通知的请求。它通过 `ActivityLayout` 承载页面，书架 `MainActivity` 是栈底页面。
 
 [VirtualActivity](lib_ktv/src/main/java/lib/roy/android/ktv/base/VirtualActivity.kt) 无泛型，管理页面生命周期和导航。`lib_ktv` 的命名空间为 `lib.roy.android.ktv`。业务页继承 [BaseActivity](app/src/main/java/com/roy/android/reader/base/BaseActivity.kt) 并实现视图接口，在 `onCreate()` 里通过 `setContentView()` 设置内容。列表页复用 `ListContentView`。普通页面共享由 [ActionbarHost](app/src/main/java/com/roy/android/reader/modules/main/ActionbarHost.kt) 管理的一个 `Actionbar`，每个页面独立保存标题、操作和搜索状态。阅读页保留全屏控件和章节抽屉。每个栈项独立管理一个 [Presenter](app/src/main/java/com/roy/android/reader/base/BasePresenter.kt)，旋转屏幕时保留 Presenter，重建页面和视图。
+
+[主题切换动画](app/src/main/java/com/roy/android/reader/modules/theme/ThemeReveal.kt) 复用当前色板和顶部栏阴影，只预览系统栏背景、顶部栏内容和可见的新旧勾选标记。预览无需创建全屏位图。动画中途返回、旋转屏幕或离开应用会取消本次选择。
 
 页面通过 `presentActivity(SettingsActivity())` 直接打开新实例。宿主重建时，[ReaderRoutes](app/src/main/java/com/roy/android/reader/modules/main/ReaderRoutes.kt) 根据稳定的页面标识和参数重新创建页面。全文搜索通过页面栈回传阅读位置，文件选择和权限请求由宿主的 Activity Result API 处理。
 

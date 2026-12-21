@@ -52,23 +52,14 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : FrameLayout(context, attrs, style, res) {
-  constructor(context: Context, attrs: AttributeSet?, style: Int) : this(context, attrs, style, 0)
-  constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
-  constructor(context: Context) : this(context, null)
-
-  private var page: ActionbarState? = null
-  private var popup: PopupMenu? = null
-  private val titleInset = 72.dpi
-  private val arrow = MenuDrawable()
-  private val navigation = button().apply {
-    this.setImageDrawable(arrow)
-  }
+// The live bar and the theme overlay share geometry without sharing any views or callbacks.
+internal class ActionbarContent(private val context: Context, navigation: ImageView, private val trailing: ImageView) {
+  val titleInset = 72.dpi
   private val title = label(R.style.ReaderBarTitle)
   private val subtitle = label(R.style.ReaderBarSubtitle)
-  private val trailing = button()
+
   // The navigation icon stays live while just the words and right-hand action slide away.
-  private val contents = LinearLayout(context).apply {
+  val contents = LinearLayout(context).apply {
     this.gravity = Gravity.CENTER_VERTICAL
     this.orientation = LinearLayout.HORIZONTAL
     this.setPaddingRelative(titleInset, 0, 4.dpi, 0)
@@ -81,13 +72,55 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     this.addView(labels, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
     this.addView(trailing, 48.dpi, 48.dpi)
   }
-  private val toolbar = FrameLayout(context).apply {
-    this.id = R.id.toolbar
+  val toolbar = FrameLayout(context).apply {
     this.addView(contents, MATCH_PARENT, MATCH_PARENT)
     this.addView(navigation, FrameLayout.LayoutParams(48.dpi, 48.dpi, Gravity.START or Gravity.CENTER_VERTICAL).apply {
       this.marginStart = 4.dpi
     })
   }
+
+  private fun label(appearance: Int) = TextView(context).apply {
+    this.maxLines = 1
+    this.ellipsize = TextUtils.TruncateAt.END
+    this.includeFontPadding = false
+    this.setTextAppearance(appearance)
+  }
+
+  fun bind(owner: ActionbarState, detail: CharSequence?, foreground: Int) {
+    title.let {
+      it.text = owner.title
+      it.setTextColor(foreground)
+    }
+    subtitle.let {
+      it.text = detail
+      it.isVisible = !detail.isNullOrEmpty()
+      it.setTextColor(foreground)
+    }
+    trailing.let {
+      it.isVisible = null != owner.action
+      it.isEnabled = owner.actionEnabled
+      it.alpha = if (owner.actionEnabled) { 1f } else { .38f }
+      it.setImageResource(owner.action?.icon ?: 0)
+      it.setColorFilter(foreground)
+    }
+  }
+}
+
+class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : FrameLayout(context, attrs, style, res) {
+  constructor(context: Context, attrs: AttributeSet?, style: Int) : this(context, attrs, style, 0)
+  constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
+  constructor(context: Context) : this(context, null)
+
+  private var page: ActionbarState? = null
+  private var popup: PopupMenu? = null
+  private val arrow = MenuDrawable()
+  private val navigation = button().apply {
+    this.setImageDrawable(arrow)
+  }
+  private val trailing = button()
+  private val normal = ActionbarContent(context, navigation, trailing)
+  private val contents = normal.contents
+  private val toolbar = normal.toolbar.apply { this.id = R.id.toolbar }
   private val previous = ImageView(context).apply {
     this.isVisible = false
     this.scaleType = ImageView.ScaleType.FIT_XY
@@ -106,13 +139,6 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     if (context.theme.resolveAttribute(androidx.appcompat.R.attr.selectableItemBackgroundBorderless, value, true)) {
       this.setBackgroundResource(value.resourceId)
     }
-  }
-
-  private fun label(appearance: Int) = TextView(context).apply {
-    this.maxLines = 1
-    this.ellipsize = TextUtils.TruncateAt.END
-    this.includeFontPadding = false
-    this.setTextAppearance(appearance)
   }
 
   private val searchLayer = LinearLayout(context).apply {
@@ -285,20 +311,11 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
   private fun update() {
     val owner = page ?: return
     val action = owner.action
-    title.text = owner.title
-    subtitle.let {
-      it.text = owner.subtitle
-      it.isVisible = !owner.subtitle.isNullOrEmpty()
-    }
     updateNavigation(interactive && owner.animated)
     trailing.let {
-      it.isVisible = null != action
       it.id = action?.id ?: View.NO_ID
-      it.isEnabled = owner.actionEnabled
-      it.alpha = if (owner.actionEnabled) { 1f } else { .38f }
       it.contentDescription = action?.description
       TooltipCompat.setTooltipText(it, action?.description)
-      it.setImageResource(action?.icon ?: 0)
     }
     owner.colors.let {
       primary = it.primary
@@ -309,10 +326,8 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
       searchTint = ColorUtils.compositeColors(revealTint(accent), primary)
     }
     setBackgroundColor(primary)
-    title.setTextColor(onPrimary)
-    subtitle.setTextColor(onPrimary)
+    normal.bind(owner, owner.subtitle, onPrimary)
     arrow.iconColor = onPrimary
-    trailing.setColorFilter(onPrimary)
     if (null == reveal && null == searchFade) {
       paintSearch(primary)
     }
@@ -337,7 +352,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
       searchOpen = it.searchOpen
     }
     magnifier.isVisible = !keepsNavigation
-    searchLayer.setPaddingRelative(if (keepsNavigation) { titleInset } else { 0 }, 0, 0, 0)
+    searchLayer.setPaddingRelative(if (keepsNavigation) { normal.titleInset } else { 0 }, 0, 0, 0)
     // Keep the live arrow above both the full-width reveal and the outgoing snapshot.
     if (keepsNavigation || !searchOpen) {
       navigation.bringToFront()

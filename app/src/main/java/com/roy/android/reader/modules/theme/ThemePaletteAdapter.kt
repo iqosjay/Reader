@@ -2,14 +2,12 @@ package com.roy.android.reader.modules.theme
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Canvas
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.view.View.MeasureSpec
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -18,9 +16,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.graphics.ColorUtils
-import androidx.core.graphics.withTranslation
 import androidx.core.view.ViewCompat
-import androidx.core.view.children
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
 import com.roy.android.reader.common.BaseListAdapter
@@ -98,35 +94,26 @@ class ThemePaletteAdapter(private val select: (Int, View) -> Unit) : BaseListAda
     }
   }
 
-  internal fun drawPreview(canvas: Canvas, list: RecyclerView, index: Int, swatch: View?): View? {
-    // Keep the tapped circle separate so its bounce continues across the reveal edge.
-    var selectedView: View? = null
-    for (row in list.children) {
-      val position = list.getChildAdapterPosition(row)
-      if (position !in 0 until itemCount) {
-        continue
-      }
-      val sample = if (row is SwatchView && (selected == position || index == position)) {
-        val entry = item(position)
-        SwatchView(list.context).apply {
-          this.bind(entry.label, requireNotNull(entry.color), index == position)
-        }
-      } else {
-        row
-      }
-      if (row === swatch && sample !== row) {
-        selectedView = sample
-        continue
-      }
-      if (sample !== row) {
-        sample.let {
-          it.measure(MeasureSpec.makeMeasureSpec(row.width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(row.height, MeasureSpec.EXACTLY))
-          it.layout(0, 0, row.width, row.height)
-        }
-      }
-      canvas.withTranslation(row.x, row.y) { sample.draw(canvas) }
+  internal fun addPreviewMarks(layer: FrameLayout, list: RecyclerView, index: Int): View? {
+    if (selected == index) {
+      return null
     }
-    return selectedView
+    // Clip partially scrolled marks at the list edges, just like their actual cells.
+    val viewport = FrameLayout(list.context)
+    fun mark(position: Int, checked: Boolean): View? {
+      if (position !in 0 until itemCount) {
+        return null
+      }
+      val row = list.findViewHolderForAdapterPosition(position)?.itemView as? SwatchView ?: return null
+      val color = item(position).color ?: return null
+      return row.addPreviewMark(viewport, color, checked)
+    }
+    mark(selected, false)
+    val check = mark(index, true)
+    if (0 < viewport.childCount) {
+      layer.addView(viewport, previewBounds(list.left, list.top, list.width, list.height))
+    }
+    return check
   }
 
   private class SwatchView(
@@ -152,6 +139,28 @@ class ThemePaletteAdapter(private val select: (Int, View) -> Unit) : BaseListAda
       isFocusable = true
       minimumHeight = 68.dpi
       addView(circle, LayoutParams(56.dpi, 56.dpi, Gravity.CENTER))
+    }
+
+    fun addPreviewMark(viewport: FrameLayout, color: Int, checked: Boolean): View {
+      // Only the padded icon changes. Cover the old check with the swatch's solid interior.
+      val mark = ImageView(context).apply {
+        if (checked) {
+          this.setImageResource(R.drawable.ic_palette_check)
+          this.setColorFilter(Palette.onSwatch(color))
+        } else {
+          this.setBackgroundColor(color)
+        }
+      }
+      val bounds = circle.run {
+        previewBounds(
+          this@SwatchView.left + left + paddingLeft,
+          this@SwatchView.top + top + paddingTop,
+          width - paddingLeft - paddingRight,
+          height - paddingTop - paddingBottom
+        )
+      }
+      viewport.addView(mark, bounds)
+      return mark
     }
 
     fun bind(label: String, color: Int, checked: Boolean) {

@@ -1,28 +1,21 @@
 package com.roy.android.reader.modules.theme
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Point
 import android.graphics.Rect
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
-import android.view.View.MeasureSpec
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
-import androidx.core.graphics.withClip
-import androidx.core.graphics.withTranslation
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
 import com.roy.android.reader.base.BaseActivity
 import com.roy.android.reader.common.util.Dimensions.dpi
-import com.roy.android.reader.common.widgets.Actionbar
 import com.roy.android.reader.common.widgets.RecyclerListView
 import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.modules.settings.chooseSetting
@@ -36,7 +29,7 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
     if (isResumed && !isFinishing && !content.reveal.active) {
       content.let { views ->
         views.themePalette.stopScroll()
-        views.reveal.start(views.origin(swatch), animationsEnabled(), swatch, { renderPreview(color, swatch) }) {
+        views.reveal.start(views.origin(swatch), animationsEnabled(), swatch, { renderPreview(color) }) {
           if (isResumed && !isFinishing) {
             presenter.select(color)
           }
@@ -109,46 +102,34 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
     presenter.updateSelection(colors)
   }
 
-  internal fun renderPreview(color: Int, swatch: View? = null): ThemeSnapshot {
+  internal fun renderPreview(color: Int): ThemePreviewLayer {
     val preview = presenter.preview(color)
     val colors = preview.colors
-    val image = Bitmap.createBitmap(content.width, content.height, Bitmap.Config.ARGB_8888)
-    var selected: View? = null
-    val canvas = Canvas(image)
-    canvas.drawColor(windowSurface(colors))
-    val backdrop = content.backdrop
-    canvas.withClip(backdrop.left, backdrop.top, backdrop.right, backdrop.bottom) {
-      canvas.drawColor(colors.background)
-      content.themePalette.let { list ->
-        canvas.withTranslation(list.x, list.y) {
-          canvas.clipRect(0, 0, list.width, list.height)
-          selected = adapter.drawPreview(canvas, list, preview.index, swatch)
-        }
-      }
-      val slot = content.barSlot
-      canvas.withTranslation(backdrop.x + slot.x, backdrop.y + slot.y) {
-        // Render the same widgets off screen without rebinding the window's live bar.
-        val bar = Actionbar(context)
-        try {
-          bar.let { toolbar ->
-            toolbar.layoutDirection = slot.layoutDirection
-            toolbar.show(actionbar.preview(preview.label, colors.brand, colors.onBrand))
-            toolbar.measure(MeasureSpec.makeMeasureSpec(slot.width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(slot.height, MeasureSpec.EXACTLY))
-            toolbar.layout(0, 0, slot.width, slot.height)
-            toolbar.draw(canvas)
-          }
-        } finally {
-          bar.release()
-        }
-        // A software Canvas omits the elevation shadow.
-        GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x28000000, 0x10000000, Color.TRANSPARENT)).run {
-          setBounds(0, slot.height, slot.width, slot.height + 6.dpi)
-          draw(canvas)
-        }
+    val page = content
+    val layer = FrameLayout(context).apply {
+      this.layoutDirection = page.layoutDirection
+    }
+
+    // Choosing a swatch preserves the light/dark mode. Leave the grid and the real bar shadow visible.
+    val backdrop = page.backdrop
+    val surface = windowSurface(colors)
+    fun edge(left: Int, top: Int, width: Int, height: Int) {
+      if (0 < width && 0 < height) {
+        val strip = View(context).apply { this.setBackgroundColor(surface) }
+        layer.addView(strip, previewBounds(left, top, width, height))
       }
     }
+    edge(0, 0, page.width, backdrop.top)
+    edge(0, backdrop.bottom, page.width, page.height - backdrop.bottom)
+    edge(0, backdrop.top, backdrop.left, backdrop.height)
+    edge(backdrop.right, backdrop.top, page.width - backdrop.right, backdrop.height)
+
+    val bar = actionbar.createPreview(context, preview.label, colors.brand, colors.onBrand)
+    val slot = page.barSlot
+    layer.addView(bar, previewBounds(backdrop.left + slot.left, backdrop.top + slot.top, slot.width, slot.height))
+    val check = adapter.addPreviewMarks(layer, page.themePalette, preview.index)
     val waveColor = if (Color.WHITE == color) { colors.action } else { color }
-    return ThemeSnapshot(image, waveColor, selected)
+    return ThemePreviewLayer(layer, waveColor, check)
   }
 
   override fun onPause() {
@@ -204,9 +185,19 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+      val moved = reveal.active && (backdrop.left != paddingLeft || backdrop.top != paddingTop ||
+        backdrop.right != width - paddingRight || backdrop.bottom != height - paddingBottom)
+      if (moved) {
+        reveal.cancel()
+      }
       super.onLayout(changed, left, top, right, bottom)
       // Only the reveal extends under the system bars. Its origin stays in page coordinates.
       revealSurface.layout(0, 0, width, height)
+    }
+
+    override fun onDetachedFromWindow() {
+      reveal.cancel()
+      super.onDetachedFromWindow()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
