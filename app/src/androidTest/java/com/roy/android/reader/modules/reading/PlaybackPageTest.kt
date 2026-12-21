@@ -12,7 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.roy.android.reader.database.Options
 import com.roy.android.reader.databinding.ReadingPlaybackBinding
-import com.roy.android.reader.modules.about.AboutActivity
+import com.roy.android.reader.modules.main.LauncherActivity
 import com.roy.android.reader.modules.settings.turnModes
 import com.roy.android.reader.reader.Mode
 import com.roy.android.reader.reader.ReaderMotion
@@ -28,9 +28,9 @@ class PlaybackPageTest {
 
   @Test
   fun modeChangesOnlyNotifyPlaybackAndBindTheLatestSelection() {
-    ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
       scenario.onActivity { host ->
-        val adapter = ReadingSettingsAdapter(host, {}, {}, {})
+        val adapter = ReadingSettingsAdapter({}, {}, {}, {}, {}, {})
         val initial = Options().change("mode", Mode.CURL.ordinal)
         assertFalse(adapter.render(initial, colors, false))
         val holder = adapter.onCreateViewHolder(FrameLayout(host), 1)
@@ -72,7 +72,7 @@ class PlaybackPageTest {
 
   @Test
   fun retargetAcrossRowsUsesTheVisibleFillAndDetachingSettlesIt() {
-    ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
       lateinit var page: PlaybackPage
       scenario.onActivity { host ->
         page = PlaybackPage(host)

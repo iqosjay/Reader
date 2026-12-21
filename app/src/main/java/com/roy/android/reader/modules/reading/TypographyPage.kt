@@ -5,23 +5,18 @@ import android.graphics.Rect
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.widget.FrameLayout
-import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.TooltipCompat
-import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.roy.android.reader.R
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Options
 import com.roy.android.reader.databinding.ReadingTypographyBinding
-import com.roy.android.reader.modules.settings.FontActivity
 import com.roy.android.reader.modules.settings.ReadingPaper
-import com.roy.android.reader.modules.settings.chooseSetting
 import com.roy.android.reader.modules.settings.paperPreset
 import com.roy.android.reader.modules.settings.setting
 import com.roy.android.reader.modules.settings.settings
 import com.roy.android.reader.repo
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 internal data class SpacingPreset(val leading: Int, val paragraph: Int, val letter: Int) {
   fun applyTo(options: Options) = options.change("leading", leading).change("paragraph", paragraph).change("letter", letter)
@@ -53,17 +48,15 @@ internal class TypographyPage(context: Context, attrs: AttributeSet?, style: Int
   }
   private val sizes = settings.getValue("size").values
 
-  fun connect(host: AppCompatActivity, openPanel: (ReadingPanel) -> Unit) {
-    val repo = host.repo
+  fun connect(openPanel: (ReadingPanel) -> Unit, openFont: () -> Unit, chooseScript: () -> Unit) {
+    val repo = context.repo
     views.run {
       smaller.centerSizeLabel()
       larger.centerSizeLabel()
       smaller.setClickAction { resize(-2) }
       larger.setClickAction { resize(2) }
-      font.setClickAction { FontActivity.open(host) }
-      conversion.setClickAction {
-        host.lifecycleScope.launch { host.chooseSetting("conversion") }
-      }
+      font.setClickAction { openFont() }
+      conversion.setClickAction { chooseScript() }
       moreSpacing.setClickAction { openPanel(ReadingPanel.SPACING) }
       morePapers.setClickAction { openPanel(ReadingPanel.THEME) }
     }

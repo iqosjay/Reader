@@ -1,18 +1,17 @@
 package com.roy.android.reader.modules.importing
 
-import android.content.Intent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.LifecycleOwner
 import com.roy.android.reader.R
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.library.RowsActivity
 import com.roy.android.reader.modules.settings.encodings
 import com.roy.android.reader.modules.transfer.TransferActivity
-import com.roy.android.reader.repo
 import com.roy.android.reader.util.choose
 import com.roy.android.reader.util.input
 
 class ImportActivity : RowsActivity<ImportViewModel>() {
-  override val model = ImportViewModel::class.java
+  override val modelClass = ImportViewModel::class.java
   override val heading = R.string.import_books
   private val picker = BookPicker(this)
 
@@ -21,16 +20,16 @@ class ImportActivity : RowsActivity<ImportViewModel>() {
     when (row.key) {
       "files"    -> picker.files()
       "folder"   -> picker.folder()
-      "wifi"     -> startActivity(Intent(this, TransferActivity::class.java))
-      "encoding" -> chooseEncoding(value)?.let { repo.configure(row.key, it) }
-      "pattern"  -> choosePattern(value)?.let { repo.configure(row.key, it) }
+      "wifi"     -> push(TransferActivity::class.java)
+      "encoding" -> host.chooseEncoding(value, viewLifecycleOwner)?.let { repo.configure(row.key, it) }
+      "pattern"  -> host.choosePattern(value)?.let { repo.configure(row.key, it) }
     }
   }
 }
 
-suspend fun AppCompatActivity.chooseEncoding(before: String): String? {
+suspend fun AppCompatActivity.chooseEncoding(before: String, owner: LifecycleOwner): String? {
   val names = encodings.map { it.ifBlank { getString(R.string.auto_detect) } }
-  return encodings.getOrNull(choose(this, getString(R.string.encoding), names, encodings.indexOf(before)))
+  return encodings.getOrNull(choose(owner, getString(R.string.encoding), names, encodings.indexOf(before)))
 }
 
 suspend fun AppCompatActivity.choosePattern(before: String): String? {

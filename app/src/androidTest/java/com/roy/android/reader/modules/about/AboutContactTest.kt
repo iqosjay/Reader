@@ -3,7 +3,6 @@ package com.roy.android.reader.modules.about
 import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
-import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
@@ -13,6 +12,7 @@ import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.runner.intent.IntentStubberRegistry
 import com.roy.android.reader.R
+import com.roy.android.reader.launchPage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,7 +25,7 @@ class AboutContactTest {
     val address = "iqosjay@gmail.com"
     val repositoryURL = "https://github.com/iqosjay/Reader"
     val requests = mutableListOf<Intent>()
-    ActivityScenario.launch(AboutActivity::class.java).use {
+    launchPage(AboutActivity::class.java).use {
       // Capture the outgoing intents without opening another app or requiring a configured account.
       IntentStubberRegistry.load { intent ->
         requests.add(Intent(intent))

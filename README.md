@@ -2,7 +2,7 @@
 
 Reader 是一款 Android 离线小说阅读器，支持 **TXT 和无 DRM 的 EPUB**。可以从手机导入文件，也可以让电脑浏览器通过局域网传书。书籍、阅读进度和笔记保存在设备上，导入后即可离线阅读。
 
-**[下载 Reader 1.0.0（APK）](./app_1.0.0.apk?raw=true)** · Release · 15.83 MiB · Android 7.0（API 24）及以上
+**[下载 Reader 1.0.0（APK）](./app_1.0.0.apk?raw=true)** · Release · 15.85 MiB · Android 7.0（API 24）及以上
 
 `versionName` 为 `1.0.0`，`versionCode` 为 `1`。安装包使用公开测试密钥签名。请从本仓库下载，更新前建议备份书籍和笔记。
 
@@ -103,7 +103,7 @@ Copy-Item -LiteralPath .\app\build\outputs\apk\release\app-release.apk -Destinat
 Get-FileHash -LiteralPath .\app_1.0.0.apk -Algorithm SHA256
 ```
 
-当前下载包的 SHA-256 为 `1BA21061B6EAE39EEBF75F65D242BB90CC25F74564D08846C83CA91607820071`。
+当前下载包的 SHA-256 为 `11BA07AAD2607BF67AE9A5F7A9B7216770E4DDC4A32E65280C9FCEB87F0BFC58`。
 
 Release 启用 R8 代码优化、混淆和资源缩减。排查崩溃时，请使用对应版本的 `mapping.txt` 还原堆栈。
 
@@ -117,13 +117,16 @@ Reader 使用 Kotlin、Java 和 Android 原生 View，界面遵循 Material Desi
 
 | 模块 | 负责内容 |
 | --- | --- |
-| app | App、MainActivity、业务页面、书库、偏好、备份、朗读、传书、桌面组件 |
-| lib_common | BaseActivity、Actionbar、RecyclerListView、EmptyView、基础适配器、MyLogger、SQLite JNI、基于 epoll 的传书服务 |
+| app | App、LauncherActivity、虚拟页面基类 BaseActivity、业务页面、书库、偏好、备份、朗读、传书、桌面组件 |
+| lib_common | 宿主基类 BaseActivity、Actionbar、RecyclerListView、EmptyView、基础适配器、MyLogger、SQLite JNI、基于 epoll 的传书服务 |
+| [lib_ktv](lib_ktv/README.md) | VirtualActivity、页面栈、生命周期、页面转场和共享元素 |
 | lib_parser | TXT 和 EPUB 解析、原始章节与内部分段的索引、按需读取 |
 | lib_reader | 排版、正文绘制、翻页、手势、简繁字形转换 |
 | lib_theme | 配色、字体与对比度 |
 
-各功能页由 Android 原生 Activity 承载，只有书架 `MainActivity` 作为外部入口。`BaseActivity<VM, Binding>` 继承 `AppCompatActivity`，通过抽象属性 `layout` 和 `model` 绑定布局与 ViewModel。`ReaderActivity` 统一处理配色和语言，列表页复用 `ListActivity`。阅读页通过内嵌面板定位目录、书签和标注，通过 Activity Result 接收全文搜索返回的位置。
+[LauncherActivity](app/src/main/java/com/roy/android/reader/modules/main/LauncherActivity.kt) 是唯一的 Android Activity，负责接收外部文件、桌面组件和朗读通知的请求。它通过 `ActivityLayout` 承载页面，书架 `MainActivity` 是栈底页面。
+
+[VirtualActivity](lib_ktv/src/main/java/lib/roy/ktv/base/VirtualActivity.kt) 无泛型，管理页面生命周期和导航。业务页通过应用层的 [BaseActivity](app/src/main/java/com/roy/android/reader/base/BaseActivity.kt) 绑定 ViewModel 和布局，列表页继续复用 `ListActivity`。每个栈项有独立的 ViewModelStore，旋转屏幕后重新创建视图。全文搜索通过页面栈回传阅读位置，文件选择和权限请求由宿主的 Activity Result API 处理。
 
 `App.onCreate` 统一加载 `libreader.so`。新增的 C 或 C++ 文件加入 [CMakeLists.txt](lib_common/src/main/cpp/CMakeLists.txt) 中的 `reader` 目标。SQLiteDatabase、SQLiteStatement、SQLiteCursor、TransferServer 和 MyLogger 各自声明 JNI 方法，相关混淆规则在 [consumer-rules.pro](lib_common/consumer-rules.pro) 中维护。
 

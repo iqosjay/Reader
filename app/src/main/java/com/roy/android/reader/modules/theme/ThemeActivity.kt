@@ -5,23 +5,22 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
+import com.roy.android.reader.base.BaseActivity
+import com.roy.android.reader.base.paint
 import com.roy.android.reader.databinding.ActivityThemeBinding
-import com.roy.android.reader.modules.ReaderActivity
-import com.roy.android.reader.modules.paint
 import com.roy.android.reader.modules.settings.chooseSetting
 import com.roy.android.reader.modules.settings.palette
-import com.roy.android.reader.repo
 import com.roy.android.reader.theme.Palette
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-class ThemeActivity : ReaderActivity<ThemeViewModel, ActivityThemeBinding>() {
-  override val layout = R.layout.activity_theme
-  override val model = ThemeViewModel::class.java
+class ThemeActivity : BaseActivity<ThemeViewModel, ActivityThemeBinding>() {
+  override val layoutId = R.layout.activity_theme
+  override val modelClass = ThemeViewModel::class.java
   private val adapter = ThemePaletteAdapter { color ->
     val current = repo.options.value
     val next = current.withThemeColor(color)
-    if (!isFinishing && next != current) {
+    if (isResumed && !isFinishing && next != current) {
       repo.configure(next)
     }
   }
@@ -29,8 +28,8 @@ class ThemeActivity : ReaderActivity<ThemeViewModel, ActivityThemeBinding>() {
   private var entries = emptyList<ThemePaletteEntry>()
   private var scrollToSelection = false
 
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
+  override fun onPageCreated(savedInstanceState: Bundle?) {
+    super.onPageCreated(savedInstanceState)
     binding.vm = viewModel
     scrollToSelection = null == savedInstanceState
     binding.bar.let {
@@ -38,18 +37,18 @@ class ThemeActivity : ReaderActivity<ThemeViewModel, ActivityThemeBinding>() {
       it.inflateMenu(R.menu.theme)
       it.onMenuItemClick = { item ->
         when (item.itemId) {
-          R.id.mode  -> lifecycleScope.launch { chooseSetting("night") }
+          R.id.mode  -> viewLifecycleOwner.lifecycleScope.launch { host.chooseSetting("night", viewLifecycleOwner) }
           R.id.reset -> {
             scrollToSelection = true
             repo.configure(repo.options.value.withDefaultTheme())
-            updateSelection(repo.options.value.palette(this))
+            updateSelection(repo.options.value.palette(context))
           }
         }
         true
       }
     }
     adapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
-    grid = GridLayoutManager(this, 4)
+    grid = GridLayoutManager(context, 4)
     grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
       override fun getSpanSize(position: Int) = if (adapter.isHeading(position)) grid.spanCount else 1
     }
@@ -57,12 +56,12 @@ class ThemeActivity : ReaderActivity<ThemeViewModel, ActivityThemeBinding>() {
       it.layoutManager = grid
       it.itemAnimator = null
     }
-    lifecycleScope.launch {
+    viewLifecycleOwner.lifecycleScope.launch {
       repo.ready.first { it }
       entries = viewModel.entries(repo.strings)
       adapter.updateItems(entries)
       binding.themePalette.adapter = adapter
-      updateSelection(repo.options.value.palette(this@ThemeActivity))
+      updateSelection(repo.options.value.palette(context))
     }
   }
 
@@ -91,8 +90,8 @@ class ThemeActivity : ReaderActivity<ThemeViewModel, ActivityThemeBinding>() {
     updateSelection(colors)
   }
 
-  override fun onDestroy() {
+  override fun onPageDestroyed() {
     binding.themePalette.adapter = null
-    super.onDestroy()
+    super.onPageDestroyed()
   }
 }

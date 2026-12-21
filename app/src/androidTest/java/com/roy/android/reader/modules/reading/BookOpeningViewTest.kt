@@ -1,18 +1,18 @@
 package com.roy.android.reader.modules.reading
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.roy.android.reader.modules.about.AboutActivity
+import com.roy.android.reader.modules.main.LauncherActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -25,14 +25,15 @@ import org.junit.runner.RunWith
 class BookOpeningViewTest {
   @Test
   fun backBeforePaginationKeepsTheShelfUntilStopAndFinishesOnce() {
-    ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
       scenario.onActivity { activity ->
         val container = activity.window.findViewById<ViewGroup>(android.R.id.content)
         val count = container.childCount
         val bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
         val shelf = BookFrames.Shelf(bitmap, bitmap, Rect(0, 0, 8, 8), container.width, container.height)
         var closed = 0
-        BookTransition(activity).run {
+        val page = requireNotNull(activity.current)
+        BookTransition(page).run {
           play(shelf, { error("Unexpected opening completion") }) {
             error("Pagination resumed after Back")
           }
@@ -40,11 +41,11 @@ class BookOpeningViewTest {
           assertTrue(overlay is BookOpeningView)
           assertTrue(reverseOpening { ++closed })
           assertTrue(reverseOpening { ++closed })
-          onPause(activity)
+          onPause(page)
           assertEquals(1, closed)
           assertTrue(returning)
           assertSame(overlay, container.getChildAt(count))
-          onStop(activity)
+          onStop(page)
           assertEquals(count, container.childCount)
           assertFalse(active)
           assertFalse(reverseOpening { ++closed })
@@ -78,11 +79,11 @@ class BookOpeningViewTest {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     instrumentation.runOnMainSync {
       val page = BookFrames.Page(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888))
-      val result = Intent().putExtra("book", "a")
+      val result = Bundle().apply { this.putString("book", "a") }
       BookFrames.put(result, page)
-      assertNull(BookFrames.take(Intent(result).putExtra("book", "b")))
-      assertNull(BookFrames.take(Intent().putExtra("book", "a")))
-      assertSame(page, BookFrames.take(Intent(result)))
+      assertNull(BookFrames.take(Bundle(result).apply { this.putString("book", "b") }))
+      assertNull(BookFrames.take(Bundle().apply { this.putString("book", "a") }))
+      assertSame(page, BookFrames.take(Bundle(result)))
       assertNull(BookFrames.take(result))
     }
   }

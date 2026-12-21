@@ -1,19 +1,13 @@
 package com.roy.android.reader.modules.reading
 
-import android.app.Activity
-import android.content.Intent
+import com.roy.android.reader.base.BaseActivity
+import com.roy.android.reader.modules.library.bookArgs
 
-fun Activity.openPosition(id: String, chapter: Int, offset: Int) {
-  val result = intent.getBooleanExtra("fromReader", false)
-  val target = if (result) Intent() else Intent(this, ReadingActivity::class.java)
-  target.putExtra("book", id).putExtra("chapter", chapter).putExtra("offset", offset)
-  if (result) {
-    setResult(Activity.RESULT_OK, target)
-    finish()
-  } else {
-    startActivity(target)
-    if (this is ContentsActivity || this is SearchActivity) {
-      finish()
-    }
+fun BaseActivity<*, *>.openPosition(id: String, chapter: Int, offset: Int) {
+  val position = bookArgs(id, chapter).apply { this.putInt("offset", offset) }
+  when {
+    args.getBoolean("fromReader") -> finish(position)
+    this is LocationsActivity<*>  -> replace(ReadingActivity::class.java, position)
+    else                          -> push(ReadingActivity::class.java, position)
   }
 }

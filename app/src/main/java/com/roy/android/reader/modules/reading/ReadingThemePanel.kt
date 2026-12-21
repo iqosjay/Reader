@@ -2,8 +2,6 @@ package com.roy.android.reader.modules.reading
 
 import android.content.res.ColorStateList
 import android.graphics.Color
-import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -22,10 +20,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 internal class ReadingThemePanel(
-  private val host: AppCompatActivity,
+  private val page: ReadingActivity,
   private val views: ActivityReadingBinding,
   private val model: ReadingViewModel
 ) {
+  private val host = page.host
   private val inks = ReadingColorAdapter(ReadingColor.INK, ::choose)
   private val backgrounds = ReadingColorAdapter(ReadingColor.PAPER, ::choose)
   private var prompt: Job? = null
@@ -76,21 +75,21 @@ internal class ReadingThemePanel(
   }
 
   private fun choose(kind: ReadingColor, color: Int?) {
-    if (host.isFinishing || host.isDestroyed || !host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || (prompt?.isActive ?: false)) {
+    if (!page.isResumed || page.isFinishing || (prompt?.isActive ?: false)) {
       return
     }
     if (null != color) {
       select(kind, color)
       return
     }
-    prompt = host.lifecycleScope.launch {
+    prompt = page.viewLifecycleOwner.lifecycleScope.launch {
       val options = host.repo.options.value
       val current = when (kind) {
         ReadingColor.INK   -> options.inkColor
         ReadingColor.PAPER -> options.paperColor
       }
       var value = host.getString(R.string.reader_color_code, current and 0xffffff)
-      while (host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+      while (page.isResumed && !page.isFinishing) {
         value = host.input(host.getString(kind.prompt), value) ?: return@launch
         if (value.matches(Regex("#?[0-9a-fA-F]{6}"))) {
           select(kind, Color.BLACK or value.removePrefix("#").toInt(16))

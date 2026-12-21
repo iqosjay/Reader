@@ -9,7 +9,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.roy.android.reader.common.widgets.EmptyView
 import com.roy.android.reader.common.widgets.RecyclerListView
-import com.roy.android.reader.modules.about.AboutActivity
+import com.roy.android.reader.modules.main.LauncherActivity
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.library.RowAdapter
 import org.junit.Assert.assertEquals
@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 class RecyclerListViewTest {
   @Test
   fun internalEmptyStateFollowsLoadingSearchAndUndo() {
-    ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
       scenario.onActivity { host ->
         val rows = RowAdapter(host.lifecycleScope) { _, _ -> }
         val title = host.getString(R.string.empty_marks)
@@ -69,7 +69,7 @@ class RecyclerListViewTest {
 
   @Test
   fun emptyViewFollowsAdapterChangesAndReattachment() {
-    ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
       scenario.onActivity { host ->
         val empty = EmptyView(host)
         val original = RowAdapter(host.lifecycleScope) { _, _ -> }

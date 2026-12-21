@@ -10,7 +10,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
-import com.roy.android.reader.modules.about.AboutActivity
+import com.roy.android.reader.modules.main.LauncherActivity
 import com.roy.android.reader.parser.Chapter
 import com.roy.android.reader.parser.Novel
 import com.roy.android.reader.parser.Position
@@ -58,7 +58,7 @@ class TextSelectionTest {
     }
 
     // A real window is required for long presses. Keep the test book out of the library.
-    ActivityScenario.launch(AboutActivity::class.java).use { scenario ->
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
       scenario.onActivity { host ->
         val dp = host.resources.displayMetrics.density
         reader = ReaderView(host).apply {

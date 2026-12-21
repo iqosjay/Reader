@@ -2,7 +2,6 @@ package com.roy.android.reader.modules.reading
 
 import android.content.res.ColorStateList
 import android.view.ViewGroup
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
@@ -43,8 +42,10 @@ internal data class SheetColors(val paper: Int, val ink: Int, val accent: Int) {
 internal data class SettingsPage(val index: Int, val options: Options, val colors: SheetColors, val speaking: Boolean)
 
 internal class ReadingSettingsAdapter(
-  private val host: AppCompatActivity,
   private val openPanel: (ReadingPanel) -> Unit,
+  private val openFont: () -> Unit,
+  private val chooseScript: () -> Unit,
+  private val openSettings: () -> Unit,
   private val startAuto: () -> Unit,
   private val speech: () -> Unit
 ) : BaseListAdapter<SettingsPage, ReadingSettingsAdapter.Holder>() {
@@ -57,9 +58,9 @@ internal class ReadingSettingsAdapter(
 
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
     val page = if (0 == viewType) {
-      TypographyPage(parent.context).also { it.connect(host, openPanel) }
+      TypographyPage(parent.context).also { it.connect(openPanel, openFont, chooseScript) }
     } else {
-      PlaybackPage(parent.context).also { it.connect(startAuto, speech) }
+      PlaybackPage(parent.context).also { it.connect(startAuto, speech, openSettings) }
     }
     page.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     return Holder(page)

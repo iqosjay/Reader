@@ -23,4 +23,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Reader"
-include(":app", ":lib_common", ":lib_parser", ":lib_theme", ":lib_reader")
+include(":app", ":lib_common", ":lib_ktv", ":lib_parser", ":lib_theme", ":lib_reader")

@@ -9,7 +9,7 @@ import android.content.Intent
 import android.widget.RemoteViews
 import com.roy.android.reader.R
 import com.roy.android.reader.modules.statistics.today
-import com.roy.android.reader.modules.main.MainActivity
+import com.roy.android.reader.modules.main.LauncherActivity
 import com.roy.android.reader.repo
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -35,7 +35,7 @@ class ReaderWidget : AppWidgetProvider() {
       }
       val recent = context.repo.db.library().first().firstOrNull { !it.archived && 0 < it.updated }
       val minutes = (context.repo.db.history().first().find { today() == it.day }?.seconds ?: 0L) / 60
-      val intent = Intent(context, MainActivity::class.java).putExtra("resume", recent?.id)
+      val intent = Intent(context, LauncherActivity::class.java).putExtra("resume", recent?.id)
       val action = PendingIntent.getActivity(context, 19, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
       val views = RemoteViews(context.packageName, R.layout.reader_widget)
       views.let {

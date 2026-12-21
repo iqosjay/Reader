@@ -1,6 +1,5 @@
 package com.roy.android.reader.modules.settings
 
-import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
@@ -12,18 +11,17 @@ import com.roy.android.reader.modules.library.ArchiveActivity
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.library.RowsActivity
 import com.roy.android.reader.modules.theme.ThemeActivity
-import com.roy.android.reader.repo
-import com.roy.android.reader.util.chooseSingle
+import com.roy.android.reader.util.choose
 import com.roy.android.reader.util.confirm
 
 class SettingsActivity : RowsActivity<SettingsViewModel>() {
-  override val model = SettingsViewModel::class.java
+  override val modelClass = SettingsViewModel::class.java
   override val heading = R.string.settings
 
-  private val backup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+  private val backup by activityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
     uri?.let { repo.backup(it) }
   }
-  private val restore = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+  private val restore by activityResult(ActivityResultContracts.OpenDocument()) { uri ->
     uri?.let { repo.restore(it) }
   }
 
@@ -42,22 +40,22 @@ class SettingsActivity : RowsActivity<SettingsViewModel>() {
 
   override suspend fun perform(row: Row, long: Boolean) {
     when (row.key) {
-      "appearance" -> startActivity(Intent(this, ThemeActivity::class.java))
+      "appearance" -> push(ThemeActivity::class.java)
       "language"   -> {
-        val index = chooseSingle(row.title, viewModel.languageNames(this), viewModel.language.value)
+        val index = host.choose(viewLifecycleOwner, row.title, viewModel.languageNames(context), viewModel.language.value)
         if (index in viewModel.tags.indices && index != viewModel.language.value) {
           viewModel.language.value = index
           AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(viewModel.tags[index]))
         }
       }
-      "reading"    -> startActivity(Intent(this, ReadingSettingsActivity::class.java))
-      "import"     -> startActivity(Intent(this, ImportActivity::class.java))
-      "archive"    -> startActivity(Intent(this, ArchiveActivity::class.java))
+      "reading"    -> push(ReadingSettingsActivity::class.java)
+      "import"     -> push(ImportActivity::class.java)
+      "archive"    -> push(ArchiveActivity::class.java)
       "save"       -> backup.launch(getString(R.string.backup_filename, System.currentTimeMillis()))
-      "restore"    -> if (confirm(getString(R.string.restore_title), getString(R.string.restore_confirm))) {
+      "restore"    -> if (host.confirm(getString(R.string.restore_title), getString(R.string.restore_confirm))) {
         restore.launch(arrayOf("*/*"))
       }
-      else         -> chooseSetting(row.key)
+      else         -> host.chooseSetting(row.key, viewLifecycleOwner)
     }
   }
 }

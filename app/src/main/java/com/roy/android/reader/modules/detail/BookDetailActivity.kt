@@ -1,11 +1,9 @@
 package com.roy.android.reader.modules.detail
 
-import android.content.Intent
 import android.os.Bundle
-import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
 import com.roy.android.reader.database.Book
 import com.roy.android.reader.modules.importing.chooseEncoding
@@ -13,71 +11,70 @@ import com.roy.android.reader.modules.importing.choosePattern
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.library.RowsActivity
 import com.roy.android.reader.modules.library.archiveBooks
+import com.roy.android.reader.modules.library.bookArgs
 import com.roy.android.reader.modules.library.changeGroup
 import com.roy.android.reader.modules.library.deleteBooks
 import com.roy.android.reader.modules.notes.NotesActivity
 import com.roy.android.reader.modules.reading.BookOpening
 import com.roy.android.reader.modules.reading.ContentsActivity
 import com.roy.android.reader.modules.reading.SearchActivity
-import com.roy.android.reader.repo
 import com.roy.android.reader.util.ACCEPT
 import com.roy.android.reader.util.confirm
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 class BookDetailActivity : RowsActivity<BookDetailViewModel>() {
-  override val model = BookDetailViewModel::class.java
+  override val modelClass = BookDetailViewModel::class.java
   override val heading = R.string.book_details
   private var current: Book? = null
+  private var savedItemAnimator: RecyclerView.ItemAnimator? = null
   private val opening = BookOpening(this) { panel.list }
-  private var timeout: Job? = null
-  private val cover = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+  private val cover by activityResult(ActivityResultContracts.OpenDocument()) { uri ->
     uri?.let { repo.asset(it, bookId) }
   }
 
-  override fun createAdapter() = BookDetailAdapter(lifecycleScope, ::select, ::coverReady)
+  override fun createAdapter() = BookDetailAdapter(viewLifecycleOwner.lifecycleScope, ::select, ::coverReady)
 
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    if (!args.getBoolean("shared") || repo.options.value.flag("eink")) {
-      return
-    }
-    onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-      override fun handleOnBackPressed() {
-        releaseTransition()
-        finishAfterTransition()
+  override fun onPageCreated(savedInstanceState: Bundle?) {
+    super.onPageCreated(savedInstanceState)
+    if (null == savedInstanceState && !sharedElementKey.isNullOrBlank() && !repo.options.value.flag("eink")) {
+      // An asynchronously inserted row starts at alpha zero, hiding the cover from KTV's first lookup.
+      panel.list.let {
+        savedItemAnimator = it.itemAnimator
+        it.itemAnimator = null
       }
-    })
-    if (null == savedInstanceState) {
       postponeEnterTransition()
-      timeout = lifecycleScope.launch {
-        delay(600.milliseconds)
-        releaseTransition()
+    }
+  }
+
+  override fun onResume() {
+    super.onResume()
+    // KTV resumes the destination after the transition, including an interrupted entrance.
+    savedItemAnimator?.let {
+      if (!repo.options.value.flag("eink")) {
+        panel.list.itemAnimator = it
       }
+      savedItemAnimator = null
     }
   }
 
   private fun coverReady() {
-    if (null != timeout) {
-      panel.list.doOnPreDraw { releaseTransition() }
-    }
-  }
-
-  private fun releaseTransition() {
-    val pending = timeout ?: return
-    timeout = null
-    pending.cancel()
     if (!isDestroyed && !isFinishing) {
       startPostponedEnterTransition()
     }
   }
 
+  override fun onPageResult(result: Any) {
+    opening.onPageResult(result)
+  }
+
+  override fun onPageDestroyed() {
+    opening.cancel()
+    super.onPageDestroyed()
+  }
+
   override fun onRows(rows: List<Row>) {
     current = rows.firstOrNull()?.book
     if (rows.isEmpty()) {
-      releaseTransition()
+      startPostponedEnterTransition()
       finish()
     }
   }
@@ -86,29 +83,29 @@ class BookDetailActivity : RowsActivity<BookDetailViewModel>() {
     val book = current ?: return
     when (row.key) {
       "read"     -> opening.open(bookId)
-      "toc"      -> startActivity(Intent(this, ContentsActivity::class.java).putExtra("book", bookId).putExtra("chapter", book.chapter))
-      "search"   -> startActivity(Intent(this, SearchActivity::class.java).putExtra("book", bookId))
-      "notes"    -> startActivity(Intent(this, NotesActivity::class.java).putExtra("book", bookId))
+      "toc"      -> push(ContentsActivity::class.java, bookArgs(bookId, book.chapter))
+      "search"   -> push(SearchActivity::class.java, bookArgs(bookId))
+      "notes"    -> push(NotesActivity::class.java, bookArgs(bookId))
       "cover"    -> cover.launch(arrayOf("image/*"))
-      "category" -> changeGroup(listOf(bookId), book.category)
+      "category" -> host.changeGroup(listOf(bookId), book.category)
       "rename"   -> {
-        val editor = EditBookDialog.Builder(this, book).build()
+        val editor = EditBookDialog.Builder(host, book).build()
         if (ACCEPT == editor.await()) {
           repo.db.rename(bookId, editor.title, editor.author)
         }
       }
       "reindex"  -> {
-        val encoding = chooseEncoding(book.encoding) ?: return
-        val pattern = choosePattern(book.pattern) ?: return
-        if (confirm(getString(R.string.parse_again), getString(R.string.parse_confirm))) {
+        val encoding = host.chooseEncoding(book.encoding, viewLifecycleOwner) ?: return
+        val pattern = host.choosePattern(book.pattern) ?: return
+        if (host.confirm(getString(R.string.parse_again), getString(R.string.parse_confirm))) {
           repo.reindex(book, encoding, pattern)
         }
       }
       "remove"   -> {
-        archiveBooks(listOf(bookId), !book.archived)
+        host.archiveBooks(listOf(bookId), !book.archived)
         finish()
       }
-      "delete"   -> if (deleteBooks(listOf(bookId))) {
+      "delete"   -> if (host.deleteBooks(listOf(bookId))) {
         finish()
       }
     }

@@ -11,13 +11,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
-import com.roy.android.reader.common.R as CommonR
+import com.roy.android.reader.base.BaseActivity
+import com.roy.android.reader.base.paint
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.databinding.ActivityLibraryBinding
-import com.roy.android.reader.modules.ReaderActivity
-import com.roy.android.reader.modules.paint
 import com.roy.android.reader.modules.settings.palette
-import com.roy.android.reader.repo
 import com.roy.android.reader.theme.Palette
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -26,12 +24,13 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import com.roy.android.reader.common.R as CommonR
 
-abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : ReaderActivity<VM, Binding>() {
+abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : BaseActivity<VM, Binding>() {
   protected class EmptyState(
-    @StringRes val text: Int,
-    @DrawableRes val icon: Int = CommonR.drawable.ic_common_empty_list,
-    @StringRes val hint: Int = 0
+    @param:StringRes val text: Int,
+    @param:DrawableRes val icon: Int = CommonR.drawable.ic_common_empty_list,
+    @param:StringRes val hint: Int = 0
   )
 
   protected open val emptyState = EmptyState(R.string.empty)
@@ -40,7 +39,6 @@ abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : Rea
   protected open val home = false
   protected open val searchHint = 0
   protected open val initiallySearching = false
-  protected val args: Bundle by lazy { intent.extras ?: Bundle.EMPTY }
   protected val bookId get() = args.getString("book").orEmpty()
   protected open val pageTitle get() = getString(heading)
   protected lateinit var adapter: RowAdapter
@@ -52,18 +50,18 @@ abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : Rea
     }
   }
 
-  protected open fun createAdapter() = RowAdapter(lifecycleScope, ::select)
+  protected open fun createAdapter() = RowAdapter(viewLifecycleOwner.lifecycleScope, ::select)
   protected open fun firstItem(rows: List<Row>) = 0
   protected open suspend fun perform(row: Row, long: Boolean) {}
   protected open fun onRows(rows: List<Row>) {}
 
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    val manager = LinearLayoutManager(this)
+  override fun onPageCreated(savedInstanceState: Bundle?) {
+    super.onPageCreated(savedInstanceState)
+    val manager = LinearLayoutManager(context)
     adapter = createAdapter()
     adapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
     panel.let { views ->
-      views.lifecycleOwner = this
+      views.lifecycleOwner = viewLifecycleOwner
       views.vm = viewModel
       viewModel.title.value = pageTitle
       views.list.let {
@@ -75,7 +73,7 @@ abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : Rea
         views.bar.navigation(R.drawable.ic_scanner_back, getString(R.string.back)) { onBackPressedDispatcher.onBackPressed() }
       }
       if (0 != searchHint) {
-        onBackPressedDispatcher.addCallback(this, backSearch)
+        onBackPressedDispatcher.addCallback(viewLifecycleOwner, backSearch)
         views.bar.let { bar ->
           bar.inflateMenu(if (home) R.menu.shelf else R.menu.search)
           bar.enableSearch(R.id.search, getString(searchHint), getString(R.string.clear_search), getString(R.string.close_search))
@@ -130,7 +128,7 @@ abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : Rea
             it.emptyHint = if (0 == state.hint) "" else getText(state.hint)
           }
         }
-        adapter.render(rows, repo.options.value.palette(this@ListActivity))
+        adapter.render(rows, repo.options.value.palette(context))
         // An unpopulated adapter is not an empty result until the first query completes.
         panel.list.isEmptyViewEnabled = true
         if (initial && rows.isNotEmpty()) {
@@ -163,7 +161,7 @@ abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : Rea
     if (isFinishing || Lifecycle.State.RESUMED != lifecycle.currentState || (action?.isActive ?: false)) {
       return
     }
-    action = lifecycleScope.launch {
+    action = viewLifecycleOwner.lifecycleScope.launch {
       try {
         perform(row, long)
       } catch (x: Throwable) {
@@ -183,13 +181,13 @@ abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : Rea
     super.onSaveInstanceState(outState)
   }
 
-  override fun onDestroy() {
+  override fun onPageDestroyed() {
     panel.list.adapter = null
-    super.onDestroy()
+    super.onPageDestroyed()
   }
 }
 
 abstract class RowsActivity<VM : ListViewModel> : ListActivity<VM, ActivityLibraryBinding>() {
-  final override val layout = R.layout.activity_library
+  final override val layoutId = R.layout.activity_library
   final override val panel get() = binding
 }

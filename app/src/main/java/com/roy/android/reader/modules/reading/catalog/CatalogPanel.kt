@@ -7,7 +7,6 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.FrameLayout
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.drawerlayout.widget.DrawerLayout
@@ -20,10 +19,10 @@ import com.roy.android.reader.R
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Mark
 import com.roy.android.reader.databinding.ReadingCatalogPanelBinding
+import com.roy.android.reader.modules.reading.ReadingActivity
 import com.roy.android.reader.modules.reading.ReadingViewModel
 import com.roy.android.reader.modules.settings.markerColors
 import com.roy.android.reader.parser.Position
-import com.roy.android.reader.repo
 import com.roy.android.reader.theme.Palette
 import com.roy.android.reader.util.choose
 import com.roy.android.reader.util.confirm
@@ -48,7 +47,7 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
   private val views = ReadingCatalogPanelBinding.inflate(LayoutInflater.from(context), this, true)
   private var drawer: CatalogDrawerLayout? = null
   private var palette = CatalogColors()
-  private var activity: AppCompatActivity? = null
+  private var activity: ReadingActivity? = null
   private var book = ""
   private var jump: ((Position) -> Unit)? = null
   private var cancel: (() -> Unit)? = null
@@ -81,14 +80,14 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
     colors(palette.paper, palette.ink, palette.accent)
   }
 
-  fun bind(host: AppCompatActivity, bookId: String, onJump: (Position) -> Unit, onCancel: () -> Unit) {
+  fun bind(page: ReadingActivity, bookId: String, onJump: (Position) -> Unit, onCancel: () -> Unit) {
     release()
     drawer = (parent as CatalogDrawerLayout).also {
       it.setDrawerTitle(Gravity.START, resources.getString(R.string.contents))
       it.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED, this)
       it.addDrawerListener(listener)
     }
-    activity = host
+    activity = page
     book = bookId
     jump = onJump
     cancel = onCancel
@@ -124,8 +123,8 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
       it.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED, this)
       it.openDrawer(this, animated && !eink)
     }
-    observing = owner.lifecycleScope.launch {
-      owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+    observing = owner.viewLifecycleOwner.lifecycleScope.launch {
+      owner.viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
         try {
           observe(owner, adapter, chapter)
         } catch (x: Throwable) {
@@ -153,7 +152,7 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
     return adapter
   }
 
-  private suspend fun observe(owner: AppCompatActivity, adapter: CatalogPagerAdapter, chapter: Int) {
+  private suspend fun observe(owner: ReadingActivity, adapter: CatalogPagerAdapter, chapter: Int) {
     val repo = owner.repo
     val model = ViewModelProvider(owner)[ReadingViewModel::class.java]
     // Reuse the reader's parsed index, which can contain tens of thousands of chapters.
@@ -215,7 +214,7 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
     if (!opened || (editing?.isActive ?: false)) {
       return
     }
-    editing = owner.lifecycleScope.launch {
+    editing = owner.viewLifecycleOwner.lifecycleScope.launch {
       try {
         owner.editMark(mark)
       } catch (x: Throwable) {
@@ -227,16 +226,16 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
     }
   }
 
-  private suspend fun AppCompatActivity.editMark(mark: Mark) {
+  private suspend fun ReadingActivity.editMark(mark: Mark) {
     val actions = listOf(getString(R.string.edit_content), getString(R.string.change_highlight), getString(R.string.delete))
-    when (choose(this, mark.excerpt.take(48), actions)) {
-      0 -> input(getString(R.string.edit), mark.note, 6)?.let { repo.db.annotate(mark.copy(note = it)) }
+    when (host.choose(viewLifecycleOwner, mark.excerpt.take(48), actions)) {
+      0 -> host.input(getString(R.string.edit), mark.note, 6)?.let { repo.db.annotate(mark.copy(note = it)) }
       1 -> {
-        val options = resources.getStringArray(R.array.marker_names).toList()
-        val index = choose(this, getString(R.string.highlight_color), options, markerColors.indexOf(mark.color), markerColors)
+        val options = host.resources.getStringArray(R.array.marker_names).toList()
+        val index = host.choose(viewLifecycleOwner, getString(R.string.highlight_color), options, markerColors.indexOf(mark.color), markerColors)
         markerColors.getOrNull(index)?.let { repo.db.annotate(mark.copy(color = it)) }
       }
-      2 -> if (confirm(getString(R.string.delete_annotation), mark.excerpt.take(80))) {
+      2 -> if (host.confirm(getString(R.string.delete_annotation), mark.excerpt.take(80))) {
         repo.db.deleteMark(mark.id)
       }
     }

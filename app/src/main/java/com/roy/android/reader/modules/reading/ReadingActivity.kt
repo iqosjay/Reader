@@ -1,6 +1,5 @@
 package com.roy.android.reader.modules.reading
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -25,11 +24,12 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.roy.android.reader.R
+import com.roy.android.reader.base.BaseActivity
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.common.util.ViewUtils.setMenuClickAction
 import com.roy.android.reader.database.Mark
 import com.roy.android.reader.databinding.ActivityReadingBinding
-import com.roy.android.reader.modules.ReaderActivity
+import com.roy.android.reader.modules.library.bookArgs
 import com.roy.android.reader.modules.settings.markerColors
 import com.roy.android.reader.modules.settings.readingStyle
 import com.roy.android.reader.modules.settings.setting
@@ -39,7 +39,6 @@ import com.roy.android.reader.parser.Position
 import com.roy.android.reader.reader.Highlight
 import com.roy.android.reader.reader.ReadingStyle
 import com.roy.android.reader.reader.Selection
-import com.roy.android.reader.repo
 import com.roy.android.reader.theme.Palette
 import com.roy.android.reader.util.choose
 import com.roy.android.reader.util.input
@@ -58,22 +57,16 @@ private data class PageConfig(val style: ReadingStyle, val fontRevision: String,
     style.copy(mode = other.style.mode) == other.style
 }
 
-class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>() {
-  override val layout = R.layout.activity_reading
-  override val model = ReadingViewModel::class.java
+class ReadingActivity : BaseActivity<ReadingViewModel, ActivityReadingBinding>() {
+  override val layoutId = R.layout.activity_reading
+  override val modelClass = ReadingViewModel::class.java
 
-  private val id by lazy { intent.getStringExtra("book").orEmpty() }
-  private val returnToCover by lazy { intent.getBooleanExtra(BookOpening.EXTRA_RETURN_TO_COVER, false) }
-  private val opening = BookTransition(this)
-  private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-  private val texture = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+  private val id by lazy { args.getString("book").orEmpty() }
+  private val returnToCover by lazy { args.getBoolean(BookOpening.EXTRA_RETURN_TO_COVER) }
+  private val opening by lazy { BookTransition(this) }
+  private val notifications by activityResult(ActivityResultContracts.RequestPermission()) {}
+  private val texture by activityResult(ActivityResultContracts.OpenDocument()) { uri ->
     uri?.let { repo.asset(it, "texture", viewModel.previousTheme?.text("texture").orEmpty()) }
-  }
-  private val location = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-    val data = result.data
-    if (RESULT_OK == result.resultCode && null != data && id == data.getStringExtra("book")) {
-      readAt(Position(data.getIntExtra("chapter", 0), data.getIntExtra("offset", 0)))
-    }
   }
   private val backPanel = object : OnBackPressedCallback(false) {
     override fun handleOnBackPressed() {
@@ -107,11 +100,10 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
     return if (darkIcons) 0x80000000.toInt() else Color.TRANSPARENT
   }
 
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    allowPaperBehindNavigation()
-    val state = savedInstanceState ?: intent.extras
-    if (null == viewModel.position && null != state && state.containsKey("chapter")) {
+  override fun onPageCreated(savedInstanceState: Bundle?) {
+    super.onPageCreated(savedInstanceState)
+    val state = savedInstanceState?.takeIf { it.containsKey("chapter") } ?: args
+    if (null == viewModel.position && state.containsKey("chapter")) {
       viewModel.position = Position(state.getInt("chapter"), state.getInt("offset"))
     }
     panels = ReadingPanels(this, binding, viewModel, ::speech, ::closeBook)
@@ -129,10 +121,8 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
       panels.applyInsets(edges.left, edges.top, edges.right, bottom)
       insets
     }
-    if (returnToCover) {
-      // Register first so the drawer, reading panels and automatic reading keep priority.
-      onBackPressedDispatcher.addCallback(this) { closeBook() }
-    }
+    // Register first so the drawer, reading panels and automatic reading keep priority.
+    onBackPressedDispatcher.addCallback(this) { closeBook() }
     onBackPressedDispatcher.addCallback(this, backPanel)
     onBackPressedDispatcher.addCallback(this, backSelection)
     binding.run {
@@ -209,7 +199,7 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
   }
 
   private fun prepareOpening() {
-    val shelf = BookFrames.take(intent) as? BookFrames.Shelf ?: return
+    val shelf = BookFrames.take(args) as? BookFrames.Shelf ?: return
     opening.play(shelf, ::bars) { overlay ->
       if (shelf.width != overlay.width || shelf.height != overlay.height) {
         opening.cancel()
@@ -238,33 +228,20 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
       finish()
       return
     }
-    // An interrupted opening closes in this window. Returning a page would play a second close.
-    if (opening.reverseOpening(::finishWithoutTransition)) {
+    // The book overlay already covers both virtual pages. A second slide would expose the stack.
+    if (opening.reverseOpening { finish(animated = false) }) {
       return
     }
     val style = repo.readingStyle(options)
-    if (!viewModel.failed.value && BookOpening.canAnimate(this, style)) {
+    if (!viewModel.failed.value && BookOpening.canAnimate(host, style)) {
       BookFrames.page(binding, style.paper)?.let { page ->
-        val result = Intent().putExtra("book", id)
+        val result = bookArgs(id)
         BookFrames.put(result, page)
-        setResult(RESULT_OK, result)
+        finish(result, animated = false)
+        return
       }
     }
-    finishWithoutTransition()
-  }
-
-  @Suppress("DEPRECATION")
-  private fun finishWithoutTransition() {
-    if (isFinishing || isDestroyed) {
-      return
-    }
-    if (Build.VERSION_CODES.UPSIDE_DOWN_CAKE <= Build.VERSION.SDK_INT) {
-      overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
-    }
-    finish()
-    if (Build.VERSION_CODES.UPSIDE_DOWN_CAKE > Build.VERSION.SDK_INT) {
-      overridePendingTransition(0, 0)
-    }
+    finish(animated = false)
   }
 
   private fun observeReader() {
@@ -272,7 +249,7 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
       launch {
         viewModel.failed.first { it }
         if (!opening.returning) {
-          finish()
+          finish(animated = !returnToCover)
         }
       }
       launch {
@@ -326,7 +303,7 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
             if (modeOnly) {
               binding.reader.updateTurnMode(page.style.mode)
             } else {
-              binding.reader.bind(lifecycleScope, novel, viewModel.position ?: Position(), page.style)
+              binding.reader.bind(viewLifecycleOwner.lifecycleScope, novel, viewModel.position ?: Position(), page.style)
               binding.position.progress = viewModel.percent()
             }
           }
@@ -351,7 +328,7 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
 
   private fun overflow() {
     popup?.dismiss()
-    popup = PopupMenu(this, binding.more).also { menu ->
+    popup = PopupMenu(host, binding.more).also { menu ->
       menu.inflate(R.menu.reading)
       if (null != binding.reader.visibleBookmark) {
         menu.menu.findItem(R.id.add_bookmark).setTitle(R.string.remove_bookmark)
@@ -359,7 +336,11 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
       menu.setOnDismissListener { popup = null }
       menu.setMenuClickAction {
         when (it.itemId) {
-          R.id.full_search  -> browse(SearchActivity::class.java)
+          R.id.full_search  -> {
+            val chapter = viewModel.position?.chapter ?: 0
+            val search = bookArgs(id, chapter).apply { this.putBoolean("fromReader", true) }
+            push(SearchActivity::class.java, search)
+          }
           R.id.add_bookmark -> toggleBookmark()
           else              -> return@setMenuClickAction false
         }
@@ -387,7 +368,7 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
   }
 
   private fun updateBattery() {
-    val battery = getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    val battery = host.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
     binding.reader.batteryPercent = battery?.takeIf { it in 0..100 } ?: -1
   }
 
@@ -413,6 +394,7 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
 
   override fun onResume() {
     super.onResume()
+    allowPaperBehindNavigation()
     resumed = true
     val now = SystemClock.elapsedRealtime()
     lastSave = now
@@ -432,6 +414,7 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
 
   override fun onPause() {
     resumed = false
+    popup?.dismiss()
     binding.reader.clearTextSelection()
     syncAuto()
     save(SystemClock.elapsedRealtime())
@@ -439,17 +422,17 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
     super.onPause()
   }
 
-  override fun onDestroy() {
+  override fun onPageDestroyed() {
     opening.cancel()
     popup?.dismiss()
     panels.release()
     binding.reader.close()
-    super.onDestroy()
+    super.onPageDestroyed()
   }
 
   @Suppress("DEPRECATION")
   private fun allowPaperBehindNavigation() {
-    // ReaderActivity already selects contrasting icons on Android 8 and newer.
+    // BaseActivity already selects contrasting icons on Android 8 and newer.
     if (Build.VERSION_CODES.Q <= Build.VERSION.SDK_INT) {
       window.isNavigationBarContrastEnforced = false
     } else if (Build.VERSION_CODES.O <= Build.VERSION.SDK_INT) {
@@ -485,10 +468,10 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
     }
   }
 
-  private fun browse(destination: Class<*>) {
-    val target = Intent(this, destination).putExtra("book", id)
-      .putExtra("fromReader", true).putExtra("chapter", viewModel.position?.chapter ?: 0)
-    location.launch(target)
+  override fun onPageResult(result: Any) {
+    if (result is Bundle && id == result.getString("book") && result.containsKey("chapter")) {
+      readAt(Position(result.getInt("chapter"), result.getInt("offset")))
+    }
   }
 
   override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -547,7 +530,7 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
     }
     // Reflow can bring multiple bookmarks into view. Remove only the first one in reading order.
     val bookmark = bookmarks.firstOrNull { it.chapter == position.chapter && it.start == position.offset } ?: return
-    lifecycleScope.launch {
+    viewLifecycleOwner.lifecycleScope.launch {
       repo.db.deleteMark(bookmark.id)
       repo.notice(getString(R.string.bookmark_removed))
     }
@@ -565,7 +548,7 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
 
   private fun copyText(text: String) {
     try {
-      val clipboard = requireNotNull(getSystemService(ClipboardManager::class.java))
+      val clipboard = requireNotNull(host.getSystemService(ClipboardManager::class.java))
       clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), text))
       if (Build.VERSION_CODES.TIRAMISU > Build.VERSION.SDK_INT) {
         repo.notice(getString(R.string.selection_copied))
@@ -584,7 +567,7 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
       putExtra(Intent.EXTRA_TEXT, text)
     }
     try {
-      startActivity(Intent.createChooser(send, getString(R.string.selection_share)))
+      host.startActivity(Intent.createChooser(send, getString(R.string.selection_share)))
     } catch (x: Throwable) {
       if (x !is ActivityNotFoundException && x !is SecurityException) {
         throw x
@@ -597,14 +580,14 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
     if (selection.text.isBlank()) {
       return
     }
-    lifecycleScope.launch {
+    viewLifecycleOwner.lifecycleScope.launch {
       var color = 0
       var content = ""
       if (SelectionAction.BOOKMARK != action) {
-        val index = choose(this@ReadingActivity, getString(R.string.annotation_color), resources.getStringArray(R.array.marker_names).toList(), colors = markerColors)
+        val index = host.choose(viewLifecycleOwner, getString(R.string.annotation_color), resources.getStringArray(R.array.marker_names).toList(), colors = markerColors)
         color = markerColors.getOrNull(index) ?: return@launch
         if (SelectionAction.NOTE == action) {
-          content = input(getString(R.string.notes), "", 6) ?: return@launch
+          content = host.input(getString(R.string.notes), "", 6) ?: return@launch
         }
       }
       val start = selection.start
@@ -616,14 +599,14 @@ class ReadingActivity : ReaderActivity<ReadingViewModel, ActivityReadingBinding>
   private fun speech() {
     val point = viewModel.position ?: return
     if (null != SpeechService.spoken.value) {
-      stopService(Intent(this, SpeechService::class.java))
+      host.stopService(Intent(host, SpeechService::class.java))
     } else {
       if (33 <= Build.VERSION.SDK_INT) {
         notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
       }
-      val intent = Intent(this, SpeechService::class.java)
+      val intent = Intent(host, SpeechService::class.java)
         .putExtra("book", id).putExtra("chapter", point.chapter).putExtra("offset", point.offset)
-      ContextCompat.startForegroundService(this, intent)
+      ContextCompat.startForegroundService(host, intent)
     }
     viewModel.controls.value = ReadingControls()
   }

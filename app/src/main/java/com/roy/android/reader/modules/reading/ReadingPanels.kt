@@ -9,10 +9,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.SeekBar
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
+import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.widget.ViewPager2
 import com.roy.android.reader.R
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
@@ -20,7 +20,10 @@ import com.roy.android.reader.database.Options
 import com.roy.android.reader.databinding.ActivityReadingBinding
 import com.roy.android.reader.modules.library.round
 import com.roy.android.reader.modules.settings.EYE_CARE_TINT
+import com.roy.android.reader.modules.settings.FontActivity
 import com.roy.android.reader.modules.settings.ReadingPaper
+import com.roy.android.reader.modules.settings.ReadingSettingsActivity
+import com.roy.android.reader.modules.settings.chooseSetting
 import com.roy.android.reader.modules.settings.palette
 import com.roy.android.reader.modules.settings.setting
 import com.roy.android.reader.modules.speech.SpeechService
@@ -29,21 +32,34 @@ import com.roy.android.reader.reader.ReadingStyle
 import com.roy.android.reader.repo
 import com.roy.android.reader.theme.Palette
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 internal class ReadingPanels(
-  private val host: AppCompatActivity,
+  page: ReadingActivity,
   private val views: ActivityReadingBinding,
   private val model: ReadingViewModel,
   speech: () -> Unit,
   closeBook: () -> Unit
 ) {
+  private val host = page.host
   private val repo = host.repo
   private val options get() = repo.options.value
   private val state get() = model.controls.value
   private val animator = ReadingPanelAnimator(views)
-  private val settings = ReadingSettingsAdapter(host, ::openPanel, ::startAuto, speech)
+  private val settings = ReadingSettingsAdapter(
+    openPanel = ::openPanel,
+    openFont = { page.push(FontActivity::class.java, animated = !options.flag("eink")) },
+    chooseScript = {
+      page.viewLifecycleOwner.lifecycleScope.launch {
+        host.chooseSetting("conversion", page.viewLifecycleOwner)
+      }
+    },
+    openSettings = { page.push(ReadingSettingsActivity::class.java) },
+    startAuto = ::startAuto,
+    speech = speech
+  )
   private val spacing = ReadingSpacingPanel(host, views)
-  private val theme = ReadingThemePanel(host, views, model)
+  private val theme = ReadingThemePanel(page, views, model)
   private val sheetPadding = views.run {
     listOf(bottom, brightnessPanel, settingsPanel, themePanel, spacingPanel, speedPanel).associateWith {
       Rect(it.paddingLeft, it.paddingTop, it.paddingRight, it.paddingBottom)

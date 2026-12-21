@@ -6,7 +6,7 @@ import com.roy.android.reader.modules.library.ListViewModel
 import kotlinx.coroutines.flow.combine
 
 class TransferViewModel : ListViewModel() {
-  var scanning = false
+  var pendingStart = false
 
   override fun rows(repo: Repository, args: Bundle) =
     combine(repo.transfer.status, repo.transfer.paired) { address, paired ->

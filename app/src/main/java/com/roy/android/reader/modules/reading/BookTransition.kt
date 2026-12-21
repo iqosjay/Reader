@@ -8,14 +8,15 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.OneShotPreDrawListener
 import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import com.roy.android.reader.base.BaseActivity
 
-internal class BookTransition(private val host: AppCompatActivity) : DefaultLifecycleObserver {
+internal class BookTransition(private val page: BaseActivity<*, *>) : DefaultLifecycleObserver {
+  private val host = page.host
+
   private enum class Motion { OPENING, CLOSING, RETURNING }
 
   private val container by lazy { host.window.findViewById<ViewGroup>(android.R.id.content) }
@@ -50,9 +51,9 @@ internal class BookTransition(private val host: AppCompatActivity) : DefaultLife
     layer = overlay
     container.addView(overlay, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     if (closing) {
-      host.onBackPressedDispatcher.addCallback(host, back)
+      page.onBackPressedDispatcher.addCallback(page, back)
     }
-    host.lifecycle.addObserver(this)
+    page.lifecycle.addObserver(this)
     overlay.postDelayed(timeout, if (closing) 180L else 1500L)
 
     fun beforeDraw() {
@@ -61,7 +62,7 @@ internal class BookTransition(private val host: AppCompatActivity) : DefaultLife
           return@doOnPreDraw
         }
         preDraw = null
-        if (host.isFinishing || Lifecycle.State.RESUMED != host.lifecycle.currentState) {
+        if (page.isFinishing || !page.isResumed) {
           cancel()
           return@doOnPreDraw
         }
@@ -139,7 +140,7 @@ internal class BookTransition(private val host: AppCompatActivity) : DefaultLife
   private fun completeReturn(overlay: BookOpeningView) {
     val end = finished ?: return
     finished = null
-    // Keep the shelf over the live reader until the window is no longer visible.
+    // Keep the shelf over the live reader until the virtual page leaves the stack.
     overlay.showShelf()
     end()
   }
@@ -173,7 +174,7 @@ internal class BookTransition(private val host: AppCompatActivity) : DefaultLife
     val end = if (returning) null else finished
     finished = null
     layer = null
-    host.lifecycle.removeObserver(this)
+    page.lifecycle.removeObserver(this)
     back.remove()
     stopMotion(overlay)
     container.removeView(overlay)

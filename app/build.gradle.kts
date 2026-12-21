@@ -58,6 +58,7 @@ dependencies {
   implementation(libs.concurrent.futures.ktx)
   implementation(libs.zxing)
   implementation(project(":lib_common"))
+  implementation(project(":lib_ktv"))
   implementation(libs.datastore)
   implementation(project(":lib_parser"))
   implementation(project(":lib_theme"))

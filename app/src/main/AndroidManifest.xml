@@ -27,7 +27,7 @@
     android:theme="@style/Theme.Reader"
     android:enableOnBackInvokedCallback="true">
     <activity
-      android:name=".modules.main.MainActivity"
+      android:name=".modules.main.LauncherActivity"
       android:exported="true"
       android:launchMode="singleTask"
       android:windowSoftInputMode="adjustResize">
@@ -50,26 +50,6 @@
         <data android:mimeType="application/epub+zip" />
       </intent-filter>
     </activity>
-    <activity android:name=".modules.detail.BookDetailActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".modules.reading.ReadingActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".modules.reading.ContentsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".modules.reading.SearchActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".modules.scanner.ScannerActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".modules.library.ArchiveActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".modules.library.GroupBooksActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".modules.history.HistoryActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".modules.notes.NotesActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".modules.statistics.StatisticsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".modules.groups.GroupsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".modules.settings.SettingsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".modules.settings.ReadingSettingsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".modules.settings.FontActivity" android:exported="false" />
-    <activity android:name=".modules.about.AboutActivity" android:exported="false" />
-    <activity android:name=".modules.about.LicensesActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".modules.about.LicenseDetailActivity" android:exported="false" />
-    <activity android:name=".modules.theme.ThemeActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".modules.importing.ImportActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-    <activity android:name=".modules.transfer.TransferActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     <service android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"
       android:enabled="false" android:exported="false">
       <meta-data android:name="autoStoreLocales" android:value="true" />

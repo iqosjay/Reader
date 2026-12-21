@@ -8,20 +8,19 @@ import androidx.annotation.StringRes
 import androidx.core.graphics.ColorUtils
 import androidx.core.net.toUri
 import com.roy.android.reader.R
+import com.roy.android.reader.base.BaseActivity
+import com.roy.android.reader.base.paint
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.databinding.ActivityAboutBinding
-import com.roy.android.reader.modules.ReaderActivity
-import com.roy.android.reader.modules.paint
-import com.roy.android.reader.repo
 import com.roy.android.reader.theme.Palette
 
-class AboutActivity : ReaderActivity<AboutViewModel, ActivityAboutBinding>() {
-  override val layout = R.layout.activity_about
-  override val model = AboutViewModel::class.java
+class AboutActivity : BaseActivity<AboutViewModel, ActivityAboutBinding>() {
+  override val layoutId = R.layout.activity_about
+  override val modelClass = AboutViewModel::class.java
 
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    viewModel.loadVersion(this)
+  override fun onPageCreated(savedInstanceState: Bundle?) {
+    super.onPageCreated(savedInstanceState)
+    viewModel.loadVersion(context)
     binding.let { views ->
       views.vm = viewModel
       views.bar.navigation(R.drawable.ic_scanner_back, getString(R.string.back)) { finish() }
@@ -47,14 +46,14 @@ class AboutActivity : ReaderActivity<AboutViewModel, ActivityAboutBinding>() {
         }
       }
       views.aboutLicenses.setClickAction {
-        startActivity(Intent(this, LicensesActivity::class.java))
+        push(LicensesActivity::class.java)
       }
     }
   }
 
   private fun openExternal(target: Intent, @StringRes unavailable: Int) {
     try {
-      startActivity(target)
+      host.startActivity(target)
     } catch (x: Throwable) {
       if (x !is ActivityNotFoundException && x !is SecurityException) {
         throw x

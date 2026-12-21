@@ -1,9 +1,9 @@
 package com.roy.android.reader.modules.reading
 
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -15,7 +15,7 @@ import java.util.UUID
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-// Only a one-use key crosses Binder. No activity or view survives the handoff.
+// Stack arguments may survive recreation. Keep screenshots out of saved state.
 internal object BookFrames {
   sealed interface Frame
   class Shelf(val background: Bitmap, val cover: Bitmap, val bounds: Rect, val width: Int, val height: Int) : Frame
@@ -29,17 +29,17 @@ internal object BookFrames {
   private var pending: Transfer? = null
   private val expire = Runnable { pending = null }
 
-  fun put(intent: Intent, frame: Frame) {
+  fun put(args: Bundle, frame: Frame) {
     val key = UUID.randomUUID().toString()
-    pending = Transfer(key, requireNotNull(intent.getStringExtra("book")), frame)
-    intent.putExtra(EXTRA_FRAME, key)
+    pending = Transfer(key, requireNotNull(args.getString("book")), frame)
+    args.putString(EXTRA_FRAME, key)
     main.removeCallbacks(expire)
     main.postDelayed(expire, 4000L)
   }
 
-  fun take(intent: Intent): Frame? {
+  fun take(args: Bundle): Frame? {
     val item = pending ?: return null
-    if (item.key != intent.getStringExtra(EXTRA_FRAME) || item.id != intent.getStringExtra("book")) {
+    if (item.key != args.getString(EXTRA_FRAME) || item.id != args.getString("book")) {
       return null
     }
     pending = null

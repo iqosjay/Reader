@@ -3,7 +3,6 @@ package com.roy.android.reader.modules.reading
 import android.animation.RectEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
-import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
@@ -21,7 +20,6 @@ import com.google.android.material.button.MaterialButton
 import com.roy.android.reader.R
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.databinding.ReadingPlaybackBinding
-import com.roy.android.reader.modules.settings.ReadingSettingsActivity
 import com.roy.android.reader.modules.settings.turnMode
 import com.roy.android.reader.modules.settings.turnModes
 import com.roy.android.reader.reader.Mode
@@ -53,7 +51,7 @@ internal class PlaybackPage(context: Context, attrs: AttributeSet?, style: Int, 
   private var selected: MaterialButton? = null
   private lateinit var colors: SheetColors
 
-  fun connect(startAuto: () -> Unit, toggleSpeech: () -> Unit) {
+  fun connect(startAuto: () -> Unit, toggleSpeech: () -> Unit, openSettings: () -> Unit) {
     modes.forEach { (button, mode) ->
       button.run {
         contentDescription = context.getString(turnModes.getValue(mode))
@@ -70,7 +68,7 @@ internal class PlaybackPage(context: Context, attrs: AttributeSet?, style: Int, 
     views.run {
       automatic.setClickAction { startAuto() }
       speech.setClickAction { toggleSpeech() }
-      more.setClickAction { context.startActivity(Intent(context, ReadingSettingsActivity::class.java)) }
+      more.setClickAction { openSettings() }
     }
   }
 

@@ -20,20 +20,20 @@ import com.roy.android.reader.modules.importing.ImportActivity
 import com.roy.android.reader.modules.library.BookListActivity
 import com.roy.android.reader.modules.library.BookListAdapter
 import com.roy.android.reader.modules.library.Row
+import com.roy.android.reader.modules.library.bookArgs
 import com.roy.android.reader.modules.notes.NotesActivity
 import com.roy.android.reader.modules.reading.BookOpening
 import com.roy.android.reader.modules.reading.ReadingActivity
 import com.roy.android.reader.modules.settings.SettingsActivity
 import com.roy.android.reader.modules.settings.chooseSetting
 import com.roy.android.reader.modules.statistics.StatisticsActivity
-import com.roy.android.reader.repo
 import com.roy.android.reader.theme.Palette
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 
 class MainActivity : BookListActivity<MainViewModel, ActivityMainBinding>() {
-  override val layout = R.layout.activity_main
-  override val model = MainViewModel::class.java
+  override val layoutId = R.layout.activity_main
+  override val modelClass = MainViewModel::class.java
   override val heading = R.string.shelf
   override val home = true
   override val panel get() = binding.shelf
@@ -42,8 +42,8 @@ class MainActivity : BookListActivity<MainViewModel, ActivityMainBinding>() {
   private lateinit var menu: FloatingMenu
   private lateinit var shelfDrag: ShelfDrag
 
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
+  override fun onPageCreated(savedInstanceState: Bundle?) {
+    super.onPageCreated(savedInstanceState)
     binding.vm = viewModel
     panel.list.setPadding(0, 0, 0, (96 * resources.displayMetrics.density).toInt())
     shelfDrag = ShelfDrag(
@@ -63,11 +63,10 @@ class MainActivity : BookListActivity<MainViewModel, ActivityMainBinding>() {
         R.id.about    -> AboutActivity::class.java
         else          -> return@menuClick false
       }
-      startActivity(Intent(this, destination))
-      true
+      push(destination)
     }
-    menu = FloatingMenu(binding, this, onBackPressedDispatcher).also {
-      it.action(binding.menuDevice) { startActivity(Intent(this, ImportActivity::class.java)) }
+    menu = FloatingMenu(binding, viewLifecycleOwner, onBackPressedDispatcher).also {
+      it.action(binding.menuDevice) { push(ImportActivity::class.java) }
       it.action(binding.menuNetwork) { repo.notice(getString(R.string.network_warning)) }
     }
     visible {
@@ -75,18 +74,19 @@ class MainActivity : BookListActivity<MainViewModel, ActivityMainBinding>() {
         menu.setBusy(null != task)
       }
     }
-    lifecycleScope.launch {
-      repeatOnLifecycle(Lifecycle.State.RESUMED) {
+    viewLifecycleOwner.lifecycleScope.launch {
+      viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        // The container must finish restoring every page before the first external navigation.
+        yield()
         repo.pendingOpen.collect { id ->
-          if (null != id && repo.pendingOpen.compareAndSet(id, null)) {
+          if (null != id) {
             opening.cancel()
-            startActivity(Intent(this@MainActivity, ReadingActivity::class.java).putExtra("book", id))
+            if (push(ReadingActivity::class.java, bookArgs(id))) {
+              repo.pendingOpen.compareAndSet(id, null)
+            }
           }
         }
       }
-    }
-    if (null == savedInstanceState) {
-      handle(intent)
     }
   }
 
@@ -115,14 +115,14 @@ class MainActivity : BookListActivity<MainViewModel, ActivityMainBinding>() {
         if (null != book) {
           opening.open(book.id)
         } else {
-          startActivity(Intent(this, ImportActivity::class.java))
+          push(ImportActivity::class.java)
         }
       }
-      "history" -> startActivity(Intent(this, HistoryActivity::class.java))
-      "groups"  -> startActivity(Intent(this, GroupsActivity::class.java))
-      "notes"   -> startActivity(Intent(this, NotesActivity::class.java))
-      "stats"   -> startActivity(Intent(this, StatisticsActivity::class.java))
-      "sort"    -> chooseSetting("sort")
+      "history" -> push(HistoryActivity::class.java)
+      "groups"  -> push(GroupsActivity::class.java)
+      "notes"   -> push(NotesActivity::class.java)
+      "stats"   -> push(StatisticsActivity::class.java)
+      "sort"    -> host.chooseSetting("sort", viewLifecycleOwner)
       "files"   -> picker.files()
       "folder"  -> picker.folder()
     }
@@ -144,22 +144,21 @@ class MainActivity : BookListActivity<MainViewModel, ActivityMainBinding>() {
     super.onPause()
   }
 
-  override fun onDestroy() {
+  override fun onPageDestroyed() {
+    opening.cancel()
     shelfDrag.release()
     menu.release()
-    super.onDestroy()
+    super.onPageDestroyed()
   }
 
-  override fun onNewIntent(intent: Intent) {
-    super.onNewIntent(intent)
-    setIntent(intent)
-    opening.cancel()
-    menu.collapse()
-    handle(intent)
+  override fun onPageResult(result: Any) {
+    opening.onPageResult(result)
   }
 
   @Suppress("DEPRECATION")
-  private fun handle(intent: Intent) {
+  internal fun onNewIntent(intent: Intent) {
+    opening.cancel()
+    menu.collapse()
     val uris = linkedSetOf<Uri>()
     when (intent.action) {
       Intent.ACTION_VIEW          -> intent.data?.let { uris.add(it) }
@@ -167,12 +166,7 @@ class MainActivity : BookListActivity<MainViewModel, ActivityMainBinding>() {
       Intent.ACTION_SEND_MULTIPLE -> intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.let { uris.addAll(it) }
       else                        -> {
         val id = intent.getStringExtra("resume") ?: return
-        lifecycleScope.launch {
-          repo.ready.first { it }
-          if (null != repo.db.find(id)) {
-            repo.pendingOpen.value = id
-          }
-        }
+        viewModel.resumeBook(repo, id)
         return
       }
     }
@@ -180,10 +174,7 @@ class MainActivity : BookListActivity<MainViewModel, ActivityMainBinding>() {
       repeat(clip.itemCount) { index -> clip.getItemAt(index).uri?.let { uris.add(it) } }
     }
     if (uris.isNotEmpty()) {
-      lifecycleScope.launch {
-        repo.ready.first { it }
-        repo.importFiles(uris.toList(), openAfter = Intent.ACTION_VIEW == intent.action)
-      }
+      repo.importFiles(uris.toList(), openAfter = Intent.ACTION_VIEW == intent.action)
     }
   }
 }

@@ -3,6 +3,7 @@ package com.roy.android.reader
 import android.graphics.drawable.ColorDrawable
 import android.os.SystemClock
 import android.view.View
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.espresso.Espresso.onView
@@ -23,10 +24,21 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.roy.android.reader.common.R as CommonR
 import com.roy.android.reader.common.util.ViewUtils
+import com.roy.android.reader.modules.about.AboutActivity
+import com.roy.android.reader.modules.about.LicensesActivity
+import com.roy.android.reader.modules.importing.ImportActivity
+import com.roy.android.reader.modules.main.LauncherActivity
 import com.roy.android.reader.modules.main.MainActivity
 import com.roy.android.reader.modules.settings.SettingsActivity
 import com.roy.android.reader.modules.settings.palette
+import lib.roy.ktv.navigation.ActivityClass
+import lib.roy.ktv.widget.ActivityLayout
+import org.hamcrest.CoreMatchers.allOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -34,11 +46,13 @@ import org.junit.runner.RunWith
 class ActivityNavigationTest {
   @Test
   fun settingsReturnsToShelf() {
-    ActivityScenario.launch(MainActivity::class.java).use {
+    ActivityScenario.launch(LauncherActivity::class.java).use {
       openActionBarOverflowOrOptionsMenu(InstrumentationRegistry.getInstrumentation().targetContext)
       onView(withText(R.string.settings)).perform(click())
+      awaitPage(SettingsActivity::class.java)
       onView(withText(R.string.settings)).check(matches(isDisplayed()))
       pressBack()
+      awaitPage(MainActivity::class.java)
       onView(withText(R.string.shelf)).check(matches(isDisplayed()))
     }
   }
@@ -48,32 +62,66 @@ class ActivityNavigationTest {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
     @Suppress("DEPRECATION")
     val version = requireNotNull(context.packageManager.getPackageInfo(context.packageName, 0).versionName)
-    ActivityScenario.launch(MainActivity::class.java).use {
+    ActivityScenario.launch(LauncherActivity::class.java).use {
       openActionBarOverflowOrOptionsMenu(context)
       onView(withText(R.string.about)).perform(click())
+      awaitPage(AboutActivity::class.java)
       onView(withId(R.id.about_icon)).check(matches(isDisplayed()))
       onView(withId(R.id.about_version)).check(matches(withSubstring(version)))
       onView(withId(R.id.about_licenses)).perform(scrollTo(), click())
-      onView(withId(R.id.list)).check(matches(isDisplayed()))
-      onView(withText(R.string.licenses)).check(matches(isDisplayed()))
+      awaitPage(LicensesActivity::class.java)
+      onView(allOf(withId(R.id.list), isDisplayed())).check(matches(isDisplayed()))
+      onView(allOf(withText(R.string.licenses), isDisplayed())).check(matches(isDisplayed()))
       pressBack()
+      awaitPage(AboutActivity::class.java)
       onView(withId(R.id.about_name)).perform(scrollTo()).check(matches(withText(R.string.app_name)))
       pressBack()
+      awaitPage(MainActivity::class.java)
       onView(withText(R.string.shelf)).check(matches(isDisplayed()))
     }
   }
 
   @Test
   fun recreateSettings() {
-    ActivityScenario.launch(SettingsActivity::class.java).use { scenario ->
+    launchPage(SettingsActivity::class.java).use { scenario ->
       scenario.recreate()
+      awaitPage(SettingsActivity::class.java)
       onView(withText(R.string.settings)).check(matches(isDisplayed()))
+      pressBack()
+      awaitPage(MainActivity::class.java)
+    }
+  }
+
+  @Test
+  fun repeatedPagesRetainSeparateStoresAcrossRecreation() {
+    launchPage(SettingsActivity::class.java).use { scenario ->
+      lateinit var first: SettingsActivity
+      lateinit var second: SettingsActivity
+      scenario.onActivity { host ->
+        first = host.current as SettingsActivity
+        assertTrue(first.push(SettingsActivity::class.java, animated = false))
+        second = host.current as SettingsActivity
+        assertNotSame(first.viewModelStore, second.viewModelStore)
+        assertEquals(Lifecycle.State.CREATED, first.lifecycle.currentState)
+        assertFalse(first.push(AboutActivity::class.java))
+      }
+      scenario.recreate()
+      scenario.onActivity { host ->
+        assertEquals(Lifecycle.State.DESTROYED, first.viewLifecycleOwner.lifecycle.currentState)
+        assertEquals(Lifecycle.State.DESTROYED, second.viewLifecycleOwner.lifecycle.currentState)
+        val top = host.current as SettingsActivity
+        assertNotSame(second, top)
+        assertSame(second.viewModelStore, top.viewModelStore)
+        top.finish(animated = false)
+        assertEquals(Lifecycle.State.DESTROYED, top.lifecycle.currentState)
+        assertSame(first.viewModelStore, (host.current as SettingsActivity).viewModelStore)
+      }
     }
   }
 
   @Test
   fun restoreSearchThenClearAndClose() {
-    ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
       onView(withId(R.id.search)).perform(click())
       onView(withId(CommonR.id.clear)).perform(awaitVisibility(true))
       onView(withId(CommonR.id.search_layer)).perform(awaitSearchPrimary())
@@ -92,7 +140,7 @@ class ActivityNavigationTest {
 
   @Test
   fun mainFabCanReverseBeforeTheDefaultClickInterval() {
-    ActivityScenario.launch(MainActivity::class.java).use {
+    ActivityScenario.launch(LauncherActivity::class.java).use {
       // Separate Espresso clicks can wait for the entire animation between taps.
       onView(withId(R.id.menu_fab)).perform(object : ViewAction {
         override fun getConstraints() = isDisplayed()
@@ -113,16 +161,37 @@ class ActivityNavigationTest {
 
   @Test
   fun importActionsCollapseAndOpenLocalImport() {
-    ActivityScenario.launch(MainActivity::class.java).use {
+    ActivityScenario.launch(LauncherActivity::class.java).use {
       onView(withId(R.id.menu_fab)).perform(click())
       onView(withId(R.id.menu_network)).perform(awaitVisibility(true), click())
       onView(withId(R.id.menu_actions)).perform(awaitVisibility(false))
       onView(withId(R.id.menu_fab)).perform(click())
       onView(withId(R.id.menu_device)).perform(awaitVisibility(true), click())
+      awaitPage(ImportActivity::class.java)
       onView(withText(R.string.import_books)).check(matches(isDisplayed()))
       pressBack()
+      awaitPage(MainActivity::class.java)
       onView(withText(R.string.shelf)).check(matches(isDisplayed()))
     }
+  }
+
+  // KTV keeps covered views attached. Wait until the incoming page owns navigation.
+  private fun awaitPage(type: ActivityClass) {
+    onView(withId(R.id.activities)).perform(object : ViewAction {
+      override fun getConstraints() = isAssignableFrom(ActivityLayout::class.java)
+      override fun getDescription() = "Wait for " + type.simpleName
+
+      override fun perform(controller: UiController, view: View) {
+        val layout = view as ActivityLayout
+        val deadline = SystemClock.uptimeMillis() + 5000L
+        while (!type.isInstance(layout.currentActivity) || Lifecycle.State.RESUMED != layout.currentActivity?.lifecycle?.currentState) {
+          if (SystemClock.uptimeMillis() >= deadline) {
+            throw AssertionError("Expected " + type.simpleName + ", found " + layout.currentActivity)
+          }
+          controller.loopMainThreadForAtLeast(16L)
+        }
+      }
+    })
   }
 
   private fun awaitSearchPrimary() = object : ViewAction {

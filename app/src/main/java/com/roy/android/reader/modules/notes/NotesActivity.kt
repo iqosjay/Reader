@@ -6,7 +6,9 @@ import android.graphics.Paint
 import android.os.Bundle
 import android.view.View
 import androidx.core.content.res.ResourcesCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.snackbar.Snackbar
@@ -16,8 +18,6 @@ import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.library.RowsActivity
 import com.roy.android.reader.modules.reading.openPosition
 import com.roy.android.reader.modules.settings.markerColors
-import com.roy.android.reader.repo
-import com.roy.android.reader.theme.R as ThemeR
 import com.roy.android.reader.util.choose
 import com.roy.android.reader.util.confirm
 import com.roy.android.reader.util.input
@@ -26,19 +26,20 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.roy.android.reader.theme.R as ThemeR
 
 class NotesActivity : RowsActivity<NotesViewModel>() {
-  override val model = NotesViewModel::class.java
+  override val modelClass = NotesViewModel::class.java
   override val heading = R.string.marks
   override val searchHint = R.string.find_notes
   override val emptyState = EmptyState(R.string.empty_marks, R.drawable.ic_empty_marks, R.string.empty_marks_hint)
 
-  private val notesAdapter by lazy { NotesAdapter(lifecycleScope, ::select) }
+  private val notesAdapter by lazy { NotesAdapter(viewLifecycleOwner.lifecycleScope, ::select) }
   private val displayed = MutableStateFlow<List<Row>>(emptyList())
   private val deleteIcon by lazy { getString(R.string.icon_delete) }
   private val iconPaint by lazy {
     Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      this.typeface = ResourcesCompat.getFont(this@NotesActivity, ThemeR.font.material_icons)
+      this.typeface = ResourcesCompat.getFont(context, ThemeR.font.material_icons)
       this.textSize = 24 * resources.displayMetrics.density
       this.textAlign = Paint.Align.CENTER
       this.color = Color.WHITE
@@ -75,7 +76,7 @@ class NotesActivity : RowsActivity<NotesViewModel>() {
         return
       }
       val deletion = viewModel.swipe(repo, mark)
-      lifecycleScope.launch {
+      viewLifecycleOwner.lifecycleScope.launch {
         if (!deletion.await() && id == notesAdapter.markId(viewHolder)) {
           clearView(panel.list, viewHolder)
         }
@@ -85,13 +86,16 @@ class NotesActivity : RowsActivity<NotesViewModel>() {
 
   override fun createAdapter() = notesAdapter
 
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
+  override fun onPageCreated(savedInstanceState: Bundle?) {
+    super.onPageCreated(savedInstanceState)
     swipe.attachToRecyclerView(panel.list)
-    visible {
-      viewModel.deleted.collectLatest { action ->
-        if (null != action) {
-          showUndo(action)
+    // Snackbar attaches to the shared window, so only the active page may display it.
+    viewLifecycleOwner.lifecycleScope.launch {
+      viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        viewModel.deleted.collectLatest { action ->
+          if (null != action) {
+            showUndo(action)
+          }
         }
       }
     }
@@ -131,9 +135,9 @@ class NotesActivity : RowsActivity<NotesViewModel>() {
     }
   }
 
-  override fun onDestroy() {
+  override fun onPageDestroyed() {
     swipe.attachToRecyclerView(null)
-    super.onDestroy()
+    super.onPageDestroyed()
   }
 
   override suspend fun perform(row: Row, long: Boolean) {
@@ -141,14 +145,15 @@ class NotesActivity : RowsActivity<NotesViewModel>() {
   }
 
   private suspend fun editMark(mark: Mark) {
-    when (choose(this, mark.excerpt.take(45), listOf(getString(R.string.locate), getString(R.string.edit_content), getString(R.string.change_highlight), getString(R.string.delete)))) {
+    val actions = listOf(getString(R.string.locate), getString(R.string.edit_content), getString(R.string.change_highlight), getString(R.string.delete))
+    when (host.choose(viewLifecycleOwner, mark.excerpt.take(45), actions)) {
       0 -> openPosition(mark.book, mark.chapter, mark.start)
-      1 -> input(getString(R.string.edit), mark.note, 6)?.let { repo.db.annotate(mark.copy(note = it)) }
+      1 -> host.input(getString(R.string.edit), mark.note, 6)?.let { repo.db.annotate(mark.copy(note = it)) }
       2 -> {
-        val color = choose(this, getString(R.string.highlight_color), resources.getStringArray(R.array.marker_names).toList(), colors = markerColors)
+        val color = host.choose(viewLifecycleOwner, getString(R.string.highlight_color), resources.getStringArray(R.array.marker_names).toList(), colors = markerColors)
         markerColors.getOrNull(color)?.let { repo.db.annotate(mark.copy(color = it)) }
       }
-      3 -> if (confirm(getString(R.string.delete_annotation), mark.excerpt.take(80))) {
+      3 -> if (host.confirm(getString(R.string.delete_annotation), mark.excerpt.take(80))) {
         repo.db.deleteMark(mark.id)
       }
     }

@@ -13,7 +13,7 @@ import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import com.roy.android.reader.R
 import com.roy.android.reader.data.UserMessage
-import com.roy.android.reader.modules.main.MainActivity
+import com.roy.android.reader.modules.main.LauncherActivity
 import com.roy.android.reader.modules.settings.setting
 import com.roy.android.reader.parser.Position
 import com.roy.android.reader.reader.TextTransform
@@ -78,7 +78,7 @@ class SpeechService : Service() {
     }
     val point = Position(intent.getIntExtra("chapter", 0), intent.getIntExtra("offset", 0))
     val stop = PendingIntent.getService(this, 0, Intent(this, SpeechService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
-    val launch = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).putExtra("resume", id),
+    val launch = PendingIntent.getActivity(this, 0, Intent(this, LauncherActivity::class.java).putExtra("resume", id),
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     val title = repo.books.value.find { it.id == id }?.title ?: repo.strings.getString(R.string.app_name)
     val notification = NotificationCompat.Builder(this, CHANNEL)

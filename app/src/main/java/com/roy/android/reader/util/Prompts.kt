@@ -30,7 +30,8 @@ internal suspend fun AlertDialog.Builder.await(
   owner: LifecycleOwner? = null,
   validate: () -> Boolean = { true }
 ): Int {
-  if (host.isFinishing || host.isDestroyed || !host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+  if (host.isFinishing || host.isDestroyed || !host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+    (null != owner && !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))) {
     return CANCEL
   }
   return suspendCancellableCoroutine { continuation ->
@@ -108,5 +109,3 @@ suspend fun AppCompatActivity.confirm(title: String, detail: String): Boolean {
     .setPositiveButton(getString(R.string.ok), null).setNegativeButton(getString(R.string.cancel), null).await(this)
   return ACCEPT == answer
 }
-
-suspend fun AppCompatActivity.chooseSingle(title: String, items: List<String>, selected: Int) = choose(this, title, items, selected)

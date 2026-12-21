@@ -1,17 +1,16 @@
 package com.roy.android.reader.modules.importing
 
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
-import com.roy.android.reader.repo
+import com.roy.android.reader.base.BaseActivity
 
-class BookPicker(owner: AppCompatActivity) {
-  private val documents = owner.registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { list ->
+class BookPicker(owner: BaseActivity<*, *>) {
+  private val documents by owner.activityResult(ActivityResultContracts.OpenMultipleDocuments()) { list ->
     if (list.isNotEmpty()) {
       owner.repo.importFiles(list)
     }
   }
 
-  private val tree = owner.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+  private val tree by owner.activityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
     uri?.let { owner.repo.importFiles(emptyList(), it) }
   }
 

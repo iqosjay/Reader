@@ -1,20 +1,17 @@
 package com.roy.android.reader.modules.reading
 
 import android.app.Activity
-import android.content.Intent
 import android.graphics.Rect
+import android.os.Bundle
 import android.view.ViewGroup
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityOptionsCompat
-import androidx.lifecycle.Lifecycle
 import androidx.recyclerview.widget.RecyclerView
+import com.roy.android.reader.base.BaseActivity
 import com.roy.android.reader.modules.library.RowAdapter
+import com.roy.android.reader.modules.library.bookArgs
 import com.roy.android.reader.modules.settings.readingStyle
 import com.roy.android.reader.reader.Mode
 import com.roy.android.reader.reader.ReaderMotion
 import com.roy.android.reader.reader.ReadingStyle
-import com.roy.android.reader.repo
 import com.roy.android.reader.widgets.BookCover
 import kotlin.math.PI
 import kotlin.math.cos
@@ -43,15 +40,16 @@ internal object OpeningMotion {
   fun lift(progress: Float) = sin(PI * progress).toFloat()
 }
 
-internal class BookOpening(private val host: AppCompatActivity, private val list: () -> RecyclerView) {
-  private val container by lazy { host.window.findViewById<ViewGroup>(android.R.id.content) }
-  private val closing = BookTransition(host)
-  private val reader = host.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-    val data = result.data ?: return@registerForActivityResult
-    val frame = BookFrames.take(data) as? BookFrames.Page ?: return@registerForActivityResult
-    val id = data.getStringExtra("book") ?: return@registerForActivityResult
-    val style = host.repo.readingStyle(host.repo.options.value)
-    if (Activity.RESULT_OK == result.resultCode && !host.isFinishing && !host.isDestroyed && canAnimate(host, style)) {
+internal class BookOpening(private val page: BaseActivity<*, *>, private val list: () -> RecyclerView) {
+  private val container by lazy { page.host.window.findViewById<ViewGroup>(android.R.id.content) }
+  private val closing by lazy { BookTransition(page) }
+
+  fun onPageResult(result: Any) {
+    val data = result as? Bundle ?: return
+    val frame = BookFrames.take(data) as? BookFrames.Page ?: return
+    val id = data.getString("book") ?: return
+    val style = page.repo.readingStyle(page.repo.options.value)
+    if (page.isResumed && !page.isFinishing && canAnimate(page.host, style)) {
       closing.play(frame) { overlay ->
         // Progress updates can recycle the header while the reader is open.
         val cover = header(id) ?: return@play false
@@ -74,13 +72,14 @@ internal class BookOpening(private val host: AppCompatActivity, private val list
   }
 
   fun open(id: String) {
-    if (closing.active || host.isFinishing || Lifecycle.State.RESUMED != host.lifecycle.currentState) {
+    if (closing.active || page.isFinishing || !page.isResumed) {
       return
     }
-    val intent = Intent(host, ReadingActivity::class.java).putExtra("book", id)
-    val style = host.repo.readingStyle(host.repo.options.value)
-    if (!canAnimate(host, style)) {
-      host.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
+    val args = bookArgs(id)
+    val style = page.repo.readingStyle(page.repo.options.value)
+    if (!canAnimate(page.host, style)) {
+      args.putBoolean(EXTRA_RETURN_TO_COVER, true)
+      page.push(ReadingActivity::class.java, args, animated = false)
       return
     }
     val bounds = Rect()
@@ -91,12 +90,14 @@ internal class BookOpening(private val host: AppCompatActivity, private val list
       null
     }
     if (null == frame) {
-      host.startActivity(intent)
+      page.push(ReadingActivity::class.java, args)
       return
     }
-    BookFrames.put(intent, frame)
-    intent.putExtra(EXTRA_RETURN_TO_COVER, true)
-    reader.launch(intent, ActivityOptionsCompat.makeCustomAnimation(host, 0, 0))
+    BookFrames.put(args, frame)
+    args.putBoolean(EXTRA_RETURN_TO_COVER, true)
+    if (!page.push(ReadingActivity::class.java, args, animated = false)) {
+      BookFrames.take(args)
+    }
   }
 
   fun cancel() = closing.cancel()

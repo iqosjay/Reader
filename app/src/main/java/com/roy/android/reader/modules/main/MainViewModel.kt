@@ -1,5 +1,6 @@
 package com.roy.android.reader.modules.main
 
+import androidx.lifecycle.viewModelScope
 import com.roy.android.reader.R
 import com.roy.android.reader.data.Repository
 import com.roy.android.reader.database.Book
@@ -11,9 +12,21 @@ import com.roy.android.reader.modules.library.withShelfOrder
 import com.roy.android.reader.modules.settings.setting
 import com.roy.android.reader.modules.settings.settings
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MainViewModel : BookListViewModel() {
   override val supportsDrag = true
+
+  // The launcher delivers an external request once, even if the window rotates during startup.
+  internal fun resumeBook(repo: Repository, id: String) {
+    viewModelScope.launch {
+      repo.ready.first { it }
+      if (null != repo.db.find(id)) {
+        repo.pendingOpen.value = id
+      }
+    }
+  }
 
   internal fun saveShelfOrder(repo: Repository, ids: List<String>) {
     if (1 < ids.size && query.value.isBlank() && selection.value.isEmpty()) {
