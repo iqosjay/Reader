@@ -9,19 +9,26 @@ import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.text.InputType
 import android.util.AttributeSet
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.KeyEvent
-import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewAnimationUtils
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
 import androidx.annotation.DrawableRes
 import androidx.annotation.IdRes
 import androidx.annotation.MenuRes
+import androidx.appcompat.widget.AppCompatEditText
+import androidx.appcompat.widget.AppCompatImageButton
 import androidx.core.animation.doOnEnd
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
@@ -31,7 +38,10 @@ import androidx.core.view.get
 import androidx.core.view.size
 import androidx.core.widget.doAfterTextChanged
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
-import com.roy.android.reader.common.databinding.ViewActionbarBinding
+import com.google.android.material.appbar.MaterialToolbar
+import com.roy.android.reader.common.R
+import com.roy.android.reader.common.util.Dimensions.dpf
+import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.common.util.ViewUtils.setMenuClickAction
 import com.roy.android.reader.common.util.ViewUtils.setNavigationClickAction
@@ -44,7 +54,43 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
   constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
   constructor(context: Context) : this(context, null)
 
-  private val views = ViewActionbarBinding.inflate(LayoutInflater.from(context), this, true)
+  private val toolbar = MaterialToolbar(context).apply {
+    this.id = R.id.toolbar
+    setBackgroundColor(Color.TRANSPARENT)
+    setTitleTextAppearance(context, R.style.ReaderBarTitle)
+    setSubtitleTextAppearance(context, R.style.ReaderBarSubtitle)
+  }
+  private val searchLayer = LinearLayout(context).apply {
+    this.id = R.id.search_layer
+    this.orientation = LinearLayout.HORIZONTAL
+    this.gravity = Gravity.CENTER_VERTICAL
+    this.isClickable = true
+    this.visibility = INVISIBLE
+  }
+  private val magnifier = ImageView(context).apply {
+    this.id = R.id.magnifier
+    this.scaleType = ImageView.ScaleType.CENTER
+    this.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    setImageResource(R.drawable.ic_bar_search)
+  }
+  private val query = AppCompatEditText(context).apply {
+    this.id = R.id.query
+    this.background = null
+    this.textSize = 16f
+    this.inputType = InputType.TYPE_CLASS_TEXT
+    this.imeOptions = EditorInfo.IME_ACTION_SEARCH
+    this.isSaveEnabled = false
+    setSingleLine()
+  }
+  private val clearButton = AppCompatImageButton(context).apply {
+    this.id = R.id.clear
+    this.visibility = INVISIBLE
+    setImageResource(R.drawable.ic_bar_close)
+    val value = TypedValue()
+    if (context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, value, true)) {
+      setBackgroundResource(value.resourceId)
+    }
+  }
   private val keyboard = context.getSystemService(InputMethodManager::class.java)
   private var searchId = View.NO_ID
   private var clearText = ""
@@ -68,15 +114,23 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
   var onMenuItemClick: (MenuItem) -> Boolean = { false }
   private var pendingKeyboard = false
   private val showKeyboard = Runnable {
-    if (pendingKeyboard && searchOpen && isAttachedToWindow && hasWindowFocus() && views.query.hasFocus()) {
+    if (pendingKeyboard && searchOpen && isAttachedToWindow && hasWindowFocus() && query.hasFocus()) {
       pendingKeyboard = false
-      keyboard?.showSoftInput(views.query, 0)
+      keyboard?.showSoftInput(query, 0)
     }
   }
 
   init {
-    elevation = 4f * resources.displayMetrics.density
-    views.toolbar.setMenuClickAction { item ->
+    elevation = 4.dpf
+    val size = 48.dpi
+    searchLayer.let {
+      it.addView(magnifier, size, size)
+      it.addView(query, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+      it.addView(clearButton, LinearLayout.LayoutParams(size, size).apply { this.marginEnd = 4.dpi })
+    }
+    addView(toolbar, MATCH_PARENT, 56.dpi)
+    addView(searchLayer, MATCH_PARENT, 56.dpi)
+    toolbar.setMenuClickAction { item ->
       if (searchId == item.itemId) {
         if (!searchOpen && null == reveal) {
           originX = touchX
@@ -90,9 +144,9 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
         onMenuItemClick(item)
       }
     }
-    views.query.let { field ->
+    query.let { field ->
       field.doAfterTextChanged {
-        views.clear.contentDescription = if (it.isNullOrEmpty()) closeText else clearText
+        clearButton.contentDescription = if (it.isNullOrEmpty()) closeText else clearText
         onSearchChanged(it.toString())
       }
       field.setOnEditorActionListener { _, action, event ->
@@ -104,26 +158,26 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
         }
       }
     }
-    views.clear.setClickAction {
-      if (views.query.text.isNullOrEmpty()) {
+    clearButton.setClickAction {
+      if (query.text.isNullOrEmpty()) {
         closeSearch()
       } else {
-        views.query.text?.clear()
+        query.text?.clear()
         focusSearch()
       }
     }
   }
 
   fun setTitle(value: CharSequence?) {
-    views.toolbar.title = value
+    toolbar.title = value
   }
 
   fun setSubtitle(value: CharSequence?) {
-    views.toolbar.subtitle = value
+    toolbar.subtitle = value
   }
 
   fun navigation(@DrawableRes icon: Int, description: String, click: () -> Unit) {
-    views.toolbar.let {
+    toolbar.let {
       it.setNavigationIcon(icon)
       it.navigationContentDescription = description
       it.setNavigationClickAction { click() }
@@ -131,15 +185,15 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
   }
 
   fun inflateMenu(@MenuRes menu: Int) {
-    views.toolbar.inflateMenu(menu)
+    toolbar.inflateMenu(menu)
   }
 
   fun enableSearch(@IdRes item: Int, hint: String, clear: String, close: String) {
     searchId = item
     clearText = clear
     closeText = close
-    views.clear.contentDescription = close
-    views.query.hint = hint
+    clearButton.contentDescription = close
+    query.hint = hint
   }
 
   fun colors(background: Int, foreground: Int, accent: Int = background, onAccent: Int = foreground) {
@@ -148,7 +202,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     this.accent = accent
     this.onAccent = onAccent
     setBackgroundColor(background)
-    views.toolbar.let { bar ->
+    toolbar.let { bar ->
       bar.setTitleTextColor(foreground)
       bar.setSubtitleTextColor(foreground)
       bar.setNavigationIconTint(foreground)
@@ -161,7 +215,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
   }
 
   private fun paintSearch(background: Int) {
-    views.searchLayer.setBackgroundColor(background)
+    searchLayer.setBackgroundColor(background)
     // Blending the text colors could make them disappear against the moving background.
     val opaque = ColorUtils.setAlphaComponent(background, 255)
     val foreground = when (background) {
@@ -170,18 +224,18 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
       else    -> if (4.5 <= ColorUtils.calculateContrast(Color.WHITE, opaque)) Color.WHITE else Color.BLACK
     }
     val hintAlpha = ColorUtils.calculateMinimumAlpha(foreground, opaque, 4.5f)
-    views.query.setHintTextColor(ColorUtils.setAlphaComponent(foreground, hintAlpha.coerceAtLeast(184)))
+    query.setHintTextColor(ColorUtils.setAlphaComponent(foreground, hintAlpha.coerceAtLeast(184)))
     if (searchInk == foreground) {
       return
     }
     searchInk = foreground
-    views.query.let { field ->
+    query.let { field ->
       field.setTextColor(foreground)
       field.highlightColor = ColorUtils.setAlphaComponent(foreground, 64)
       // Older platforms draw a null cursor drawable using the current text paint.
       if (Build.VERSION_CODES.Q <= Build.VERSION.SDK_INT) {
         val cursor = field.textCursorDrawable as? GradientDrawable ?: GradientDrawable().apply {
-          setSize((2f * resources.displayMetrics.density).roundToInt(), -1)
+          setSize(2.dpi, -1)
         }
         cursor.setColor(foreground)
         field.setTextCursorDrawable(cursor)
@@ -190,8 +244,8 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
         field.textSelectHandleRight?.mutate()?.setTint(foreground)
       }
     }
-    views.magnifier.setColorFilter(foreground)
-    views.clear.setColorFilter(foreground)
+    magnifier.setColorFilter(foreground)
+    clearButton.setColorFilter(foreground)
   }
 
   private fun resetSearchColor() {
@@ -200,7 +254,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
   }
 
   private fun fadeSearchTo(target: Int) {
-    val current = (views.searchLayer.background as? ColorDrawable)?.color ?: primary
+    val current = (searchLayer.background as? ColorDrawable)?.color ?: primary
     if (current == target) {
       return
     }
@@ -237,7 +291,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     }
     stopAnimation()
     resetSearchColor()
-    views.query.let {
+    this.query.let {
       it.setText(query)
       it.setSelection(query.length)
     }
@@ -261,7 +315,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
   }
 
   private fun focusSearch() {
-    if (views.query.requestFocus()) {
+    if (query.requestFocus()) {
       pendingKeyboard = true
       post(showKeyboard)
     }
@@ -278,20 +332,20 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     pendingKeyboard = false
     removeCallbacks(showKeyboard)
     keyboard?.hideSoftInputFromWindow(windowToken, 0)
-    views.query.clearFocus()
+    query.clearFocus()
   }
 
   private fun transition(open: Boolean) {
     stopAnimation()
     searchOpen = open
-    views.clear.visibility = View.INVISIBLE
-    views.query.isEnabled = false
+    clearButton.visibility = View.INVISIBLE
+    query.isEnabled = false
     if (!open) {
       hideKeyboard()
     }
-    views.searchLayer.visibility = View.VISIBLE
-    views.toolbar.visibility = View.VISIBLE
-    views.toolbar.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+    searchLayer.visibility = View.VISIBLE
+    toolbar.visibility = View.VISIBLE
+    toolbar.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     if (open) {
       onSearchMode(true)
     }
@@ -304,7 +358,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     }
     if (originX !in 0..width || originY !in 0..height) {
       // Keyboard activation and restored searches have no touch coordinates.
-      val target = views.toolbar.descendants.firstOrNull { searchId == it.id }
+      val target = toolbar.descendants.firstOrNull { searchId == it.id }
       if (null != target && target.isLaidOut) {
         val bounds = Rect()
         target.getDrawingRect(bounds)
@@ -319,7 +373,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     val x = originX
     val y = originY
     val radius = hypot(max(x, width - x).toDouble(), max(y, height - y).toDouble()).toFloat() + 1f
-    val animator = ViewAnimationUtils.createCircularReveal(views.searchLayer, x, y, if (open) 0f else radius, if (open) radius else 0f)
+    val animator = ViewAnimationUtils.createCircularReveal(searchLayer, x, y, if (open) 0f else radius, if (open) radius else 0f)
     reveal = animator
     if (open) {
       paintSearch(accent)
@@ -347,13 +401,13 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
   }
 
   private fun finishTransition(focus: Boolean) {
-    views.toolbar.visibility = if (searchOpen) View.INVISIBLE else View.VISIBLE
-    views.toolbar.importantForAccessibility = if (searchOpen) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
-    views.searchLayer.visibility = if (searchOpen) View.VISIBLE else View.INVISIBLE
-    views.clear.visibility = if (searchOpen) View.VISIBLE else View.INVISIBLE
-    views.query.isEnabled = searchOpen
+    toolbar.visibility = if (searchOpen) View.INVISIBLE else View.VISIBLE
+    toolbar.importantForAccessibility = if (searchOpen) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
+    searchLayer.visibility = if (searchOpen) View.VISIBLE else View.INVISIBLE
+    clearButton.visibility = if (searchOpen) View.VISIBLE else View.INVISIBLE
+    query.isEnabled = searchOpen
     if (!searchOpen) {
-      views.query.text?.clear()
+      query.text?.clear()
       onSearchMode(false)
     } else if (focus) {
       focusSearch()

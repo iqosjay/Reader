@@ -1,3 +1,11 @@
 <resources>
+  <item type="id" name="clear" />
+  <item type="id" name="common_empty_hint" />
+  <item type="id" name="common_empty_image" />
+  <item type="id" name="common_empty_text" />
   <item type="id" name="item_click_interval" />
+  <item type="id" name="magnifier" />
+  <item type="id" name="query" />
+  <item type="id" name="search_layer" />
+  <item type="id" name="toolbar" />
 </resources>

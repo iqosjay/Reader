@@ -10,6 +10,7 @@ import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.Dimensions.dpf
 import com.roy.android.reader.modules.settings.EYE_CARE_TINT
 import com.roy.android.reader.parser.Chapter
 import com.roy.android.reader.parser.Novel
@@ -115,7 +116,7 @@ class FullscreenPaperTest {
     for (options in variants) {
       withReader(edges, options.copy(ink = options.paper), landscape = true) { reader, frame ->
         val center = frame.width / 2
-        val radius = 12f * reader.resources.displayMetrics.density + .5f
+        val radius = 12.dpf + .5f
         val row = IntArray(frame.width)
         frame.getPixels(row, 0, frame.width, 0, frame.height / 2, frame.width, 1)
         val left = row.indexOfFirst { options.paper != it }

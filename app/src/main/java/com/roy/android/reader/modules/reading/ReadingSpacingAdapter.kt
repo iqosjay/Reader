@@ -12,9 +12,9 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.common.BaseListAdapter
+import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.modules.settings.settings
 import com.roy.android.reader.theme.Typography
-import kotlin.math.roundToInt
 
 internal data class ReadingSpacingRow(val key: String, val value: Int, val ink: Int, val accent: Int, val track: Int)
 
@@ -27,15 +27,14 @@ internal class ReadingSpacingAdapter(
     val value = TextView(parent.context)
 
     init {
-      val density = parent.resources.displayMetrics.density
-      val edge = (8 * density).roundToInt()
+      val edge = 8.dpi
       (itemView as LinearLayout).let {
         it.layoutParams = RecyclerView.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
         it.orientation = LinearLayout.HORIZONTAL
         it.gravity = Gravity.CENTER_VERTICAL
         it.setPaddingRelative(edge, 0, edge, 0)
         it.addView(label, LinearLayout.LayoutParams(0, WRAP_CONTENT, 3f))
-        it.addView(slider, LinearLayout.LayoutParams(0, (48 * density).roundToInt(), 5f))
+        it.addView(slider, LinearLayout.LayoutParams(0, 48.dpi, 5f))
         it.addView(value, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f))
       }
       for (text in listOf(label, value)) {

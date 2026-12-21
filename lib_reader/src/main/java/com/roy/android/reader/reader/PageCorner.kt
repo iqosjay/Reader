@@ -15,12 +15,12 @@ internal enum class PageCorner(val right: Boolean, val bottom: Boolean) {
 
   fun startsFold(dx: Float, dy: Float) = inward(dx) > .5f * abs(dy)
 
-  fun commits(distance: Float, width: Float, velocityX: Float, density: Float): Boolean {
+  fun commits(distance: Float, width: Float, velocityX: Float, flingThreshold: Float): Boolean {
     val speed = inward(velocityX)
     return when {
       0f >= distance           -> false
-      500f * density <= speed  -> true
-      -500f * density >= speed -> false
+      speed >= flingThreshold  -> true
+      speed <= -flingThreshold -> false
       else                     -> distance >= .24f * width
     }
   }
@@ -36,11 +36,10 @@ internal enum class PageCorner(val right: Boolean, val bottom: Boolean) {
       }
     }
 
-    fun hit(x: Float, y: Float, width: Float, height: Float, density: Float, mode: Mode, eink: Boolean): PageCorner? {
+    fun hit(x: Float, y: Float, width: Float, height: Float, edge: Float, mode: Mode, eink: Boolean): PageCorner? {
       if (eink || Mode.SCROLL == mode || Mode.INSTANT == mode || x !in 0f..width || y !in 0f..height || 0f >= width || 0f >= height) {
         return null
       }
-      val edge = 48f * density
       if (min(x, width - x) > edge || min(y, height - y) > edge) {
         return null
       }
@@ -92,11 +91,11 @@ internal class CornerFold(val corner: PageCorner, val width: Float, val height: 
   val creaseY get() = originY + signY * lift * bend * .25f
   val sideControl get() = if (0f == lift) Float.POSITIVE_INFINITY else distance * distance / (2f * lift)
 
-  fun follow(gripX: Float, x: Float, y: Float, density: Float) {
+  fun follow(gripX: Float, x: Float, y: Float, minimumGrip: Float) {
     val travel = corner.inward(x - gripX).coerceAtLeast(0f)
     val gap = abs(gripX - originX)
     val offset = if (spread) min(gap, width * .3f) else gap
-    val grip = min(1f, travel / maxOf(24f * density, min(offset, width * .22f)))
+    val grip = min(1f, travel / maxOf(minimumGrip, min(offset, width * .22f)))
     val horizontal = travel + offset * grip
     val vertical = if (corner.bottom) height - y else y
     val rise = if (straight) 0f else vertical.coerceIn(0f, height) * grip

@@ -1,25 +1,31 @@
 package com.roy.android.reader.modules.theme
 
+import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
-import android.view.LayoutInflater
+import android.util.AttributeSet
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.RecyclerView
-import androidx.viewbinding.ViewBinding
 import com.roy.android.reader.R
 import com.roy.android.reader.common.BaseListAdapter
+import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
-import com.roy.android.reader.databinding.ItemThemeFamilyBinding
-import com.roy.android.reader.databinding.ItemThemeSwatchBinding
 import com.roy.android.reader.theme.Palette
-import kotlin.math.roundToInt
 
-class ThemePaletteAdapter(private val select: (Int) -> Unit) : BaseListAdapter<ThemePaletteEntry, ThemePaletteAdapter.Holder>() {
-  class Holder(val views: ViewBinding) : RecyclerView.ViewHolder(views.root)
+class ThemePaletteAdapter(private val select: (Int, View) -> Unit) : BaseListAdapter<ThemePaletteEntry, ThemePaletteAdapter.Holder>() {
+  class Holder(view: View) : RecyclerView.ViewHolder(view)
 
   private var selected = RecyclerView.NO_POSITION
   private var foreground = 0
@@ -28,7 +34,7 @@ class ThemePaletteAdapter(private val select: (Int) -> Unit) : BaseListAdapter<T
 
   fun isHeading(position: Int) = null == item(position).color
 
-  override fun getItemViewType(position: Int) = if (isHeading(position)) R.layout.item_theme_family else R.layout.item_theme_swatch
+  override fun getItemViewType(position: Int) = if (isHeading(position)) FAMILY else SWATCH
 
   fun updateSelection(index: Int, text: Int) {
     if (foreground != text) {
@@ -52,44 +58,85 @@ class ThemePaletteAdapter(private val select: (Int) -> Unit) : BaseListAdapter<T
   }
 
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-    val inflater = LayoutInflater.from(parent.context)
-    return if (R.layout.item_theme_family == viewType) {
-      Holder(ItemThemeFamilyBinding.inflate(inflater, parent, false))
+    val context = parent.context
+    val row = if (FAMILY == viewType) {
+      TextView(context).apply {
+        this.gravity = Gravity.BOTTOM
+        this.minHeight = 40.dpi
+        setPadding(8.dpi, 0, 8.dpi, 4.dpi)
+        val appearance = TypedValue()
+        if (context.theme.resolveAttribute(com.google.android.material.R.attr.textAppearanceSubtitle2, appearance, true)) {
+          setTextAppearance(appearance.resourceId)
+        }
+        ViewCompat.setAccessibilityHeading(this, true)
+      }
     } else {
-      Holder(ItemThemeSwatchBinding.inflate(inflater, parent, false))
+      SwatchView(context)
     }
+    row.layoutParams = RecyclerView.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+    return Holder(row)
   }
 
   override fun onBindViewHolder(holder: Holder, position: Int) {
     val entry = item(position)
-    when (val views = holder.views) {
-      is ItemThemeFamilyBinding -> views.root.let {
-        ViewCompat.setAccessibilityHeading(it, true)
+    when (val row = holder.itemView) {
+      is TextView   -> row.let {
         it.text = entry.label
         it.setTextColor(foreground)
       }
-      is ItemThemeSwatchBinding -> {
+      is SwatchView -> {
         val color = entry.color ?: return
-        val ink = Palette.onSwatch(color)
-        val checked = selected == position
-        val width = views.root.resources.displayMetrics.density.roundToInt().coerceAtLeast(1)
-        val fill = GradientDrawable().apply {
-          this.shape = GradientDrawable.OVAL
-          setColor(color)
-          setStroke(width, ColorUtils.setAlphaComponent(ink, 76))
-        }
-        views.swatchCircle.let {
-          it.background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 40)), fill, null)
-          it.setImageResource(if (checked) R.drawable.ic_palette_check else 0)
-          it.setColorFilter(ink)
-        }
-        views.root.let {
-          it.isSelected = checked
-          it.contentDescription = entry.label
-          TooltipCompat.setTooltipText(it, entry.label)
-          it.setClickAction(key(entry)) { select(color) }
-        }
+        row.bind(entry.label, color, selected == position)
+        row.setClickAction(key(entry)) { select(color, it) }
       }
     }
+  }
+
+  private class SwatchView(
+    context: Context,
+    attrs: AttributeSet?,
+    defStyleAttr: Int,
+    defStyleRes: Int
+  ) : FrameLayout(context, attrs, defStyleAttr, defStyleRes) {
+    constructor(context: Context, attrs: AttributeSet?, defStyleAttr: Int) : this(context, attrs, defStyleAttr, 0)
+    constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
+    constructor(context: Context) : this(context, null)
+
+    private val circle = ImageView(context).apply {
+      this.id = R.id.swatch_circle
+      this.isDuplicateParentStateEnabled = true
+      this.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+      val padding = 15.dpi
+      setPadding(padding, padding, padding, padding)
+    }
+
+    init {
+      isClickable = true
+      isFocusable = true
+      minimumHeight = 68.dpi
+      addView(circle, LayoutParams(56.dpi, 56.dpi, Gravity.CENTER))
+    }
+
+    fun bind(label: String, color: Int, checked: Boolean) {
+      val ink = Palette.onSwatch(color)
+      val fill = GradientDrawable().apply {
+        this.shape = GradientDrawable.OVAL
+        setColor(color)
+        setStroke(1.dpi.coerceAtLeast(1), ColorUtils.setAlphaComponent(ink, 76))
+      }
+      circle.let {
+        it.background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 40)), fill, null)
+        it.setImageResource(if (checked) R.drawable.ic_palette_check else 0)
+        it.setColorFilter(ink)
+      }
+      isSelected = checked
+      contentDescription = label
+      TooltipCompat.setTooltipText(this, label)
+    }
+  }
+
+  private companion object {
+    const val FAMILY = 0
+    const val SWATCH = 1
   }
 }

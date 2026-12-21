@@ -5,9 +5,30 @@ import java.io.RandomAccessFile
 import org.json.JSONArray
 import org.json.JSONObject
 
+private const val INDEX_FILE = "index.json"
+private const val TEXT_FILE = "text"
+private const val READ_ONLY = "r"
+private const val FIELD_CHAPTERS = "chapters"
+private const val FIELD_ANCHORS = "anchors"
+
+private fun File.stylesFile(index: Int) = File(this, "$index.json")
+
 data class Position(val chapter: Int = 0, val offset: Int = 0)
 data class Chapter(val title: String, val start: Long, val bytes: Int, val length: Int, val path: String, val continuation: Boolean = false)
-data class Style(val start: Int, val end: Int, val type: String, val value: String = "")
+
+data class Style(val start: Int, val end: Int, val type: String, val value: String = "") {
+  // Existing indexes persist these values verbatim.
+  companion object {
+    const val ANCHOR = "anchor"
+    const val IMAGE = "image"
+    const val BOLD = "bold"
+    const val ITALIC = "italic"
+    const val HEADING = "heading"
+    const val UNDERLINE = "underline"
+    const val LINK = "link"
+  }
+}
+
 data class Section(val text: String, val styles: List<Style>)
 data class Metadata(val title: String, val author: String, val encoding: String, val chapters: Int)
 
@@ -25,12 +46,18 @@ class LocalNovel(
   private val directory: File,
   fallback: (Int, Boolean) -> String = { index, _ -> (index + 1).toString() }
 ) : Novel {
-  private val data = JSONObject(File(directory, "index.json").readText())
-  override val chapters = readChapters(data.getJSONArray("chapters"), fallback)
+  companion object {
+    const val COVER_FILE = "cover"
+    internal const val IMAGE_PREFIX = "img"
+    private val imageKey = Regex("$IMAGE_PREFIX[0-9]+")
+  }
+
+  private val data = JSONObject(File(directory, INDEX_FILE).readText())
+  override val chapters = readChapters(data.getJSONArray(FIELD_CHAPTERS), fallback)
   override val chapterIndex = ChapterIndex(chapters)
 
   private fun readChapters(rows: JSONArray, fallback: (Int, Boolean) -> String): List<Chapter> {
-    val input = lazy(LazyThreadSafetyMode.NONE) { RandomAccessFile(File(directory, "text"), "r") }
+    val input = lazy(LazyThreadSafetyMode.NONE) { RandomAccessFile(File(directory, TEXT_FILE), READ_ONLY) }
     val sections = ArrayList<Chapter>(rows.length())
     var first = 0
     var ordinal = -1
@@ -92,11 +119,11 @@ class LocalNovel(
   override fun read(index: Int): Section {
     val chapter = chapters[index]
     val content = ByteArray(chapter.bytes)
-    RandomAccessFile(File(directory, "text"), "r").use {
+    RandomAccessFile(File(directory, TEXT_FILE), READ_ONLY).use {
       it.seek(chapter.start)
       it.readFully(content)
     }
-    val ranges = File(directory, "$index.json")
+    val ranges = directory.stylesFile(index)
     val styles = if (ranges.exists()) {
       val list = JSONArray(ranges.readText())
       List(list.length()) { i ->
@@ -110,7 +137,7 @@ class LocalNovel(
   }
 
   override fun link(target: String): Position? {
-    val location = data.getJSONObject("anchors").optJSONArray(target)
+    val location = data.getJSONObject(FIELD_ANCHORS).optJSONArray(target)
     if (null != location) {
       return Position(location.getInt(0), location.getInt(1))
     }
@@ -119,7 +146,7 @@ class LocalNovel(
   }
 
   override fun image(key: String): File? {
-    if (!key.matches(Regex("img[0-9]+"))) {
+    if (!key.matches(imageKey)) {
       return null
     }
     return File(directory, key).takeIf { it.isFile }
@@ -127,7 +154,7 @@ class LocalNovel(
 }
 
 internal class BookWriter(val directory: File) : AutoCloseable {
-  private val output = File(directory, "text").outputStream().buffered()
+  private val output = File(directory, TEXT_FILE).outputStream().buffered()
   private val chapters = JSONArray()
   private val anchors = JSONObject()
   private var bytes = 0L
@@ -144,13 +171,13 @@ internal class BookWriter(val directory: File) : AutoCloseable {
     if (styles.isNotEmpty()) {
       val spans = JSONArray()
       for (span in styles) {
-        if ("anchor" == span.type) {
+        if (Style.ANCHOR == span.type) {
           anchors.put(span.value, JSONArray().put(count).put(span.start))
         } else {
           spans.put(JSONArray().put(span.start).put(span.end).put(span.type).put(span.value))
         }
       }
-      File(directory, "$count.json").writeText(spans.toString())
+      directory.stylesFile(count).writeText(spans.toString())
     }
     chapters.put(JSONArray().put(title.take(150)).put(bytes).put(content.size).put(body.length).put(path).put(continuation))
     output.write(content)
@@ -161,19 +188,19 @@ internal class BookWriter(val directory: File) : AutoCloseable {
     if (0 == count) {
       throw ParseFailure(R.string.parse_empty)
     }
-    val index = JSONObject().put("chapters", chapters).put("anchors", anchors)
-    File(directory, "index.json").writeText(index.toString())
+    val index = JSONObject().put(FIELD_CHAPTERS, chapters).put(FIELD_ANCHORS, anchors)
+    File(directory, INDEX_FILE).writeText(index.toString())
     return Metadata(title.trim().take(150), author.trim().take(100), encoding, count)
   }
 
   override fun close() = output.close()
 }
 
-suspend fun parseNovel(source: File, directory: File, name: String, encoding: String = "", pattern: String = ""): Metadata {
+suspend fun parseNovel(source: File, directory: File, name: String, encoding: String = TextEncoding.AUTO, pattern: String = ""): Metadata {
   directory.mkdirs()
   return BookWriter(directory).use { writer ->
-    if (name.endsWith(".epub", true)) {
-      EpubParser(source, writer).parse(name.dropLast(5))
+    if (name.endsWith(NovelFormat.EPUB_SUFFIX, true)) {
+      EpubParser(source, writer).parse(name.dropLast(NovelFormat.EPUB_SUFFIX.length))
     } else {
       parseText(source, writer, name.substringBeforeLast('.'), encoding, pattern)
     }

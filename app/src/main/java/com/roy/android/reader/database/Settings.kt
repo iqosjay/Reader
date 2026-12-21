@@ -6,7 +6,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.map
 
-private val Context.settings by preferencesDataStore("settings")
+private const val SETTINGS_STORE_NAME = "settings"
+private val Context.settings by preferencesDataStore(SETTINGS_STORE_NAME)
 
 data class Options(val values: Map<String, String> = emptyMap()) {
   fun text(key: String, default: String = "") = values[key] ?: default

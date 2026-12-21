@@ -1,0 +1,142 @@
+package com.roy.android.reader.modules.library
+
+import android.content.Context
+import android.util.AttributeSet
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.LinearLayout.LayoutParams as Line
+import androidx.recyclerview.widget.RecyclerView
+import com.roy.android.reader.R
+import com.roy.android.reader.common.util.Dimensions.dpf
+import com.roy.android.reader.common.util.Dimensions.dpi
+
+internal object ShelfRowKeys {
+  const val HERO = "hero"
+  const val QUICK = "quick"
+  const val HISTORY = "history"
+  const val NOTES = "notes"
+  const val STATISTICS = "stats"
+  const val GROUPS = "groups"
+  const val BATCH = "batch"
+  const val CANCEL = "cancel"
+  const val BOOK_PREFIX = "book:"
+}
+
+internal class HeroRowView(context: Context, attrs: AttributeSet?, style: Int, res: Int) : FrameLayout(context, attrs, style, res) {
+  constructor(context: Context, attrs: AttributeSet?, style: Int) : this(context, attrs, style, 0)
+  constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
+  constructor(context: Context) : this(context, null)
+
+  val illustration = context.cardIllustration(R.drawable.ink_mountains)
+  val cover = context.bookCover(4)
+  val eyebrow = context.rowText(R.id.eyebrow, 12, bold = true)
+  val headline = context.rowText(R.id.headline, 20, bold = true, lines = 2, compact = true)
+  val author = context.rowText(R.id.author, 14, lines = 1, compact = true).apply {
+    this.visibility = GONE
+  }
+  val chapter = context.rowText(R.id.chapter, 14, lines = 1, compact = true)
+  val action = context.cardAction()
+
+  init {
+    layoutParams = RecyclerView.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+      this.marginStart = 12.dpi
+      this.marginEnd = 12.dpi
+      this.topMargin = 16.dpi
+      this.bottomMargin = 8.dpi
+    }
+    elevation = 2.dpf
+    foreground = context.rowRipple()
+    addView(illustration, MATCH_PARENT, MATCH_PARENT)
+    val labels = LinearLayout(context).apply {
+      this.orientation = LinearLayout.VERTICAL
+      addView(eyebrow, WRAP_CONTENT, WRAP_CONTENT)
+      addView(headline, line(12))
+      addView(author, line(4))
+      addView(chapter, line(4))
+      addView(action, line(16, WRAP_CONTENT))
+    }
+    val body = LinearLayout(context).apply {
+      this.gravity = Gravity.CENTER_VERTICAL
+      val inset = 16.dpi
+      setPadding(inset, inset, inset, inset)
+      addView(cover, Line(88.dpi, 132.dpi).apply {
+        this.marginEnd = 20.dpi
+      })
+      addView(labels, Line(0, WRAP_CONTENT, 1f))
+    }
+    addView(body, MATCH_PARENT, WRAP_CONTENT)
+  }
+
+  private fun line(inset: Int, width: Int = MATCH_PARENT) = Line(width, WRAP_CONTENT).apply {
+    this.topMargin = inset.dpi
+  }
+}
+
+internal class QuickRowView(context: Context, attrs: AttributeSet?, style: Int, res: Int) : LinearLayout(context, attrs, style, res) {
+  constructor(context: Context, attrs: AttributeSet?, style: Int) : this(context, attrs, style, 0)
+  constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
+  constructor(context: Context) : this(context, null)
+
+  class Shortcut(context: Context, attrs: AttributeSet?, style: Int, res: Int) : LinearLayout(context, attrs, style, res) {
+    constructor(context: Context, attrs: AttributeSet?, style: Int) : this(context, attrs, style, 0)
+    constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
+    constructor(context: Context) : this(context, null)
+
+    val icon = context.rowIcon(View.NO_ID)
+    val label = context.rowText(View.NO_ID, 12)
+
+    init {
+      orientation = VERTICAL
+      gravity = Gravity.CENTER
+      background = context.rowRipple()
+      isFocusable = true
+      setPadding(0, 0, 0, 8.dpi)
+      addView(icon, 48.dpi, 48.dpi)
+      addView(label, WRAP_CONTENT, WRAP_CONTENT)
+    }
+  }
+
+  private fun shortcut(viewId: Int, glyph: Int, title: Int) = Shortcut(context).apply {
+    this.id = viewId
+    icon.setText(glyph)
+    label.setText(title)
+  }
+
+  val shortcuts = listOf(
+    ShelfRowKeys.HISTORY to shortcut(R.id.quick0, R.string.icon_history, R.string.short_history),
+    ShelfRowKeys.NOTES to shortcut(R.id.quick1, R.string.icon_notes, R.string.notes),
+    ShelfRowKeys.STATISTICS to shortcut(R.id.quick2, R.string.icon_stats, R.string.short_stats),
+    ShelfRowKeys.GROUPS to shortcut(R.id.quick3, R.string.icon_folder, R.string.short_groups)
+  )
+
+  init {
+    layoutParams = RecyclerView.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+    setPaddingRelative(8.dpi, 0, 8.dpi, 8.dpi)
+    shortcuts.forEach { (_, button) -> addView(button, Line(0, WRAP_CONTENT, 1f)) }
+  }
+}
+
+internal class SortRowView(context: Context, attrs: AttributeSet?, style: Int, res: Int) : LinearLayout(context, attrs, style, res) {
+  constructor(context: Context, attrs: AttributeSet?, style: Int) : this(context, attrs, style, 0)
+  constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
+  constructor(context: Context) : this(context, null)
+
+  val heading = context.rowText(R.id.heading, 16, bold = true)
+  val order = context.rowIcon(R.id.order, R.string.icon_sort).apply { this.textSize = 20f }
+  val choice = context.rowText(R.id.choice, 14)
+
+  init {
+    layoutParams = RecyclerView.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
+    minimumHeight = 52.dpi
+    gravity = Gravity.CENTER_VERTICAL
+    background = context.rowRipple()
+    setPaddingRelative(16.dpi, 0, 16.dpi, 0)
+    addView(heading, Line(0, WRAP_CONTENT, 1f))
+    addView(order, 32.dpi, 48.dpi)
+    addView(choice, WRAP_CONTENT, WRAP_CONTENT)
+  }
+}

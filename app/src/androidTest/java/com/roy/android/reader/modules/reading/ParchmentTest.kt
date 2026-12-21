@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.roy.android.reader.R
 import com.roy.android.reader.database.Options
+import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.modules.settings.readingStyle
 import com.roy.android.reader.parser.Chapter
 import com.roy.android.reader.parser.Novel
@@ -40,17 +41,17 @@ class ParchmentTest {
         assertEquals(bundled, it.texture)
       }
       val ink = 0xff233445.toInt()
-      readingStyle(parchment.change("customInk", ink)).let {
+      readingStyle(parchment.change(PreferenceKeys.CUSTOM_INK, ink)).let {
         assertEquals(ink, it.ink)
         assertEquals(bundled, it.texture)
       }
-      assertEquals(bundled, readingStyle(parchment.change("eyeCare", true)).texture)
-      val imported = parchment.change("texture", 123L)
+      assertEquals(bundled, readingStyle(parchment.change(PreferenceKeys.EYE_CARE, true)).texture)
+      val imported = parchment.change(PreferenceKeys.TEXTURE, 123L)
       assertEquals(PaperTexture.Imported(texture), readingStyle(imported).texture)
       assertEquals(bundled, readingStyle(imported.restoreTheme(parchment)).texture)
-      assertNull(readingStyle(parchment.change("readingNight", true)).texture)
-      assertNull(readingStyle(parchment.change("eink", true)).texture)
-      assertNull(readingStyle(parchment.change("customPaper", -1)).texture)
+      assertNull(readingStyle(parchment.change(PreferenceKeys.READING_NIGHT, true)).texture)
+      assertNull(readingStyle(parchment.change(PreferenceKeys.E_INK, true)).texture)
+      assertNull(readingStyle(parchment.change(PreferenceKeys.CUSTOM_PAPER, -1)).texture)
     }
   }
 

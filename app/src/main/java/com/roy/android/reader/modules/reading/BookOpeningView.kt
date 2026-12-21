@@ -15,6 +15,7 @@ import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewOutlineProvider
+import com.roy.android.reader.common.util.Dimensions.dpf
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -23,7 +24,7 @@ internal class BookOpeningView(context: Context, attrs: AttributeSet?, style: In
   constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
   constructor(context: Context) : this(context, null)
 
-  private val corner = 4f * resources.displayMetrics.density
+  private val corner = 4.dpf
   private val start = RectF()
   private val page = RectF()
   private val paper = Paint(Paint.ANTI_ALIAS_FLAG)

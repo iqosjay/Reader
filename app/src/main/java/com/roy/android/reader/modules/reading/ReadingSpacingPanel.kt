@@ -6,18 +6,16 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.roy.android.reader.common.util.ViewUtils.clearClickAction
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Options
-import com.roy.android.reader.databinding.ActivityReadingBinding
+import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.modules.settings.setting
-import com.roy.android.reader.repo
 import com.roy.android.reader.theme.Palette
 
-class ReadingSpacingPanel(host: AppCompatActivity, private val views: ActivityReadingBinding) {
-  private val keys = listOf("leading", "paragraph", "letter", "indent", "left", "right", "top", "bottom")
-  private val adapter = ReadingSpacingAdapter { key, value ->
-    if (value != host.repo.options.value.setting(key)) {
-      host.repo.configure(key, value)
-    }
-  }
+internal class ReadingSpacingPanel(host: AppCompatActivity, private val views: ReadingSurface, presenter: ReadingPresenter) {
+  private val keys = listOf(
+    PreferenceKeys.LINE_SPACING, PreferenceKeys.PARAGRAPH_SPACING, PreferenceKeys.LETTER_SPACING, PreferenceKeys.INDENT,
+    PreferenceKeys.LEFT_MARGIN, PreferenceKeys.RIGHT_MARGIN, PreferenceKeys.TOP_MARGIN, PreferenceKeys.BOTTOM_MARGIN
+  )
+  private val adapter = ReadingSpacingAdapter(presenter::setSpacing)
 
   init {
     views.spacingOptions.let {
@@ -25,8 +23,7 @@ class ReadingSpacingPanel(host: AppCompatActivity, private val views: ActivityRe
       it.itemAnimator = null
     }
     views.spacingReset.setClickAction {
-      val current = host.repo.options.value
-      host.repo.configure(current.copy(values = current.values - keys))
+      presenter.resetSpacing(keys)
     }
   }
 

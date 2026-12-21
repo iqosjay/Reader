@@ -2,9 +2,16 @@ package com.roy.android.reader.modules.scanner
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Bundle
+import android.util.AttributeSet
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
+import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -23,31 +30,39 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.snackbar.Snackbar
 import com.roy.android.reader.R
 import com.roy.android.reader.base.BaseActivity
+import com.roy.android.reader.common.util.Dimensions.dpf
+import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.common.util.ViewUtils.setMenuClickAction
 import com.roy.android.reader.common.util.ViewUtils.setNavigationClickAction
-import com.roy.android.reader.databinding.ActivityScannerBinding
 import com.roy.android.reader.theme.Palette
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-class ScannerActivity : BaseActivity<ScannerViewModel, ActivityScannerBinding>() {
-  override val layoutId = R.layout.activity_scanner
-  override val modelClass = ScannerViewModel::class.java
+class ScannerActivity : BaseActivity<ScannerContract.IView, ScannerPresenter>(), ScannerContract.IView {
+  private val content get() = contentView as ScannerContentView
+
+  override fun createPresenter() = ScannerPresenter()
+
+  override fun onCreate() {
+    super.onCreate()
+    setContentView(ScannerContentView(context))
+  }
 
   private val permission by activityResult(ActivityResultContracts.RequestPermission()) { granted ->
     if (!granted) {
-      viewModel.showMessage(R.string.scanner_message_permission_denied)
+      presenter.showMessage(R.string.scanner_message_permission_denied)
     } else if (isResumed && !isFinishing && !isDestroyed) {
       startCamera()
     }
   }
   private val gallery by activityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-    viewModel.gallery(context.applicationContext.contentResolver, uri)
+    presenter.gallery(uri)
   }
   private var ownsSecureFlag = false
   private var feedback: Snackbar? = null
@@ -59,11 +74,10 @@ class ScannerActivity : BaseActivity<ScannerViewModel, ActivityScannerBinding>()
   private var torchCamera: Camera? = null
   private var torchSwitching = false
 
-  override fun onPageCreated(savedInstanceState: Bundle?) {
-    super.onPageCreated(savedInstanceState)
+  override fun onViewCreated(savedInstanceState: Bundle?) {
+    super.onViewCreated(savedInstanceState)
     analysisExecutor = Executors.newSingleThreadExecutor()
-    binding.let { views ->
-      views.vm = viewModel
+    content.let { views ->
       views.scannerToolbar.let { toolbar ->
         toolbar.setNavigationClickAction { finish() }
         toolbar.setMenuClickAction { item ->
@@ -74,54 +88,43 @@ class ScannerActivity : BaseActivity<ScannerViewModel, ActivityScannerBinding>()
           true
         }
       }
-      views.scannerTorch.setClickAction { toggleTorch() }
+      views.scannerGuide.torchButton.setClickAction { toggleTorch() }
       views.scannerPreview.previewStreamState.observe(viewLifecycleOwner) { state ->
         views.scannerGuide.setStreaming(PreviewView.StreamState.STREAMING == state)
       }
     }
-    val owner = viewLifecycleOwner
-    owner.lifecycleScope.launch {
-      owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-        launch {
-          viewModel.results.collect { codes ->
-            if (codes.any(repo.transfer::approve)) {
-              finish()
-            } else {
-              viewModel.showMessage(R.string.scanner_message_invalid_code)
-            }
-          }
-        }
-        launch {
-          val galleryItem = binding.scannerToolbar.menu.findItem(R.id.scanner_menu_gallery)
-          viewModel.galleryActive.collect { active -> galleryItem.isEnabled = !active }
-        }
-        launch {
-          viewModel.feedback.collect { showFeedback(it) }
-        }
-        launch {
-          repo.transfer.status.collect { status ->
-            if (status.isEmpty()) {
-              finish()
-            }
-          }
-        }
+    viewLifecycleOwner.lifecycleScope.launch {
+      viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        presenter.scanWhileResumed()
       }
     }
   }
 
-  private fun showFeedback(@StringRes message: Int) {
+  override fun closeScanner() {
+    finish()
+  }
+
+  override fun showHint(@StringRes message: Int) {
+    content.scannerGuide.hintText.setText(message)
+  }
+
+  override fun setGalleryEnabled(enabled: Boolean) {
+    content.scannerToolbar.menu.findItem(R.id.scanner_menu_gallery).isEnabled = enabled
+  }
+
+  override fun showFeedback(@StringRes message: Int) {
     feedback?.dismiss()
-    feedback = Snackbar.make(binding.root, message, Snackbar.LENGTH_SHORT).also { it.show() }
+    feedback = Snackbar.make(content, message, Snackbar.LENGTH_SHORT).also { it.show() }
   }
 
   private fun openGallery() {
-    if (!viewModel.galleryActive.compareAndSet(false, true)) {
+    if (!presenter.beginGallery()) {
       return
     }
     try {
       gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     } catch (x: Throwable) {
-      viewModel.galleryActive.value = false
+      presenter.gallery(null)
       if (x !is ActivityNotFoundException) {
         throw x
       }
@@ -130,7 +133,7 @@ class ScannerActivity : BaseActivity<ScannerViewModel, ActivityScannerBinding>()
   }
 
   override fun onPalette(colors: Palette) {
-    binding.let { views ->
+    content.let { views ->
       views.scannerToolbarContainer.setBackgroundColor(colors.brand)
       views.scannerGuide.setPrimary(colors.brand)
       views.scannerToolbar.let { bar ->
@@ -151,20 +154,18 @@ class ScannerActivity : BaseActivity<ScannerViewModel, ActivityScannerBinding>()
 
   override fun onResume() {
     super.onResume()
-    if (repo.transfer.status.value.isEmpty()) {
+    if (!presenter.transferRunning) {
       finish()
       return
     }
-    viewModel.bindResources(repo.strings.resources)
     if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
-      viewModel.showMessage(R.string.scanner_message_camera_unavailable)
+      presenter.showMessage(R.string.scanner_message_camera_unavailable)
     } else if (PackageManager.PERMISSION_GRANTED == ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA)) {
       startCamera()
-    } else if (!viewModel.asked) {
-      viewModel.asked = true
+    } else if (presenter.requestPermissionOnce()) {
       permission.launch(Manifest.permission.CAMERA)
     } else {
-      viewModel.showMessage(R.string.scanner_message_permission_denied)
+      presenter.showMessage(R.string.scanner_message_permission_denied)
     }
   }
 
@@ -182,8 +183,8 @@ class ScannerActivity : BaseActivity<ScannerViewModel, ActivityScannerBinding>()
 
   override fun onStop() {
     // Popping the scanner hands the still-running transfer back to the previous page.
-    if (!host.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !viewModel.galleryActive.value && !host.isChangingConfigurations) {
-      repo.transfer.stop()
+    if (!host.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) && !host.isChangingConfigurations) {
+      presenter.onBackground()
     }
     if (ownsSecureFlag) {
       window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -192,19 +193,22 @@ class ScannerActivity : BaseActivity<ScannerViewModel, ActivityScannerBinding>()
     super.onStop()
   }
 
-  override fun onPageDestroyed() {
-    imageAnalysis?.clearAnalyzer()
-    val cases = listOfNotNull(cameraPreview, imageAnalysis)
-    if (cases.isNotEmpty()) {
-      cameraProvider?.unbind(*cases.toTypedArray())
+  override fun onViewDestroyed() {
+    try {
+      imageAnalysis?.clearAnalyzer()
+      val cases = listOfNotNull(cameraPreview, imageAnalysis)
+      if (cases.isNotEmpty()) {
+        cameraProvider?.unbind(*cases.toTypedArray())
+      }
+    } finally {
+      cameraProvider = null
+      cameraPreview = null
+      imageAnalysis = null
+      torchCamera = null
+      torchSwitching = false
+      analysisExecutor.shutdown()
+      super.onViewDestroyed()
     }
-    cameraProvider = null
-    cameraPreview = null
-    imageAnalysis = null
-    torchCamera = null
-    torchSwitching = false
-    analysisExecutor.shutdown()
-    super.onPageDestroyed()
   }
 
   private fun startCamera() {
@@ -212,7 +216,7 @@ class ScannerActivity : BaseActivity<ScannerViewModel, ActivityScannerBinding>()
       return
     }
     cameraRequested = true
-    viewModel.showMessage(R.string.scanner_message_ready)
+    presenter.showMessage(R.string.scanner_message_ready)
     viewLifecycleOwner.lifecycleScope.launch {
       try {
         val provider = ProcessCameraProvider.awaitInstance(context.applicationContext)
@@ -226,19 +230,19 @@ class ScannerActivity : BaseActivity<ScannerViewModel, ActivityScannerBinding>()
           provider.hasCamera(backCamera)  -> backCamera
           provider.hasCamera(frontCamera) -> frontCamera
           else                            -> {
-            viewModel.showMessage(R.string.scanner_message_camera_unavailable)
+            presenter.showMessage(R.string.scanner_message_camera_unavailable)
             return@launch
           }
         }
 
         val preview = Preview.Builder().build().also {
-          it.setSurfaceProvider(binding.scannerPreview.surfaceProvider)
+          it.setSurfaceProvider(content.scannerPreview.surfaceProvider)
         }
         val analysis = ImageAnalysis.Builder()
           .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
           .build()
           .also {
-            it.setAnalyzer(analysisExecutor, QRAnalyzer(viewModel::onQRDecoded))
+            it.setAnalyzer(analysisExecutor, QRAnalyzer(presenter::onQRDecoded))
           }
         imageAnalysis = analysis
         cameraProvider = provider
@@ -249,7 +253,7 @@ class ScannerActivity : BaseActivity<ScannerViewModel, ActivityScannerBinding>()
           throw x
         }
         imageAnalysis?.clearAnalyzer()
-        viewModel.showMessage(R.string.scanner_message_camera_unavailable)
+        presenter.showMessage(R.string.scanner_message_camera_unavailable)
       }
     }
   }
@@ -263,11 +267,7 @@ class ScannerActivity : BaseActivity<ScannerViewModel, ActivityScannerBinding>()
       }
       info.cameraState.observe(viewLifecycleOwner) { state ->
         updateTorchAction()
-        if (null != state.error) {
-          viewModel.showMessage(R.string.scanner_message_camera_unavailable)
-        } else if (R.string.scanner_message_camera_unavailable == viewModel.messageId) {
-          viewModel.showMessage(R.string.scanner_message_ready)
-        }
+        presenter.cameraStateChanged(null != state.error)
       }
     }
   }
@@ -280,7 +280,7 @@ class ScannerActivity : BaseActivity<ScannerViewModel, ActivityScannerBinding>()
     } else {
       R.string.scanner_torch_on
     }
-    binding.scannerTorch.let {
+    content.scannerGuide.torchButton.let {
       it.isVisible = true
       it.isEnabled = !torchSwitching && CameraState.Type.OPEN == info.cameraState.value?.type
       it.isSelected = torchOn
@@ -313,6 +313,57 @@ class ScannerActivity : BaseActivity<ScannerViewModel, ActivityScannerBinding>()
           updateTorchAction()
         }
       }
+    }
+  }
+
+  private class ScannerContentView(
+    context: Context,
+    attrs: AttributeSet?,
+    defStyleAttr: Int,
+    defStyleRes: Int
+  ) : LinearLayout(context, attrs, defStyleAttr, defStyleRes) {
+    constructor(context: Context, attrs: AttributeSet?, defStyleAttr: Int) : this(context, attrs, defStyleAttr, 0)
+    constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
+    constructor(context: Context) : this(context, null)
+
+    val scannerToolbarContainer = FrameLayout(context).apply {
+      this.id = R.id.scanner_toolbar_container
+      this.elevation = 4.dpf
+    }
+    val scannerToolbar = MaterialToolbar(context).apply {
+      this.id = R.id.scanner_toolbar
+      setBackgroundColor(Color.TRANSPARENT)
+      setNavigationIcon(R.drawable.ic_scanner_back)
+      setNavigationContentDescription(R.string.scanner_back)
+      setTitle(R.string.scanner_title)
+      inflateMenu(R.menu.scanner_toolbar)
+    }
+    val scannerPreview = PreviewView(context).apply {
+      this.id = R.id.scanner_preview
+      this.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+      this.scaleType = PreviewView.ScaleType.FILL_CENTER
+    }
+    val scannerGuide = ScannerGuideView(context).apply {
+      this.id = R.id.scanner_guide
+      this.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    init {
+      orientation = VERTICAL
+      val sizes = context.obtainStyledAttributes(intArrayOf(androidx.appcompat.R.attr.actionBarSize))
+      val height = try {
+        sizes.getDimensionPixelSize(0, 56.dpi)
+      } finally {
+        sizes.recycle()
+      }
+      scannerToolbarContainer.addView(scannerToolbar, MATCH_PARENT, height)
+      addView(scannerToolbarContainer, MATCH_PARENT, WRAP_CONTENT)
+      val preview = FrameLayout(context).apply {
+        setBackgroundColor(Color.BLACK)
+        addView(scannerPreview, MATCH_PARENT, MATCH_PARENT)
+        addView(scannerGuide, MATCH_PARENT, MATCH_PARENT)
+      }
+      addView(preview, LayoutParams(MATCH_PARENT, 0, 1f))
     }
   }
 }

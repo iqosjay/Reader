@@ -12,23 +12,27 @@ private val heading = Regex("""^(?:第[零〇一二三四五六七八九十百�
 internal fun detect(sample: ByteArray): String {
   if (2 <= sample.size) {
     when ((sample[0].toInt() and 255) * 256 + (sample[1].toInt() and 255)) {
-      0xfffe -> return "UTF-16LE"
-      0xfeff -> return "UTF-16BE"
+      0xfffe -> return TextEncoding.UTF_16LE
+      0xfeff -> return TextEncoding.UTF_16BE
     }
   }
   val detector = UniversalDetector(null)
   detector.handleData(sample, 0, sample.size)
   detector.dataEnd()
   val guessed = detector.detectedCharset.orEmpty().uppercase()
-  if (guessed.startsWith("UTF-16")) {
+  if (guessed.startsWith(TextEncoding.UTF_16)) {
     return guessed
   }
   // The final multibyte character may straddle the sample boundary.
   val decoder = Charsets.UTF_8.newDecoder()
   if (!decoder.decode(ByteBuffer.wrap(sample), java.nio.CharBuffer.allocate(sample.size), false).isError) {
-    return "UTF-8"
+    return TextEncoding.UTF_8
   }
-  return if ("BIG5" == guessed) "Big5" else "GB18030"
+  return if (TextEncoding.BIG5.equals(guessed, ignoreCase = true)) {
+    TextEncoding.BIG5
+  } else {
+    TextEncoding.GB18030
+  }
 }
 
 internal suspend fun parseText(source: File, writer: BookWriter, name: String, encoding: String, pattern: String): Metadata {

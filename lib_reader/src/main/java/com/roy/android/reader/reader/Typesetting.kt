@@ -26,9 +26,11 @@ import android.text.style.UnderlineSpan
 import android.util.TypedValue
 import androidx.annotation.DrawableRes
 import androidx.core.graphics.ColorUtils
+import com.roy.android.reader.common.util.Dimensions.dpf
 import com.roy.android.reader.parser.Novel
 import com.roy.android.reader.parser.Position
 import com.roy.android.reader.parser.Section
+import com.roy.android.reader.parser.Style
 import com.roy.android.reader.theme.Palette
 import com.roy.android.reader.theme.Typography
 import java.io.File
@@ -96,15 +98,29 @@ fun sampled(file: File, width: Int, height: Int): android.graphics.Bitmap? {
 }
 
 class TextTransform(context: Context, mode: Int, rules: String) {
+  private companion object {
+    const val RULE_SEPARATOR = "=>"
+    const val SIMPLIFIED_TO_TRADITIONAL = "STCharacters.txt"
+    const val TRADITIONAL_TO_SIMPLIFIED = "TSCharacters.txt"
+  }
+
   private val dictionary = mutableMapOf<Char, Char>()
   private val replacements = rules.lineSequence().mapNotNull { line ->
-    val key = line.substringBefore("=>")
-    if (key.isBlank()) null else key to line.substringAfter("=>", "")
+    val key = line.substringBefore(RULE_SEPARATOR)
+    if (key.isBlank()) {
+      null
+    } else {
+      key to line.substringAfter(RULE_SEPARATOR, "")
+    }
   }.toList()
 
   init {
     if (0 != mode) {
-      val name = if (1 == mode) "STCharacters.txt" else "TSCharacters.txt"
+      val name = if (1 == mode) {
+        SIMPLIFIED_TO_TRADITIONAL
+      } else {
+        TRADITIONAL_TO_SIMPLIFIED
+      }
       context.assets.open(name).bufferedReader().useLines { lines ->
         for (line in lines) {
           if (3 <= line.length && '\t' == line[1] && !line[2].isSurrogate()) {
@@ -169,7 +185,6 @@ internal class Typesetting(
   private val width: Int,
   private val height: Int
 ) {
-  private val dp = context.resources.displayMetrics.density
   private val transform = TextTransform(context, style.conversion, style.rules)
   private fun sp(size: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size.toFloat(), context.resources.displayMetrics)
 
@@ -182,9 +197,11 @@ internal class Typesetting(
   // Font scaling can be nonlinear, so convert the two sp values independently.
   private val headingScale = sp(style.titleSize) / paint.textSize
   private val headingInk = ColorUtils.blendARGB(style.ink, Palette.contrast(style.paper), .24f)
-  private val headingTop = min((32 * dp).toInt(), height / 12)
-  private val paragraphGap = (style.paragraph * dp).toInt()
-  private val headingBottom = max(paragraphGap, min((24 * dp).toInt(), height / 14))
+  private val lineSpacing = style.leading.dpf
+  // Keep truncation here because a single pixel can move a line to the next page.
+  private val headingTop = min(32.dpf.toInt(), height / 12)
+  private val paragraphGap = style.paragraph.dpf.toInt()
+  private val headingBottom = max(paragraphGap, min(24.dpf.toInt(), height / 14))
   private val indent = min((style.indent * paint.textSize).toInt(), width / 3)
   private val cache = object : LinkedHashMap<Int, List<Sheet>>(5, .75f, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, List<Sheet>>?) = 4 < size
@@ -253,10 +270,10 @@ internal class Typesetting(
       val start = offsets[styleRange.start]
       val end = offsets[styleRange.end]
       when (styleRange.type) {
-        "bold"              -> span(StyleSpan(Typeface.BOLD), start, end)
-        "italic"            -> span(StyleSpan(Typeface.ITALIC), start, end)
-        "underline", "link" -> span(UnderlineSpan(), start, end)
-        "image"             -> {
+        Style.BOLD                  -> span(StyleSpan(Typeface.BOLD), start, end)
+        Style.ITALIC                -> span(StyleSpan(Typeface.ITALIC), start, end)
+        Style.UNDERLINE, Style.LINK -> span(UnderlineSpan(), start, end)
+        Style.IMAGE                 -> {
           val file = book.image(styleRange.value) ?: continue
           if (0 < imageBudget) {
             val bitmap = sampled(file, min(width, 640), min(height, 800)) ?: continue
@@ -276,7 +293,7 @@ internal class Typesetting(
     }
     val builder = StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
       .setIncludePad(false)
-      .setLineSpacing(style.leading * dp, 1f)
+      .setLineSpacing(lineSpacing, 1f)
       .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
       .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
     if (26 <= Build.VERSION.SDK_INT && style.justify) {

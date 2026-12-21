@@ -6,13 +6,12 @@ import android.animation.ValueAnimator
 import android.view.View
 import androidx.core.view.isVisible
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
-import com.roy.android.reader.databinding.ActivityReadingBinding
 
-internal class ReadingPanelAnimator(private val views: ActivityReadingBinding) {
+internal class ReadingPanelAnimator(private val views: ReadingSurface) {
   private val sheets = views.run {
     mapOf(
-      top to ReadingPanel.MENU,
-      bottom to ReadingPanel.MENU,
+      topSheet to ReadingPanel.MENU,
+      bottomSheet to ReadingPanel.MENU,
       brightnessPanel to ReadingPanel.BRIGHTNESS,
       settingsPanel to ReadingPanel.SETTINGS,
       speedPanel to ReadingPanel.SPEED,
@@ -30,7 +29,7 @@ internal class ReadingPanelAnimator(private val views: ActivityReadingBinding) {
     }
     current = next
     cancel()
-    val animated = animate && views.root.isLaidOut && null != prior
+    val animated = animate && views.isLaidOut && null != prior
     if (ReadingPanel.CATALOG == prior) {
       views.catalogPanel.hide(animated)
     }
@@ -41,7 +40,7 @@ internal class ReadingPanelAnimator(private val views: ActivityReadingBinding) {
     sheets.forEach { (view, panel) ->
       val entering = panel == next
       if (entering || view.isVisible) {
-        val hidden = if (view === views.top) -view.height.toFloat() else view.height.toFloat()
+        val hidden = if (view === views.topSheet) -view.height.toFloat() else view.height.toFloat()
         val start = if (view.isVisible) view.translationY else hidden
         val end = if (entering) 0f else hidden
         view.let {

@@ -5,15 +5,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
+import com.roy.android.reader.data.MimeTypes
 import com.roy.android.reader.database.Book
+import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.modules.importing.chooseEncoding
 import com.roy.android.reader.modules.importing.choosePattern
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.library.RowsActivity
-import com.roy.android.reader.modules.library.archiveBooks
 import com.roy.android.reader.modules.library.bookArgs
-import com.roy.android.reader.modules.library.changeGroup
-import com.roy.android.reader.modules.library.deleteBooks
+import com.roy.android.reader.modules.library.confirmDeletion
+import com.roy.android.reader.modules.library.groupName
 import com.roy.android.reader.modules.notes.NotesActivity
 import com.roy.android.reader.modules.reading.BookOpening
 import com.roy.android.reader.modules.reading.ContentsActivity
@@ -21,21 +22,21 @@ import com.roy.android.reader.modules.reading.SearchActivity
 import com.roy.android.reader.util.ACCEPT
 import com.roy.android.reader.util.confirm
 
-class BookDetailActivity : RowsActivity<BookDetailViewModel>() {
-  override val modelClass = BookDetailViewModel::class.java
+class BookDetailActivity(private val bookId: String) : RowsActivity<BookDetailPresenter>(bookArgs(bookId)) {
+  override fun createPresenter() = BookDetailPresenter()
   override val heading = R.string.book_details
   private var current: Book? = null
   private var savedItemAnimator: RecyclerView.ItemAnimator? = null
   private val opening = BookOpening(this) { panel.list }
   private val cover by activityResult(ActivityResultContracts.OpenDocument()) { uri ->
-    uri?.let { repo.asset(it, bookId) }
+    uri?.let { presenter.changeCover(bookId, it) }
   }
 
   override fun createAdapter() = BookDetailAdapter(viewLifecycleOwner.lifecycleScope, ::select, ::coverReady)
 
-  override fun onPageCreated(savedInstanceState: Bundle?) {
-    super.onPageCreated(savedInstanceState)
-    if (null == savedInstanceState && !sharedElementKey.isNullOrBlank() && !repo.options.value.flag("eink")) {
+  override fun onViewCreated(savedInstanceState: Bundle?) {
+    super.onViewCreated(savedInstanceState)
+    if (null == savedInstanceState && !sharedElementKey.isNullOrBlank() && !repo.options.value.flag(PreferenceKeys.E_INK)) {
       // An asynchronously inserted row starts at alpha zero, hiding the cover from KTV's first lookup.
       panel.list.let {
         savedItemAnimator = it.itemAnimator
@@ -49,7 +50,7 @@ class BookDetailActivity : RowsActivity<BookDetailViewModel>() {
     super.onResume()
     // KTV resumes the destination after the transition, including an interrupted entrance.
     savedItemAnimator?.let {
-      if (!repo.options.value.flag("eink")) {
+      if (!repo.options.value.flag(PreferenceKeys.E_INK)) {
         panel.list.itemAnimator = it
       }
       savedItemAnimator = null
@@ -66,9 +67,9 @@ class BookDetailActivity : RowsActivity<BookDetailViewModel>() {
     opening.onPageResult(result)
   }
 
-  override fun onPageDestroyed() {
+  override fun onViewDestroyed() {
     opening.cancel()
-    super.onPageDestroyed()
+    super.onViewDestroyed()
   }
 
   override fun onRows(rows: List<Row>) {
@@ -82,30 +83,30 @@ class BookDetailActivity : RowsActivity<BookDetailViewModel>() {
   override suspend fun perform(row: Row, long: Boolean) {
     val book = current ?: return
     when (row.key) {
-      "read"     -> opening.open(bookId)
-      "toc"      -> push(ContentsActivity::class.java, bookArgs(bookId, book.chapter))
-      "search"   -> push(SearchActivity::class.java, bookArgs(bookId))
-      "notes"    -> push(NotesActivity::class.java, bookArgs(bookId))
-      "cover"    -> cover.launch(arrayOf("image/*"))
-      "category" -> host.changeGroup(listOf(bookId), book.category)
-      "rename"   -> {
+      DetailRowKeys.READ     -> opening.open(bookId)
+      DetailRowKeys.CONTENTS -> presentActivity(ContentsActivity(bookId, book.chapter))
+      DetailRowKeys.SEARCH   -> presentActivity(SearchActivity(bookId))
+      DetailRowKeys.NOTES    -> presentActivity(NotesActivity(bookId))
+      DetailRowKeys.COVER    -> cover.launch(arrayOf(MimeTypes.IMAGE))
+      DetailRowKeys.GROUP    -> host.groupName(book.category)?.let { presenter.changeGroup(listOf(bookId), it) }
+      DetailRowKeys.RENAME   -> {
         val editor = EditBookDialog.Builder(host, book).build()
         if (ACCEPT == editor.await()) {
-          repo.db.rename(bookId, editor.title, editor.author)
+          presenter.rename(bookId, editor.title, editor.author)
         }
       }
-      "reindex"  -> {
+      DetailRowKeys.REINDEX  -> {
         val encoding = host.chooseEncoding(book.encoding, viewLifecycleOwner) ?: return
         val pattern = host.choosePattern(book.pattern) ?: return
         if (host.confirm(getString(R.string.parse_again), getString(R.string.parse_confirm))) {
-          repo.reindex(book, encoding, pattern)
+          presenter.reindex(book, encoding, pattern)
         }
       }
-      "remove"   -> {
-        host.archiveBooks(listOf(bookId), !book.archived)
+      DetailRowKeys.ARCHIVE  -> {
+        presenter.archiveBooks(listOf(bookId), !book.archived)
         finish()
       }
-      "delete"   -> if (host.deleteBooks(listOf(bookId))) {
+      DetailRowKeys.DELETE   -> if (host.confirmDeletion(1) && presenter.deleteBooks(listOf(bookId))) {
         finish()
       }
     }

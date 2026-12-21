@@ -11,6 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.common.widgets.RecyclerListView
 import com.roy.android.reader.modules.library.Row
@@ -87,7 +88,7 @@ suspend fun AppCompatActivity.choose(owner: LifecycleOwner, title: String, items
 }
 
 suspend fun AppCompatActivity.input(title: String, before: String, lines: Int = 1): String? {
-  val padding = (24 * resources.displayMetrics.density).toInt()
+  val padding = 24.dpi
   val field = EditText(this).apply {
     this.textSize = 16f
     setSingleLine(1 == lines)

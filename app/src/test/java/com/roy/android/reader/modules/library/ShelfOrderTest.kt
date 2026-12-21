@@ -2,8 +2,10 @@ package com.roy.android.reader.modules.library
 
 import com.roy.android.reader.database.Book
 import com.roy.android.reader.database.Options
+import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.modules.settings.setting
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShelfOrderTest {
@@ -16,15 +18,35 @@ class ShelfOrderTest {
   private val third = book('c', 3L)
 
   @Test
+  fun legacyOptionsKeepTheirNamesWhenTheOrderChanges() {
+    // Use the original serialized names here so a renamed constant cannot hide a broken backup.
+    val legacy = mapOf(
+      "sort" to "5",
+      "shelfOrder" to "${second.id},${first.id}",
+      "size" to "28",
+      "eink" to "true",
+      "unknown" to "preserved"
+    )
+    val options = Options(legacy)
+    assertEquals(MANUAL_SORT, options.setting(PreferenceKeys.SORT))
+    assertEquals(28, options.setting(PreferenceKeys.FONT_SIZE))
+    assertTrue(options.flag(PreferenceKeys.E_INK))
+    assertEquals(listOf(second, first), options.orderShelf(listOf(first, second)))
+
+    val reordered = options.withShelfOrder(listOf(first.id, second.id))
+    assertEquals(legacy + ("shelfOrder" to "${first.id},${second.id}"), reordered.values)
+  }
+
+  @Test
   fun droppedOrderSurvivesSettingsReloadAndBookChanges() {
-    val saved = Options().change("size", 20).withShelfOrder(listOf(second.id, first.id, third.id))
+    val saved = Options().change(PreferenceKeys.FONT_SIZE, 20).withShelfOrder(listOf(second.id, first.id, third.id))
     val reloaded = Options(saved.values.toMap())
-    assertEquals(MANUAL_SORT, reloaded.setting("sort"))
-    assertEquals(20, reloaded.number("size"))
+    assertEquals(MANUAL_SORT, reloaded.setting(PreferenceKeys.SORT))
+    assertEquals(20, reloaded.number(PreferenceKeys.FONT_SIZE))
     val renamed = first.copy(title = "Updated", updated = 100L)
-    val automatic = reloaded.change("sort", 0)
-    assertEquals(0, automatic.setting("sort"))
-    val manual = automatic.change("sort", MANUAL_SORT)
+    val automatic = reloaded.change(PreferenceKeys.SORT, 0)
+    assertEquals(0, automatic.setting(PreferenceKeys.SORT))
+    val manual = automatic.change(PreferenceKeys.SORT, MANUAL_SORT)
     assertEquals(listOf(second, renamed, third), manual.orderShelf(listOf(renamed, third, second)))
   }
 

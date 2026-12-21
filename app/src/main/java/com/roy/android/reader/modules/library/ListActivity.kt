@@ -5,7 +5,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.view.isVisible
-import androidx.databinding.ViewDataBinding
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -14,19 +13,15 @@ import com.roy.android.reader.R
 import com.roy.android.reader.base.BaseActivity
 import com.roy.android.reader.base.paint
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
-import com.roy.android.reader.databinding.ActivityLibraryBinding
+import com.roy.android.reader.data.Task
 import com.roy.android.reader.modules.settings.palette
 import com.roy.android.reader.theme.Palette
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import com.roy.android.reader.common.R as CommonR
 
-abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : BaseActivity<VM, Binding>() {
+abstract class ListActivity<P : ListPresenter>(args: Bundle = Bundle.EMPTY) : BaseActivity<ListContract.IView, P>(args), ListContract.IView {
   protected class EmptyState(
     @param:StringRes val text: Int,
     @param:DrawableRes val icon: Int = CommonR.drawable.ic_common_empty_list,
@@ -34,12 +29,14 @@ abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : Bas
   )
 
   protected open val emptyState = EmptyState(R.string.empty)
-  protected abstract val panel: ActivityLibraryBinding
+  protected lateinit var panel: ListContentView
+    private set
+  private lateinit var manager: LinearLayoutManager
+  private var initial = false
   @get:StringRes protected abstract val heading: Int
   protected open val home = false
   protected open val searchHint = 0
   protected open val initiallySearching = false
-  protected val bookId get() = args.getString("book").orEmpty()
   protected open val pageTitle get() = getString(heading)
   protected lateinit var adapter: RowAdapter
     private set
@@ -55,20 +52,24 @@ abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : Bas
   protected open suspend fun perform(row: Row, long: Boolean) {}
   protected open fun onRows(rows: List<Row>) {}
 
-  override fun onPageCreated(savedInstanceState: Bundle?) {
-    super.onPageCreated(savedInstanceState)
-    val manager = LinearLayoutManager(context)
+  override fun onCreate() {
+    super.onCreate()
+    panel = ListContentView(context)
+  }
+
+  override fun onViewCreated(savedInstanceState: Bundle?) {
+    super.onViewCreated(savedInstanceState)
+    initial = null == savedInstanceState
+    manager = LinearLayoutManager(context)
     adapter = createAdapter()
     adapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
     panel.let { views ->
-      views.lifecycleOwner = viewLifecycleOwner
-      views.vm = viewModel
-      viewModel.title.value = pageTitle
+      views.bar.setTitle(pageTitle)
       views.list.let {
         it.layoutManager = manager
         it.adapter = adapter
       }
-      views.cancel.setClickAction { repo.cancel() }
+      views.cancel.setClickAction { presenter.cancelTask() }
       if (!home) {
         views.bar.navigation(R.drawable.ic_scanner_back, getString(R.string.back)) { onBackPressedDispatcher.onBackPressed() }
       }
@@ -78,70 +79,60 @@ abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : Bas
           bar.inflateMenu(if (home) R.menu.shelf else R.menu.search)
           bar.enableSearch(R.id.search, getString(searchHint), getString(R.string.clear_search), getString(R.string.close_search))
           bar.onSearchChanged = { text ->
-            if (text != viewModel.query.value) {
-              viewModel.query.value = text
+            if (text != presenter.searchText) {
+              presenter.changeQuery(text)
               manager.scrollToPositionWithOffset(0, 0)
             }
           }
           bar.onSearchMode = { backSearch.isEnabled = it }
-          if (savedInstanceState?.getBoolean("search") ?: initiallySearching) {
-            val text = savedInstanceState?.getString("query") ?: viewModel.query.value
-            viewModel.query.value = text
+          if (savedInstanceState?.getBoolean(STATE_SEARCH_OPEN) ?: initiallySearching) {
+            val text = savedInstanceState?.getString(STATE_QUERY) ?: presenter.searchText
+            presenter.changeQuery(text)
             bar.restoreSearch(text, null == savedInstanceState)
           } else {
-            viewModel.query.value = ""
+            presenter.changeQuery("")
           }
         }
       }
     }
+  }
 
-    var initial = null == savedInstanceState
-    visible {
-      launch {
-        repo.task.collect { task ->
-          panel.job.isVisible = null != task
-          if (null != task) {
-            panel.status.text = task.message
-            panel.progress.let {
-              it.isIndeterminate = 0 > task.percent
-              it.progress = task.percent.coerceIn(0, 100)
-            }
-          }
-        }
+  override fun showTask(task: Task?) {
+    panel.job.isVisible = null != task
+    if (null != task) {
+      panel.status.text = task.message
+      panel.progress.let {
+        it.isIndeterminate = 0 > task.percent
+        it.progress = task.percent.coerceIn(0, 100)
       }
-      repo.ready.first { it }
-      var failed = false
-      viewModel.rows(repo, args).flowOn(Dispatchers.IO).catch { x ->
-        failed = true
-        repo.notice(repo.errorText(x, R.string.load_failed))
-        emit(emptyList())
-      }.collect { rows ->
-        if (rows.isEmpty()) {
-          val state = when {
-            failed                             -> EmptyState(R.string.load_failed, 0)
-            viewModel.query.value.isNotBlank() -> EmptyState(R.string.no_matches, CommonR.drawable.ic_bar_search)
-            else                               -> emptyState
-          }
-          panel.list.let {
-            it.emptyText = getText(state.text)
-            it.emptyIcon = state.icon
-            it.emptyHint = if (0 == state.hint) "" else getText(state.hint)
-          }
-        }
-        adapter.render(rows, repo.options.value.palette(context))
-        // An unpopulated adapter is not an empty result until the first query completes.
-        panel.list.isEmptyViewEnabled = true
-        if (initial && rows.isNotEmpty()) {
-          val first = firstItem(rows)
-          if (0 < first) {
-            manager.scrollToPositionWithOffset(first.coerceIn(rows.indices), 0)
-          }
-          initial = false
-        }
-        if (!failed) {
-          onRows(rows)
-        }
+    }
+  }
+
+  final override fun showRows(rows: List<Row>, failed: Boolean) {
+    if (rows.isEmpty()) {
+      val state = when {
+        failed                            -> EmptyState(R.string.load_failed, 0)
+        presenter.searchText.isNotBlank() -> EmptyState(R.string.no_matches, CommonR.drawable.ic_bar_search)
+        else                              -> emptyState
       }
+      panel.list.let {
+        it.emptyText = getText(state.text)
+        it.emptyIcon = state.icon
+        it.emptyHint = if (0 == state.hint) "" else getText(state.hint)
+      }
+    }
+    adapter.render(rows, repo.options.value.palette(context))
+    // An unpopulated adapter is not an empty result until the first query completes.
+    panel.list.isEmptyViewEnabled = true
+    if (initial && rows.isNotEmpty()) {
+      val first = firstItem(rows)
+      if (0 < first) {
+        manager.scrollToPositionWithOffset(first.coerceIn(rows.indices), 0)
+      }
+      initial = false
+    }
+    if (!failed) {
+      onRows(rows)
     }
   }
 
@@ -168,26 +159,33 @@ abstract class ListActivity<VM : ListViewModel, Binding : ViewDataBinding> : Bas
         if (x is CancellationException || x is Error) {
           throw x
         }
-        repo.notice(repo.errorText(x, R.string.operation_failed))
+        presenter.reportFailure(x)
       }
     }
   }
 
   override fun onSaveInstanceState(outState: Bundle) {
-    outState.putBoolean("search", panel.bar.searchOpen)
+    outState.putBoolean(STATE_SEARCH_OPEN, panel.bar.searchOpen)
     if (panel.bar.searchOpen) {
-      outState.putString("query", viewModel.query.value.take(1024))
+      outState.putString(STATE_QUERY, presenter.searchText.take(1024))
     }
     super.onSaveInstanceState(outState)
   }
 
-  override fun onPageDestroyed() {
+  override fun onViewDestroyed() {
     panel.list.adapter = null
-    super.onPageDestroyed()
+    super.onViewDestroyed()
+  }
+
+  private companion object {
+    const val STATE_SEARCH_OPEN = "search"
+    const val STATE_QUERY = "query"
   }
 }
 
-abstract class RowsActivity<VM : ListViewModel> : ListActivity<VM, ActivityLibraryBinding>() {
-  final override val layoutId = R.layout.activity_library
-  final override val panel get() = binding
+abstract class RowsActivity<P : ListPresenter>(args: Bundle = Bundle.EMPTY) : ListActivity<P>(args) {
+  final override fun onCreate() {
+    super.onCreate()
+    setContentView(panel)
+  }
 }

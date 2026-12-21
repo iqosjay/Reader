@@ -8,6 +8,23 @@
 namespace roy {
 namespace {
 
+constexpr std::string_view kHomeRequest = "GET / HTTP/1.1";
+constexpr std::string_view kPairRequest = "POST /pair HTTP/1.1";
+constexpr std::string_view kStatusRequest = "GET /status HTTP/1.1";
+constexpr std::string_view kUploadRequest = "POST /upload HTTP/1.1";
+
+constexpr char kHostHeader[] = "host";
+constexpr char kEncodingHeader[] = "transfer-encoding";
+constexpr char kReaderHeader[] = "x-reader";
+constexpr char kSessionHeader[] = "x-session";
+constexpr char kLengthHeader[] = "content-length";
+constexpr char kFilenameHeader[] = "x-filename";
+
+constexpr std::string_view kReaderMarker = "1";
+constexpr std::string_view kHexDigits = "0123456789abcdef";
+constexpr std::string_view kEpubSuffix = ".epub";
+constexpr std::string_view kTextSuffix = ".txt";
+
 std::string_view take_line(std::string_view& header) {
   const auto end = header.find("\r\n");
   const auto line = header.substr(0, end);
@@ -20,13 +37,13 @@ std::string_view take_line(std::string_view& header) {
 std::optional<http_request> http_request::parse(std::string_view header, std::string_view host) {
   http_request request;
   const auto line = take_line(header);
-  if ("GET / HTTP/1.1" == line) {
+  if (kHomeRequest == line) {
     request.route_ = route::kHome;
-  } else if ("POST /pair HTTP/1.1" == line) {
+  } else if (kPairRequest == line) {
     request.route_ = route::kPair;
-  } else if ("GET /status HTTP/1.1" == line) {
+  } else if (kStatusRequest == line) {
     request.route_ = route::kStatus;
-  } else if ("POST /upload HTTP/1.1" == line) {
+  } else if (kUploadRequest == line) {
     request.route_ = route::kUpload;
   } else {
     return std::nullopt;
@@ -53,22 +70,22 @@ std::optional<http_request> http_request::parse(std::string_view header, std::st
       return std::nullopt;
     }
   }
-  if (host != fields["host"] || 0 != fields.count("transfer-encoding")) {
+  if (host != fields[kHostHeader] || 0 != fields.count(kEncodingHeader)) {
     return std::nullopt;
   }
-  if (route::kHome != request.route_ && "1" != fields["x-reader"]) {
+  if (route::kHome != request.route_ && kReaderMarker != fields[kReaderHeader]) {
     return std::nullopt;
   }
   if (route::kStatus == request.route_ || route::kUpload == request.route_) {
-    const auto token = fields["x-session"];
-    if (64 != token.size() || std::string_view::npos != token.find_first_not_of("0123456789abcdef")) {
+    const auto token = fields[kSessionHeader];
+    if (64 != token.size() || std::string_view::npos != token.find_first_not_of(kHexDigits)) {
       return std::nullopt;
     }
     request.session_ = token;
   }
   if (route::kUpload == request.route_) {
-    const auto size = fields["content-length"];
-    const auto name = fields["x-filename"];
+    const auto size = fields[kLengthHeader];
+    const auto name = fields[kFilenameHeader];
     if (size.empty() || name.empty() || 2048 < name.size()) {
       return std::nullopt;
     }
@@ -82,11 +99,13 @@ std::optional<http_request> http_request::parse(std::string_view header, std::st
     if (std::errc{} != parsed.ec || parsed.ptr != end || 0 == request.length_ || 512ULL * 1024 * 1024 < request.length_) {
       return std::nullopt;
     }
-    std::string suffix(name.substr(name.size() > 5 ? name.size() - 5 : 0));
+    constexpr auto kSuffixLength = std::max(kEpubSuffix.size(), kTextSuffix.size());
+    std::string suffix(name.substr(kSuffixLength < name.size() ? name.size() - kSuffixLength : 0));
     std::transform(suffix.begin(), suffix.end(), suffix.begin(), [](unsigned char c) {
       return static_cast<char>(std::tolower(c));
     });
-    if (".epub" != suffix && (4 > suffix.size() || ".txt" != suffix.substr(suffix.size() - 4))) {
+    const std::string_view extension(suffix);
+    if (kEpubSuffix != extension && (kTextSuffix.size() > extension.size() || kTextSuffix != extension.substr(extension.size() - kTextSuffix.size()))) {
       return std::nullopt;
     }
     request.filename_ = name;

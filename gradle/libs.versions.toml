@@ -30,7 +30,6 @@ androidx-constraintlayout = { group = "androidx.constraintlayout", name = "const
 
 recycler = { module = "androidx.recyclerview:recyclerview", version = "1.4.0" }
 lifecycle-runtime = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version = "2.11.0" }
-lifecycle-vm = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version = "2.11.0" }
 coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version = "1.10.2" }
 datastore = { module = "androidx.datastore:datastore-preferences", version = "1.0.0" }
 documents = { module = "androidx.documentfile:documentfile", version = "1.0.1" }

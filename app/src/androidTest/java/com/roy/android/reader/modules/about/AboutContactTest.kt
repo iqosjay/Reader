@@ -25,7 +25,7 @@ class AboutContactTest {
     val address = "iqosjay@gmail.com"
     val repositoryURL = "https://github.com/iqosjay/Reader"
     val requests = mutableListOf<Intent>()
-    launchPage(AboutActivity::class.java).use {
+    launchPage(AboutActivity()).use {
       // Capture the outgoing intents without opening another app or requiring a configured account.
       IntentStubberRegistry.load { intent ->
         requests.add(Intent(intent))

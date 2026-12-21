@@ -4,22 +4,28 @@ import android.os.Bundle
 import android.os.Parcelable
 import android.util.SparseArray
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelStore
-import lib.roy.ktv.base.VirtualActivity
 
-typealias ActivityClass = Class<out VirtualActivity>
+/** Only descriptors, data and retained resources may outlive the host. */
+class VirtualActivityStack : AutoCloseable {
+  private object StateKey {
+    const val LAST_ID = "lastId"
+    const val ID = "id"
+    const val TYPE = "type"
+    const val SHARED_KEY = "sharedKey"
+    const val INPUT = "input"
+    const val RESULT = "result"
+    const val STATE = "state"
+  }
 
-/** 由容器的 ViewModelProvider 持有。跨配置变化只保存页面描述、状态和 VM，不保存页面或工厂。 */
-class VirtualActivityStack : ViewModel() {
-  internal class Entry(val id: Long, val type: ActivityClass, val sharedKey: String?, val input: Any? = null) {
-    val store = ViewModelStore()
+  internal class Entry(val id: Long, val type: String, val sharedKey: String?, val input: Bundle? = null) {
+    var retained: AutoCloseable? = null
     var result: Any? = null
     var pageState: Bundle? = null
     var hierarchy: SparseArray<Parcelable>? = null
 
     fun clear() {
-      store.clear()
+      retained?.close()
+      retained = null
       hierarchy = null
       pageState = null
       result = null
@@ -42,7 +48,7 @@ class VirtualActivityStack : ViewModel() {
   internal var change: Change? = null
     private set
 
-  internal fun initialize(root: ActivityClass) {
+  internal fun initialize(root: String) {
     if (entries.isEmpty()) {
       entries.add(Entry(++nextId, root, null))
     }
@@ -50,34 +56,43 @@ class VirtualActivityStack : ViewModel() {
 
   // Keep view hierarchies in memory. Only small arguments and explicit page state cross process boundaries.
   internal fun saveState(): Bundle = Bundle().apply {
-    putLong("lastId", nextId)
+    putLong(StateKey.LAST_ID, nextId)
     entries.forEachIndexed { index, entry ->
       putBundle(index.toString(), Bundle().apply {
-        putLong("id", entry.id)
-        putString("type", entry.type.name)
-        putString("sharedKey", entry.sharedKey)
-        putBundle("input", entry.input as? Bundle)
-        putBundle("result", entry.result as? Bundle)
-        putBundle("state", entry.pageState)
+        putLong(StateKey.ID, entry.id)
+        putString(StateKey.TYPE, entry.type)
+        putString(StateKey.SHARED_KEY, entry.sharedKey)
+        putBundle(StateKey.INPUT, entry.input)
+        putBundle(StateKey.RESULT, entry.result as? Bundle)
+        putBundle(StateKey.STATE, entry.pageState)
       })
     }
   }
 
-  fun restoreState(saved: Bundle?, root: ActivityClass, types: Collection<ActivityClass>) {
+  internal fun restoreState(saved: Bundle?, root: String, routes: ActivityRoutes) {
     if (null == saved || entries.isNotEmpty()) {
       return
     }
-    nextId = saved.getLong("lastId")
+    val lastId = saved.getLong(StateKey.LAST_ID)
     while (true) {
       val data = saved.getBundle(entries.size.toString()) ?: break
-      val type = types.firstOrNull { it.name == data.getString("type") } ?: break
+      val type = data.getString(StateKey.TYPE) ?: break
+      val id = data.getLong(StateKey.ID)
+      val input = data.getBundle(StateKey.INPUT)
+      if (id <= nextId || id > lastId || !routes.supports(type, input ?: Bundle.EMPTY)) {
+        break
+      }
       if (entries.isEmpty() && type != root) {
         break
       }
-      val entry = Entry(data.getLong("id"), type, data.getString("sharedKey"), data.getBundle("input"))
-      entry.pageState = data.getBundle("state")
-      entry.result = data.getBundle("result")
+      val entry = Entry(id, type, data.getString(StateKey.SHARED_KEY), input)
+      entry.pageState = data.getBundle(StateKey.STATE)
+      entry.result = data.getBundle(StateKey.RESULT)
       entries.add(entry)
+      nextId = id
+    }
+    if (0 < lastId && Long.MAX_VALUE > lastId) {
+      nextId = lastId
     }
   }
 
@@ -85,8 +100,8 @@ class VirtualActivityStack : ViewModel() {
     return null == change && source == entries.lastOrNull()?.id
   }
 
-  internal fun push(source: Long, type: ActivityClass, sharedKey: String?, replace: Boolean = false, input: Any? = null): Change? {
-    if (!canNavigate(source)) {
+  internal fun presentActivity(source: Long, type: String, sharedKey: String?, replace: Boolean = false, input: Bundle? = null): Change? {
+    if (!canNavigate(source) || (replace && 1 == entries.size)) {
       return null
     }
     val from = top
@@ -96,11 +111,11 @@ class VirtualActivityStack : ViewModel() {
     return Change(from, to, true, removed).also { change = it }
   }
 
-  internal fun pop(source: Long, target: ActivityClass? = null, result: Any? = null): Change? {
+  internal fun pop(source: Long, toRoot: Boolean = false, result: Any? = null): Change? {
     if (!canNavigate(source)) {
       return null
     }
-    val index = if (null == target) entries.lastIndex - 1 else entries.indexOfLast { it.type == target }
+    val index = if (toRoot) 0 else entries.lastIndex - 1
     if (index !in 0 until entries.lastIndex) {
       return null
     }
@@ -118,7 +133,7 @@ class VirtualActivityStack : ViewModel() {
     }
   }
 
-  override fun onCleared() {
+  override fun close() {
     change?.let(::complete)
     entries.asReversed().forEach { it.clear() }
     entries.clear()

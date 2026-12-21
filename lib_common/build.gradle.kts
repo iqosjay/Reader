@@ -20,11 +20,6 @@ android {
     this.version = "3.22.1"
   }
 
-  buildFeatures {
-    dataBinding = true
-    viewBinding = true
-  }
-
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
@@ -38,7 +33,6 @@ dependencies {
   api(libs.material)
   api(libs.recycler)
   api(libs.lifecycle.runtime)
-  api(libs.lifecycle.vm)
   api(libs.coroutines)
   testImplementation(libs.junit)
 }

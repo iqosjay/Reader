@@ -1,13 +1,8 @@
 package com.roy.android.reader.modules.reading
 
-import android.view.LayoutInflater
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.roy.android.reader.R
-import com.roy.android.reader.databinding.ActivityReadingBinding
 import com.roy.android.reader.parser.Chapter
 import com.roy.android.reader.parser.Novel
 import com.roy.android.reader.parser.Position
@@ -18,7 +13,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,16 +22,8 @@ class BookmarkIconTest {
   @Test
   fun iconFollowsVisiblePageAndRemoval() = runBlocking(Dispatchers.Main) {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
-    val owner = object : LifecycleOwner {
-      override val lifecycle = LifecycleRegistry(this)
-    }
-    val model = ReadingViewModel()
-    val views = ActivityReadingBinding.inflate(LayoutInflater.from(context)).apply {
-      this.lifecycleOwner = owner
-      this.vm = model
-    }
+    val views = ReadingSurface(context)
     val reader = views.reader.apply {
-      this.onBookmarkChanged = { model.bookmarked.value = it }
       layout(0, 0, 1080, 2200)
     }
     // Two short chapters guarantee separate pages without touching the user's library.
@@ -60,16 +46,13 @@ class BookmarkIconTest {
       withTimeout(5.seconds) { ready.await() }
     }
 
-    suspend fun checkIcon(filled: Boolean) {
-      yield()
-      views.executePendingBindings()
+    fun checkIcon(filled: Boolean) {
       val icon = if (filled) R.string.icon_bookmark_filled else R.string.icon_bookmark
       assertEquals(context.getString(icon), views.bookmark.text.toString())
       assertEquals(filled, views.bookmark.isSelected)
     }
 
     try {
-      owner.lifecycle.currentState = Lifecycle.State.STARTED
       show(0)
       checkIcon(false)
       val first = requireNotNull(reader.excerpt()).start
@@ -90,8 +73,6 @@ class BookmarkIconTest {
       checkIcon(false)
     } finally {
       reader.close()
-      views.unbind()
-      owner.lifecycle.currentState = Lifecycle.State.DESTROYED
     }
   }
 }

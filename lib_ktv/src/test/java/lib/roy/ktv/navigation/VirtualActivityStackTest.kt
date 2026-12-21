@@ -1,11 +1,6 @@
 package lib.roy.ktv.navigation
 
 import androidx.lifecycle.Lifecycle.State
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
-import lib.roy.ktv.base.VirtualActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -15,44 +10,36 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VirtualActivityStackTest {
-  private abstract class ListActivity : VirtualActivity()
-  private abstract class DetailActivity : VirtualActivity()
-
-  class TrackedModel : ViewModel() {
+  private class Resource : AutoCloseable {
     var cleared = 0
 
-    override fun onCleared() {
+    override fun close() {
       ++cleared
     }
   }
 
-  private fun provider(store: ViewModelStore): ViewModelProvider {
-    val owner = object : ViewModelStoreOwner {
-      override val viewModelStore = store
-    }
-    return ViewModelProvider(owner, ViewModelProvider.NewInstanceFactory())
-  }
+  private fun track(entry: VirtualActivityStack.Entry) = Resource().also { entry.retained = it }
 
-  private val list = ListActivity::class.java
-  private val detail = DetailActivity::class.java
+  private val list = "list"
+  private val detail = "detail"
   private val stack = VirtualActivityStack().apply { initialize(list) }
 
   @Test
   fun sharedElementTravelsInBothDirectionsAndRapidNavigationIsIgnored() {
     val root = stack.top
-    val push = checkNotNull(stack.push(root.id, detail, "order-15"))
-    assertTrue(push.forward)
-    assertEquals("order-15", push.sharedKey)
-    assertNull(stack.push(root.id, detail, "order-16"))
+    val enter = checkNotNull(stack.presentActivity(root.id, detail, "order-15"))
+    assertTrue(enter.forward)
+    assertEquals("order-15", enter.sharedKey)
+    assertNull(stack.presentActivity(root.id, detail, "order-16"))
     assertNull(stack.pop(stack.top.id))
-    stack.complete(push)
+    stack.complete(enter)
     assertFalse(stack.canNavigate(root.id))
     assertNull(stack.pop(root.id))
     val pop = checkNotNull(stack.pop(stack.top.id))
     assertFalse(pop.forward)
     assertSame(root, pop.to)
     assertEquals("order-15", pop.sharedKey)
-    stack.complete(push)
+    stack.complete(enter)
     assertFalse(stack.canNavigate(root.id))
     stack.complete(pop)
     assertTrue(stack.canNavigate(root.id))
@@ -60,34 +47,34 @@ class VirtualActivityStackTest {
   }
 
   @Test
-  fun sameActivityInstancesHaveIndependentResultsAndStores() {
+  fun sameActivityInstancesHaveIndependentResultsAndPresenters() {
     val first = stack.top
-    stack.complete(checkNotNull(stack.push(first.id, list, null)))
+    stack.complete(checkNotNull(stack.presentActivity(first.id, list, null)))
     val second = stack.top
-    assertNotSame(first.store, second.store)
-    stack.complete(checkNotNull(stack.push(second.id, detail, null)))
-    val back = checkNotNull(stack.pop(stack.top.id, list, "result"))
+    assertNotSame(track(first), track(second))
+    stack.complete(checkNotNull(stack.presentActivity(second.id, detail, null)))
+    val back = checkNotNull(stack.pop(stack.top.id, result = "result"))
     stack.complete(back)
     assertNull(back.sharedKey)
     assertSame(second, stack.top)
     assertEquals("result", second.result)
     assertNull(first.result)
-    assertNull(stack.pop(second.id, detail))
+    assertNull(stack.pop(first.id))
   }
 
   @Test
-  fun replaceAndPopToReleaseRemovedModelsOnlyWhenTransitionFinishes() {
+  fun replaceAndPopToRootReleasePresentersOnlyWhenTransitionFinishes() {
     val first = stack.top
-    stack.complete(checkNotNull(stack.push(first.id, detail, null)))
-    val old = provider(stack.top.store)[TrackedModel::class.java]
-    val replace = checkNotNull(stack.push(stack.top.id, detail, null, replace = true))
+    stack.complete(checkNotNull(stack.presentActivity(first.id, detail, null)))
+    val old = track(stack.top)
+    val replace = checkNotNull(stack.presentActivity(stack.top.id, detail, null, replace = true))
     assertEquals(0, old.cleared)
     stack.complete(replace)
     assertEquals(1, old.cleared)
-    val current = provider(stack.top.store)[TrackedModel::class.java]
-    stack.complete(checkNotNull(stack.push(stack.top.id, detail, null)))
-    val newest = provider(stack.top.store)[TrackedModel::class.java]
-    val pop = checkNotNull(stack.pop(stack.top.id, list, Unit))
+    val current = track(stack.top)
+    stack.complete(checkNotNull(stack.presentActivity(stack.top.id, detail, null)))
+    val newest = track(stack.top)
+    val pop = checkNotNull(stack.pop(stack.top.id, toRoot = true, result = Unit))
     assertEquals(2, pop.removed.size)
     stack.complete(pop)
     stack.complete(pop)
@@ -98,23 +85,20 @@ class VirtualActivityStackTest {
   }
 
   @Test
-  fun configurationChangeKeepsModelsAndHostRemovalClearsBothSidesOfActiveTransition() {
-    val store = ViewModelStore()
-    val retained = provider(store)[VirtualActivityStack::class.java]
-    retained.initialize(list)
-    val root = provider(retained.top.store)[TrackedModel::class.java]
-    retained.complete(checkNotNull(retained.push(retained.top.id, detail, null)))
-    val order = provider(retained.top.store)[TrackedModel::class.java]
-    val restored = provider(store)[VirtualActivityStack::class.java]
-    restored.initialize(list)
-    assertSame(order, provider(restored.top.store)[TrackedModel::class.java])
-    assertEquals(2, restored.activities.size)
+  fun reattachingKeepsResourcesAndCloseReleasesBothSidesOfActiveTransitionOnlyOnce() {
+    val root = track(stack.top)
+    stack.complete(checkNotNull(stack.presentActivity(stack.top.id, detail, null)))
+    val order = track(stack.top)
+    stack.initialize(list)
+    assertSame(order, stack.top.retained)
+    assertEquals(2, stack.activities.size)
     assertEquals(0, order.cleared)
-    checkNotNull(restored.pop(restored.top.id))
-    store.clear()
+    checkNotNull(stack.pop(stack.top.id))
+    stack.close()
+    stack.close()
     assertEquals(1, order.cleared)
     assertEquals(1, root.cleared)
-    assertTrue(restored.activities.isEmpty())
+    assertTrue(stack.activities.isEmpty())
   }
 
   @Test

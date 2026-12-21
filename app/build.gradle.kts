@@ -22,11 +22,6 @@ android {
     localeFilters += listOf("zh", "zh-rCN", "zh-rTW", "zh-rHK", "b+zh+Hans", "b+zh+Hant", "en", "ja")
   }
 
-  buildFeatures {
-    dataBinding = true
-    viewBinding = true
-  }
-
   val publicSigning = signingConfigs.create("public") {
     storeFile = rootProject.file("signing/roy_pub.jks")
     storePassword = "Aa123456."

@@ -13,10 +13,12 @@ import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
 import org.jsoup.parser.Parser
 
+private const val CONTAINER_FILE = "META-INF/container.xml"
+
 private data class Resource(val path: String, val type: String, val properties: String)
 
 private fun resolve(base: String, ref: String): String {
-  val relative = URLDecoder.decode(ref.replace("+", "%2B"), "UTF-8")
+  val relative = URLDecoder.decode(ref.replace("+", "%2B"), TextEncoding.UTF_8)
   if (relative.startsWith('#')) {
     return base + relative
   }
@@ -67,7 +69,7 @@ internal class EpubParser(private val file: File, private val writer: BookWriter
       return ""
     }
     return images.getOrPut(path) {
-      val key = "img${images.size}"
+      val key = "${LocalNovel.IMAGE_PREFIX}${images.size}"
       File(writer.directory, key).writeBytes(bytes(path, 16 * 1024 * 1024))
       key
     }
@@ -75,7 +77,7 @@ internal class EpubParser(private val file: File, private val writer: BookWriter
 
   suspend fun parse(fallback: String): Metadata = ZipFile(file).use { archive ->
     zip = archive
-    val opf = requireNotNull(xml("META-INF/container.xml").selectFirst("rootfile")).attr("full-path")
+    val opf = requireNotNull(xml(CONTAINER_FILE).selectFirst("rootfile")).attr("full-path")
     val pkg = xml(opf)
     val title = pkg.selectFirst("dc|title, metadata > title")?.text().orEmpty().ifBlank { fallback }
     val author = pkg.select("dc|creator, metadata > creator").eachText().joinToString("、")
@@ -87,7 +89,7 @@ internal class EpubParser(private val file: File, private val writer: BookWriter
     if (null != cover && cover.type.startsWith("image/")) {
       val key = image(cover.path)
       if (key.isNotEmpty()) {
-        File(writer.directory, key).copyTo(File(writer.directory, "cover"), true)
+        File(writer.directory, key).copyTo(File(writer.directory, LocalNovel.COVER_FILE), true)
       }
     }
     for (item in manifest.values) {
@@ -109,7 +111,7 @@ internal class EpubParser(private val file: File, private val writer: BookWriter
         extract(item.path)
       }
     }
-    writer.finish(title, author, "EPUB")
+    writer.finish(title, author, NovelFormat.EPUB)
   }
 
   private fun extract(path: String) {
@@ -148,13 +150,13 @@ internal class EpubParser(private val file: File, private val writer: BookWriter
       }
       val start = text.length
       if (node.id().isNotBlank()) {
-        styles.add(Style(start, start, "anchor", "$path#${node.id()}"))
+        styles.add(Style(start, start, Style.ANCHOR, "$path#${node.id()}"))
       }
       if ("img" == tag || "image" == tag) {
         val key = image(resolve(path, node.attr("src").ifBlank { node.attr("xlink:href") }))
         if (key.isNotBlank()) {
           text.append('\uFFFC')
-          styles.add(Style(start, text.length, "image", key))
+          styles.add(Style(start, text.length, Style.IMAGE, key))
         }
       }
       for (child in node.childNodes()) {
@@ -163,11 +165,11 @@ internal class EpubParser(private val file: File, private val writer: BookWriter
       if (text.length > start) {
         val end = text.length
         when (tag) {
-          "b", "strong"    -> styles.add(Style(start, end, "bold"))
-          "i", "em"        -> styles.add(Style(start, end, "italic"))
-          "h1", "h2", "h3" -> styles.add(Style(start, end, "heading"))
-          "u"              -> styles.add(Style(start, end, "underline"))
-          "a"              -> styles.add(Style(start, end, "link", resolve(path, node.attr("href"))))
+          "b", "strong"    -> styles.add(Style(start, end, Style.BOLD))
+          "i", "em"        -> styles.add(Style(start, end, Style.ITALIC))
+          "h1", "h2", "h3" -> styles.add(Style(start, end, Style.HEADING))
+          "u"              -> styles.add(Style(start, end, Style.UNDERLINE))
+          "a"              -> styles.add(Style(start, end, Style.LINK, resolve(path, node.attr("href"))))
         }
       }
       if (node.isBlock) {
@@ -187,7 +189,7 @@ internal class EpubParser(private val file: File, private val writer: BookWriter
           --end
         }
       }
-      val ranges = styles.filter { it.start < end && (offset < it.end || "anchor" == it.type && offset == it.start) }
+      val ranges = styles.filter { it.start < end && (offset < it.end || Style.ANCHOR == it.type && offset == it.start) }
         .map { it.copy(start = maxOf(0, it.start - offset), end = minOf(end, it.end) - offset) }
       writer.add(title, text.substring(offset, end), path, ranges, continuation = first < writer.count)
       offset = end

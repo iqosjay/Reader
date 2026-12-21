@@ -9,21 +9,30 @@ import android.graphics.Shader
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.TypedValue
+import com.roy.android.reader.common.util.Dimensions.dpf
 import java.util.Calendar
 import kotlin.math.max
 
 internal class PageDecoration(private val context: Context) {
-  private val dp = context.resources.displayMetrics.density
   private val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
     this.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12f, context.resources.displayMetrics)
   }
+  private val batteryStroke = 1.dpf
   private val battery = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-    this.strokeWidth = dp
+    this.strokeWidth = batteryStroke
   }
+  private val clockGap = 8.dpf
+  private val batterySpace = 40.dpf
+  private val batteryGap = 10.dpf
+  private val batteryWidth = 20.dpf
+  private val batteryHalfHeight = 5.dpf
+  private val batteryRadius = 2.dpf
+  private val fillWidth = 16.dpf
+  private val fillHalfHeight = 3.dpf
   private val baseline = -(text.ascent() + text.descent()) / 2f
   private val lineHeight = text.descent() - text.ascent()
-  val margin = max(32f * dp, lineHeight + 16f * dp)
-  val halfGutter = 12f * dp
+  val margin = max(32.dpf, lineHeight + 16.dpf)
+  val halfGutter = 12.dpf
   // The crease darkens the existing grain. The two soft highlights keep it visible on black paper too.
   private val spine by lazy(LazyThreadSafetyMode.NONE) {
     Paint(Paint.DITHER_FLAG).apply {
@@ -81,22 +90,22 @@ internal class PageDecoration(private val context: Context) {
       canvas.drawText(progress, left, y, text)
     }
     val clockLeft = right - text.measureText(time)
-    if (progressEnd + 8 * dp > clockLeft) {
+    if (progressEnd + clockGap > clockLeft) {
       return
     }
     canvas.drawText(time, clockLeft, y, text)
-    if (0 <= charge && progressEnd + 40 * dp <= clockLeft) {
-      drawBattery(canvas, clockLeft - 10 * dp, center, charge)
+    if (0 <= charge && progressEnd + batterySpace <= clockLeft) {
+      drawBattery(canvas, clockLeft - batteryGap, center, charge)
     }
   }
 
   private fun drawBattery(canvas: Canvas, right: Float, center: Float, charge: Int) {
-    val left = right - 20 * dp
+    val left = right - batteryWidth
     battery.style = Paint.Style.STROKE
-    canvas.drawRoundRect(left, center - 5 * dp, right, center + 5 * dp, 2 * dp, 2 * dp, battery)
+    canvas.drawRoundRect(left, center - batteryHalfHeight, right, center + batteryHalfHeight, batteryRadius, batteryRadius, battery)
     battery.style = Paint.Style.FILL
-    canvas.drawRect(right + dp, center - 2 * dp, right + 2 * dp, center + 2 * dp, battery)
-    val fill = 16 * dp * charge / 100f
-    canvas.drawRect(left + 2 * dp, center - 3 * dp, left + 2 * dp + fill, center + 3 * dp, battery)
+    canvas.drawRect(right + batteryStroke, center - batteryRadius, right + batteryRadius, center + batteryRadius, battery)
+    val fill = fillWidth * charge / 100f
+    canvas.drawRect(left + batteryRadius, center - fillHalfHeight, left + batteryRadius + fill, center + fillHalfHeight, battery)
   }
 }

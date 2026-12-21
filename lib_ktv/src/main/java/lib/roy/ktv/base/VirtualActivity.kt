@@ -1,23 +1,20 @@
 package lib.roy.ktv.base
 
+import android.content.Context
+import android.content.res.Resources
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
-import androidx.lifecycle.ViewModelStore
-import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import lib.roy.ktv.navigation.VirtualActivityStack.Entry
 import lib.roy.ktv.navigation.VirtualNavigator
 import lib.roy.ktv.widget.ActivityLayout
 
-/** 一个栈项可跨容器重建。页面对象及其 XML 视图只属于当前容器。 */
-abstract class VirtualActivity : LifecycleOwner, ViewModelStoreOwner {
+/** 一个栈项可跨容器重建。页面对象及其视图只属于当前容器。 */
+abstract class VirtualActivity(val args: Bundle = Bundle.EMPTY) : LifecycleOwner {
   protected open val verticalTransition: Boolean = false
   internal val slidesVertically get() = verticalTransition
   internal var enterTransitionPostponed = false
@@ -27,7 +24,6 @@ abstract class VirtualActivity : LifecycleOwner, ViewModelStoreOwner {
     private set
   protected val pageId get() = entry.id
   protected val sharedElementKey get() = entry.sharedKey
-  protected val input get() = entry.input
   protected val savedPageState get() = entry.pageState
 
   private class ViewOwner : LifecycleOwner {
@@ -39,16 +35,30 @@ abstract class VirtualActivity : LifecycleOwner, ViewModelStoreOwner {
   private lateinit var entry: Entry
   private var content: View? = null
   final override val lifecycle: Lifecycle get() = registry
-  final override val viewModelStore: ViewModelStore get() = entry.store
   val viewLifecycleOwner: LifecycleOwner get() = owner
   val isResumed get() = Lifecycle.State.RESUMED == lifecycle.currentState
-  protected val resources get() = root.resources
+  lateinit var context: Context
+    private set
+  protected val resources: Resources get() = context.resources
+  protected val contentView: View get() = root
+  internal val isNew get() = !::entry.isInitialized
   protected lateinit var navigator: VirtualNavigator
     private set
   internal val root: View get() = checkNotNull(content)
 
+  protected fun setContentView(view: View) {
+    check(!isNew && Lifecycle.State.INITIALIZED == registry.currentState && null == content && null == view.parent)
+    content = view
+  }
+
+  // A stack entry always recreates the same page type and owns one retained resource.
+  @Suppress("UNCHECKED_CAST")
+  protected fun <T : AutoCloseable> retained(factory: () -> T): T {
+    check(Lifecycle.State.DESTROYED != registry.currentState)
+    return (entry.retained ?: factory().also { entry.retained = it }) as T
+  }
+
   protected open fun onCreate() {}
-  protected abstract fun onCreateView(inflater: LayoutInflater, parent: ViewGroup): View
   protected open fun onInitialize() {}
   protected open fun onStart() {}
   protected open fun onResume() {}
@@ -72,6 +82,8 @@ abstract class VirtualActivity : LifecycleOwner, ViewModelStoreOwner {
 
   internal fun attach(layout: ActivityLayout, item: Entry) {
     check(Lifecycle.State.INITIALIZED == registry.currentState)
+    check(isNew)
+    context = layout.context
     entry = item
     navigator = VirtualNavigator(layout, item.id)
     registry.addObserver(object : DefaultLifecycleObserver {
@@ -82,10 +94,8 @@ abstract class VirtualActivity : LifecycleOwner, ViewModelStoreOwner {
     })
     onCreate()
     registry.currentState = Lifecycle.State.CREATED
-    content = onCreateView(LayoutInflater.from(layout.context), layout)
     root.setViewTreeLifecycleOwner(owner)
-    root.setViewTreeViewModelStoreOwner(this)
-    // 同一 XML 可以多次入栈，不能让系统按重复的 View ID 混合保存多页状态。
+    // 同一页面可以多次入栈，不能让系统按重复的 View ID 混合保存多页状态。
     root.isSaveFromParentEnabled = false
     owner.lifecycle.currentState = Lifecycle.State.CREATED
     onInitialize()
@@ -126,7 +136,7 @@ abstract class VirtualActivity : LifecycleOwner, ViewModelStoreOwner {
       onDestroy()
     } finally {
       root.setViewTreeLifecycleOwner(null)
-      root.setViewTreeViewModelStoreOwner(null)
+      onEnterReady = null
       content = null
     }
   }

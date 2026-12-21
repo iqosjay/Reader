@@ -113,12 +113,12 @@ Release 启用 R8 代码优化、混淆和资源缩减。排查崩溃时，请�
 
 ## 工程结构
 
-Reader 使用 Kotlin、Java 和 Android 原生 View，界面遵循 Material Design 2，业务页面采用 MVVM 和 DataBinding。项目中的模块都包含在本仓库内。
+Reader 使用 Kotlin、Java 和 Android 原生 View，界面遵循 Material Design 2，业务页面采用 MVP，用 Kotlin 创建 View 和 ViewGroup。桌面小组件保留系统 RemoteViews 所需的 [reader_widget.xml](app/src/main/res/layout/reader_widget.xml)。项目中的模块都包含在本仓库内。
 
 | 模块 | 负责内容 |
 | --- | --- |
 | app | App、LauncherActivity、虚拟页面基类 BaseActivity、业务页面、书库、偏好、备份、朗读、传书、桌面组件 |
-| lib_common | 宿主基类 BaseActivity、Actionbar、RecyclerListView、EmptyView、基础适配器、MyLogger、SQLite JNI、基于 epoll 的传书服务 |
+| lib_common | Actionbar、RecyclerListView、EmptyView、基础适配器、MyLogger、SQLite JNI、基于 epoll 的传书服务 |
 | [lib_ktv](lib_ktv/README.md) | VirtualActivity、页面栈、生命周期、页面转场和共享元素 |
 | lib_parser | TXT 和 EPUB 解析、原始章节与内部分段的索引、按需读取 |
 | lib_reader | 排版、正文绘制、翻页、手势、简繁字形转换 |
@@ -126,7 +126,9 @@ Reader 使用 Kotlin、Java 和 Android 原生 View，界面遵循 Material Desi
 
 [LauncherActivity](app/src/main/java/com/roy/android/reader/modules/main/LauncherActivity.kt) 是唯一的 Android Activity，负责接收外部文件、桌面组件和朗读通知的请求。它通过 `ActivityLayout` 承载页面，书架 `MainActivity` 是栈底页面。
 
-[VirtualActivity](lib_ktv/src/main/java/lib/roy/ktv/base/VirtualActivity.kt) 无泛型，管理页面生命周期和导航。业务页通过应用层的 [BaseActivity](app/src/main/java/com/roy/android/reader/base/BaseActivity.kt) 绑定 ViewModel 和布局，列表页继续复用 `ListActivity`。每个栈项有独立的 ViewModelStore，旋转屏幕后重新创建视图。全文搜索通过页面栈回传阅读位置，文件选择和权限请求由宿主的 Activity Result API 处理。
+[VirtualActivity](lib_ktv/src/main/java/lib/roy/ktv/base/VirtualActivity.kt) 无泛型，管理页面生命周期和导航。业务页继承 [BaseActivity](app/src/main/java/com/roy/android/reader/base/BaseActivity.kt) 并实现视图接口，在 `onCreate()` 里通过 `setContentView()` 设置内容。列表页复用 `ListContentView`。每个栈项独立管理一个 [Presenter](app/src/main/java/com/roy/android/reader/base/BasePresenter.kt)，旋转屏幕时保留 Presenter，重建页面和视图。
+
+页面通过 `presentActivity(SettingsActivity())` 直接打开新实例。宿主重建时，[ReaderRoutes](app/src/main/java/com/roy/android/reader/modules/main/ReaderRoutes.kt) 根据稳定的页面标识和参数重新创建页面。全文搜索通过页面栈回传阅读位置，文件选择和权限请求由宿主的 Activity Result API 处理。
 
 `App.onCreate` 统一加载 `libreader.so`。新增的 C 或 C++ 文件加入 [CMakeLists.txt](lib_common/src/main/cpp/CMakeLists.txt) 中的 `reader` 目标。SQLiteDatabase、SQLiteStatement、SQLiteCursor、TransferServer 和 MyLogger 各自声明 JNI 方法，相关混淆规则在 [consumer-rules.pro](lib_common/consumer-rules.pro) 中维护。
 

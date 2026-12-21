@@ -21,7 +21,7 @@ class LicenseDetailTest {
   @Test
   fun eachComponentShowsTheLicenseNamedInItsNotice() {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
-    val rows = runBlocking { LicensesViewModel().rows(context.repo, Bundle()).first() }
+    val rows = runBlocking { LicensesPresenter().use { it.rows(context.repo, Bundle.EMPTY).first() } }
     assertTrue(rows.isNotEmpty())
     assertEquals(context.assets.list("licenses").orEmpty().size, rows.size)
     assertEquals(rows.size, rows.distinctBy { it.title }.size)
@@ -30,8 +30,10 @@ class LicenseDetailTest {
       val notice = context.assets.open("licenses/$file").bufferedReader().use { it.readText() }
         .replace(Regex("""\s+"""), " ").replace(" Version ", " ")
       assertTrue(row.detail.isNotBlank() && notice.contains(row.detail, ignoreCase = true))
-      val args = Bundle().apply { this.putString(LicenseDetailActivity.EXTRA_FILE, file) }
-      launchPage(LicenseDetailActivity::class.java, args).use {
+      launchPage(LicenseDetailActivity(file)).use { scenario ->
+        if (row == rows.first()) {
+          scenario.recreate()
+        }
         onView(withText(row.detail)).check(matches(isDisplayed()))
         onView(withText(row.title)).check(matches(isDisplayed()))
       }

@@ -1,6 +1,7 @@
 package com.roy.android.reader.modules.theme
 
 import com.roy.android.reader.database.Options
+import com.roy.android.reader.database.PreferenceKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -31,11 +32,11 @@ class ThemeColorsTest {
 
   @Test
   fun selectingAndResettingOnlyUpdateAppThemeOptions() {
-    val reading = Options().change("customPaper", -12345).change("readingNight", true).change("eink", true)
-    val legacy = reading.change("night", 2).change("primary", -1).change("accent", -2)
+    val reading = Options().change(PreferenceKeys.CUSTOM_PAPER, -12345).change(PreferenceKeys.READING_NIGHT, true).change(PreferenceKeys.E_INK, true)
+    val legacy = reading.change(PreferenceKeys.THEME_MODE, 2).change(PreferenceKeys.PRIMARY, -1).change(PreferenceKeys.LEGACY_ACCENT, -2)
     val choice = legacy.withThemeColor(0xfff44336.toInt())
-    assertFalse(choice.values.containsKey("accent"))
-    assertEquals(reading.change("night", 2).change("primary", 0xfff44336.toInt()), choice)
+    assertFalse(choice.values.containsKey(PreferenceKeys.LEGACY_ACCENT))
+    assertEquals(reading.change(PreferenceKeys.THEME_MODE, 2).change(PreferenceKeys.PRIMARY, 0xfff44336.toInt()), choice)
     assertEquals(reading, choice.withDefaultTheme())
     assertEquals(reading, legacy.withDefaultTheme())
   }

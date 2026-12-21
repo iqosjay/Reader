@@ -31,7 +31,7 @@ import com.roy.android.reader.modules.main.LauncherActivity
 import com.roy.android.reader.modules.main.MainActivity
 import com.roy.android.reader.modules.settings.SettingsActivity
 import com.roy.android.reader.modules.settings.palette
-import lib.roy.ktv.navigation.ActivityClass
+import lib.roy.ktv.base.VirtualActivity
 import lib.roy.ktv.widget.ActivityLayout
 import org.hamcrest.CoreMatchers.allOf
 import org.junit.Assert.assertEquals
@@ -83,7 +83,7 @@ class ActivityNavigationTest {
 
   @Test
   fun recreateSettings() {
-    launchPage(SettingsActivity::class.java).use { scenario ->
+    launchPage(SettingsActivity()).use { scenario ->
       scenario.recreate()
       awaitPage(SettingsActivity::class.java)
       onView(withText(R.string.settings)).check(matches(isDisplayed()))
@@ -93,17 +93,21 @@ class ActivityNavigationTest {
   }
 
   @Test
-  fun repeatedPagesRetainSeparateStoresAcrossRecreation() {
-    launchPage(SettingsActivity::class.java).use { scenario ->
+  fun repeatedPagesRetainSeparatePresentersAcrossRecreation() {
+    launchPage(SettingsActivity()).use { scenario ->
       lateinit var first: SettingsActivity
       lateinit var second: SettingsActivity
       scenario.onActivity { host ->
         first = host.current as SettingsActivity
-        assertTrue(first.push(SettingsActivity::class.java, animated = false))
-        second = host.current as SettingsActivity
-        assertNotSame(first.viewModelStore, second.viewModelStore)
+        second = SettingsActivity()
+        assertTrue(first.presentActivity(second, animated = false))
+        assertSame(second, host.current)
+        assertFalse(second.presentActivity(first, animated = false))
+        assertFalse(first.pagePresenter.isAttached)
+        assertTrue(second.pagePresenter.isAttached)
+        assertNotSame(first.pagePresenter, second.pagePresenter)
         assertEquals(Lifecycle.State.CREATED, first.lifecycle.currentState)
-        assertFalse(first.push(AboutActivity::class.java))
+        assertFalse(first.presentActivity(AboutActivity()))
       }
       scenario.recreate()
       scenario.onActivity { host ->
@@ -111,10 +115,13 @@ class ActivityNavigationTest {
         assertEquals(Lifecycle.State.DESTROYED, second.viewLifecycleOwner.lifecycle.currentState)
         val top = host.current as SettingsActivity
         assertNotSame(second, top)
-        assertSame(second.viewModelStore, top.viewModelStore)
+        assertSame(second.pagePresenter, top.pagePresenter)
         top.finish(animated = false)
         assertEquals(Lifecycle.State.DESTROYED, top.lifecycle.currentState)
-        assertSame(first.viewModelStore, (host.current as SettingsActivity).viewModelStore)
+        assertTrue(second.pagePresenter.isClosed)
+        assertFalse(second.pagePresenter.isAttached)
+        assertSame(first.pagePresenter, (host.current as SettingsActivity).pagePresenter)
+        assertTrue(first.pagePresenter.isAttached)
       }
     }
   }
@@ -176,7 +183,7 @@ class ActivityNavigationTest {
   }
 
   // KTV keeps covered views attached. Wait until the incoming page owns navigation.
-  private fun awaitPage(type: ActivityClass) {
+  private fun awaitPage(type: Class<out VirtualActivity>) {
     onView(withId(R.id.activities)).perform(object : ViewAction {
       override fun getConstraints() = isAssignableFrom(ActivityLayout::class.java)
       override fun getDescription() = "Wait for " + type.simpleName

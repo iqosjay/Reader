@@ -7,9 +7,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
-import android.view.ViewGroup
 import androidx.core.view.isVisible
-import com.roy.android.reader.databinding.ActivityReadingBinding
+import com.roy.android.reader.base.PageArgs
 import com.roy.android.reader.widgets.BookCover
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -29,17 +28,23 @@ internal object BookFrames {
   private var pending: Transfer? = null
   private val expire = Runnable { pending = null }
 
-  fun put(args: Bundle, frame: Frame) {
-    val key = UUID.randomUUID().toString()
-    pending = Transfer(key, requireNotNull(args.getString("book")), frame)
-    args.putString(EXTRA_FRAME, key)
-    main.removeCallbacks(expire)
-    main.postDelayed(expire, 4000L)
+  fun put(args: Bundle, frame: Page) {
+    args.putString(EXTRA_FRAME, put(requireNotNull(args.getString(PageArgs.BOOK)), frame))
   }
 
-  fun take(args: Bundle): Frame? {
+  fun put(bookId: String, frame: Frame): String {
+    val key = UUID.randomUUID().toString()
+    pending = Transfer(key, bookId, frame)
+    main.removeCallbacks(expire)
+    main.postDelayed(expire, 4000L)
+    return key
+  }
+
+  fun take(args: Bundle) = take(args.getString(PageArgs.BOOK), args.getString(EXTRA_FRAME))
+
+  fun take(bookId: String?, frameKey: String?): Frame? {
     val item = pending ?: return null
-    if (item.key != args.getString(EXTRA_FRAME) || item.id != args.getString("book")) {
+    if (item.key != frameKey || item.id != bookId) {
       return null
     }
     pending = null
@@ -55,15 +60,15 @@ internal object BookFrames {
 
   fun coverImage(cover: BookCover) = capture(cover, 600_000) { cover.draw(it) }
 
-  fun page(views: ActivityReadingBinding, color: Int): Page? {
+  fun page(views: ReadingSurface, color: Int): Page? {
     val reader = views.reader
     if (!reader.pageReady || !reader.isLaidOut) {
       return null
     }
     val bounds = Rect(0, 0, reader.width, reader.height)
-    (views.root as ViewGroup).offsetDescendantRectToMyCoords(reader, bounds)
+    views.offsetDescendantRectToMyCoords(reader, bounds)
     // Use the actual viewport, including insets, texture, highlights and footer, but omit the controls.
-    return capture(views.root, maxPixels) { canvas ->
+    return capture(views, maxPixels) { canvas ->
       canvas.drawColor(color)
       canvas.clipRect(bounds)
       canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())

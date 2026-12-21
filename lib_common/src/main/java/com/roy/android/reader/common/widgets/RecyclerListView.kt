@@ -7,6 +7,7 @@ import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.common.R
+import com.roy.android.reader.common.util.Dimensions.dpi
 
 /** Draw the empty state inside the list without changing the parent or its scrolling behavior. */
 open class RecyclerListView(context: Context, attrs: AttributeSet?, defStyleAttr: Int) : RecyclerView(context, attrs, defStyleAttr) {
@@ -166,7 +167,7 @@ open class RecyclerListView(context: Context, attrs: AttributeSet?, defStyleAttr
     super.onMeasure(widthSpec, heightSpec)
     if (null == emptyView && shouldShowEmptyView() && MeasureSpec.EXACTLY != MeasureSpec.getMode(heightSpec)) {
       // A wrap_content list with no rows would otherwise collapse to zero height.
-      val emptyHeight = (160 * resources.displayMetrics.density).toInt()
+      val emptyHeight = 160.dpi
       setMeasuredDimension(measuredWidth, resolveSize(maxOf(measuredHeight, emptyHeight), heightSpec))
     }
   }

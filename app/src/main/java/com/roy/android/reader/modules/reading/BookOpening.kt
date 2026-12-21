@@ -6,8 +6,8 @@ import android.os.Bundle
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.base.BaseActivity
+import com.roy.android.reader.base.PageArgs
 import com.roy.android.reader.modules.library.RowAdapter
-import com.roy.android.reader.modules.library.bookArgs
 import com.roy.android.reader.modules.settings.readingStyle
 import com.roy.android.reader.reader.Mode
 import com.roy.android.reader.reader.ReaderMotion
@@ -47,7 +47,7 @@ internal class BookOpening(private val page: BaseActivity<*, *>, private val lis
   fun onPageResult(result: Any) {
     val data = result as? Bundle ?: return
     val frame = BookFrames.take(data) as? BookFrames.Page ?: return
-    val id = data.getString("book") ?: return
+    val id = data.getString(PageArgs.BOOK) ?: return
     val style = page.repo.readingStyle(page.repo.options.value)
     if (page.isResumed && !page.isFinishing && canAnimate(page.host, style)) {
       closing.play(frame) { overlay ->
@@ -75,11 +75,9 @@ internal class BookOpening(private val page: BaseActivity<*, *>, private val lis
     if (closing.active || page.isFinishing || !page.isResumed) {
       return
     }
-    val args = bookArgs(id)
     val style = page.repo.readingStyle(page.repo.options.value)
     if (!canAnimate(page.host, style)) {
-      args.putBoolean(EXTRA_RETURN_TO_COVER, true)
-      page.push(ReadingActivity::class.java, args, animated = false)
+      page.presentActivity(ReadingActivity(id, returnToCover = true), animated = false)
       return
     }
     val bounds = Rect()
@@ -90,13 +88,12 @@ internal class BookOpening(private val page: BaseActivity<*, *>, private val lis
       null
     }
     if (null == frame) {
-      page.push(ReadingActivity::class.java, args)
+      page.presentActivity(ReadingActivity(id))
       return
     }
-    BookFrames.put(args, frame)
-    args.putBoolean(EXTRA_RETURN_TO_COVER, true)
-    if (!page.push(ReadingActivity::class.java, args, animated = false)) {
-      BookFrames.take(args)
+    val key = BookFrames.put(id, frame)
+    if (!page.presentActivity(ReadingActivity(id, returnToCover = true, frameKey = key), animated = false)) {
+      BookFrames.take(id, key)
     }
   }
 

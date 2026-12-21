@@ -4,7 +4,6 @@ import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
@@ -15,18 +14,17 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
-import androidx.viewbinding.ViewBinding
 import com.roy.android.reader.common.BaseListAdapter
+import com.roy.android.reader.common.util.Dimensions.dpf
 import com.roy.android.reader.common.util.ViewUtils.clearClickAction
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Book
-import com.roy.android.reader.databinding.RowBookBinding
-import com.roy.android.reader.databinding.RowBookDetailBinding
-import com.roy.android.reader.databinding.RowHeroBinding
-import com.roy.android.reader.databinding.RowItemBinding
+import com.roy.android.reader.modules.detail.BookDetailRowView
 import com.roy.android.reader.theme.Palette
 import com.roy.android.reader.theme.Typography
 import kotlinx.coroutines.CoroutineScope
+
+private const val HEADER_PREFIX = "#"
 
 data class Row(
   val key: String,
@@ -42,7 +40,7 @@ data class Row(
 
 fun View.round(color: Int, radius: Int, ripple: Boolean = false) {
   val shape = GradientDrawable().apply {
-    this.cornerRadius = radius * resources.displayMetrics.density
+    this.cornerRadius = radius.dpf
     setColor(color)
   }
   background = if (ripple) RippleDrawable(ColorStateList.valueOf(0x30000000), shape, null) else shape
@@ -53,17 +51,17 @@ open class RowAdapter(
   protected val scope: CoroutineScope,
   protected val click: (Row, Boolean) -> Unit
 ) : BaseListAdapter<Row, RowAdapter.Holder>() {
-  class Holder(val views: ViewBinding) : RecyclerView.ViewHolder(views.root) {
+  class Holder(views: View) : RecyclerView.ViewHolder(views) {
     val cover = when (views) {
-      is RowBookBinding       -> views.cover
-      is RowBookDetailBinding -> views.cover
-      is RowHeroBinding       -> views.cover
-      else                    -> null
+      is BookRowView       -> views.cover
+      is BookDetailRowView -> views.cover
+      is HeroRowView       -> views.cover
+      else                 -> null
     }
     val checkBox = when (views) {
-      is RowItemBinding -> views.checkBox
-      is RowBookBinding -> views.checkBox
-      else              -> null
+      is ItemRowView -> views.checkBox
+      is BookRowView -> views.checkBox
+      else           -> null
     }
 
     init {
@@ -121,13 +119,13 @@ open class RowAdapter(
   override fun key(data: Row) = data.key
 
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-    return Holder(RowItemBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+    return Holder(ItemRowView(parent.context))
   }
 
   override fun onBindViewHolder(holder: Holder, position: Int) {
     val row = item(position)
     holder.itemView.let { view ->
-      val interactive = !row.key.startsWith("#") && "quick" != row.key
+      val interactive = !row.key.startsWith(HEADER_PREFIX) && ShelfRowKeys.QUICK != row.key
       if (interactive) {
         view.setClickAction(row.key) { click(row, false) }
       } else {
@@ -146,9 +144,9 @@ open class RowAdapter(
   }
 
   protected open fun bind(holder: Holder, row: Row) {
-    val views = holder.views as RowItemBinding
+    val views = holder.itemView as ItemRowView
     views.run {
-      val header = row.key.startsWith("#") && !row.key.contains(':')
+      val header = row.key.startsWith(HEADER_PREFIX) && !row.key.contains(':')
       label.let {
         it.text = row.title
         it.textSize = if (header) 14f else 16f
@@ -161,7 +159,7 @@ open class RowAdapter(
         it.text = row.detail
         it.setTextColor(palette.muted)
       }
-      root.isActivated = row.checked ?: row.selected
+      isActivated = row.checked ?: row.selected
       selectedMark.let {
         it.isVisible = row.selected && null == row.checked
         it.setColorFilter(palette.ink)

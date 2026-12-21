@@ -12,8 +12,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
+private const val DATABASE_FILE = "reader.db"
+
 class Library(context: Context) {
-  private val file = File(context.filesDir, "reader.db")
+  private val file = File(context.filesDir, DATABASE_FILE)
   private val worker = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
   private val booksChanged = MutableStateFlow(0L)
   private val marksChanged = MutableStateFlow(0L)

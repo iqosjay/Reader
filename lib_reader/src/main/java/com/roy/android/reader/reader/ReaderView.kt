@@ -16,8 +16,10 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.animation.PathInterpolator
 import android.widget.OverScroller
+import com.roy.android.reader.common.util.Dimensions.dpf
 import com.roy.android.reader.parser.Novel
 import com.roy.android.reader.parser.Position
+import com.roy.android.reader.parser.Style
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +43,6 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
   constructor(context: Context) : this(context, null)
 
-  private val dp = resources.displayMetrics.density
   private var settings = ReadingStyle()
   private var source: Novel? = null
   private var scope: CoroutineScope? = null
@@ -70,7 +71,10 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   private var y0 = 0f
   private var scroll = 0f
   private var drag = 0f
-  private val cornerRenderer = CornerRenderer(dp)
+  private val cornerTargetSize = 48.dpf
+  private val minimumGrip = 24.dpf
+  private val flingThreshold = 500.dpf
+  private val cornerRenderer = CornerRenderer()
   private var arcRenderer: ArcRenderer? = null
   private var pendingCorner: PageCorner? = null
   private var cornerFold: CornerFold? = null
@@ -224,8 +228,8 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
 
   private fun pageArea(): PageArea {
     val safeWidth = viewport.width()
-    val left = viewport.left + min(safeWidth * .22f, settings.left * dp)
-    val right = viewport.right - min(safeWidth * .22f, settings.right * dp)
+    val left = viewport.left + min(safeWidth * .22f, settings.left.dpf)
+    val right = viewport.right - min(safeWidth * .22f, settings.right.dpf)
     // Asymmetric cutouts and side navigation must not move the gutter away from the spine.
     val outside = max(left, width - right)
     val layout = settings.pageLayout(safeWidth > viewport.height() && width * .5f > outside + decoration.halfGutter, autoMode)
@@ -243,8 +247,8 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     previewPosition = null
     area = pageArea()
     val safeHeight = viewport.height()
-    val top = min(safeHeight * .25f, max(decoration.margin, settings.top * dp))
-    val bottom = min(safeHeight * .25f, max(decoration.margin, settings.bottom * dp))
+    val top = min(safeHeight * .25f, max(decoration.margin, settings.top.dpf))
+    val bottom = min(safeHeight * .25f, max(decoration.margin, settings.bottom.dpf))
     y0 = viewport.top + top
     pageHeight = max(1, (safeHeight - top - bottom).toInt())
     engine = null
@@ -589,7 +593,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   }
 
   private fun moveCorner(fold: CornerFold, x: Float, y: Float) {
-    fold.follow(gripX, x, y, dp)
+    fold.follow(gripX, x, y, minimumGrip)
     invalidate()
   }
 
@@ -600,7 +604,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       moveCorner(fold, event.x, event.y)
     }
     val travel = fold.corner.inward(event.x - gripX)
-    val commit = released && fold.corner.commits(travel, fold.width, velocityX, dp)
+    val commit = released && fold.corner.commits(travel, fold.width, velocityX, flingThreshold)
     val target = if (commit && null != data) panes(data, fold.corner.direction).firstOrNull() else null
     val startX = fold.reach
     val startY = fold.lift
@@ -1083,7 +1087,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
         top += sheet.height
       }
     }
-    selection = TextSelection.begin(pages, x, y, dp, settings) ?: return
+    selection = TextSelection.begin(pages, x, y, settings) ?: return
     parent?.requestDisallowInterceptTouchEvent(true)
     pendingCorner = null
     performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
@@ -1177,14 +1181,14 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     override fun onSingleTapUp(e: MotionEvent): Boolean {
       val pair = hit(e.x, e.y)
       if (null != pair) {
-        val link = pair.first.source.styles.firstOrNull { "link" == it.type && pair.second in it.start until it.end }
+        val link = pair.first.source.styles.firstOrNull { Style.LINK == it.type && pair.second in it.start until it.end }
         if (null != link) {
           source?.link(link.value)?.let { jump(it) }
           return true
         }
       }
       val center = if (2 == columns) width * .5f else viewport.exactCenterX()
-      val menu = if (2 == columns) max(24f * dp, width * .05f) else viewport.width() * .2f
+      val menu = if (2 == columns) max(24.dpf, width * .05f) else viewport.width() * .2f
       when {
         e.x < center - menu -> turnAt(false, true, e.y)
         e.x > center + menu -> turnAt(true, true, e.y)
@@ -1282,7 +1286,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       val safeHeight = viewport.height().toFloat()
       val x = (gripX - viewport.left).coerceIn(0f, safeWidth)
       val y = (event.y - viewport.top).coerceIn(0f, safeHeight)
-      pendingCorner = PageCorner.hit(x, y, safeWidth, safeHeight, dp, settings.mode, settings.eink)
+      pendingCorner = PageCorner.hit(x, y, safeWidth, safeHeight, cornerTargetSize, settings.mode, settings.eink)
       // A long hold on the blank corner can still start a drag. Keep text selection on the body.
       val overText = null != pendingCorner && gripX in x0..x1 && event.y in y0..(y0 + pageHeight) && null != hit(gripX, event.y)
       detector.setIsLongpressEnabled(null == pendingCorner || overText)
@@ -1313,7 +1317,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
         val side = PageCorner.forTurn(next, event.y, height.toFloat())
         val distance = side.inward(event.x - gripX)
         dragDirection = 0
-        if (!commit || !side.commits(distance, width.toFloat() / columns, velocityX, dp) || !turn(next)) {
+        if (!commit || !side.commits(distance, width.toFloat() / columns, velocityX, flingThreshold) || !turn(next)) {
           slide(0f)
         }
       }

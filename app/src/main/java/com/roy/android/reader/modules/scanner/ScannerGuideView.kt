@@ -2,6 +2,7 @@ package com.roy.android.reader.modules.scanner
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -12,12 +13,21 @@ import android.graphics.Shader
 import android.os.Build
 import android.provider.Settings
 import android.util.AttributeSet
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
+import android.widget.ImageView
+import androidx.appcompat.widget.AppCompatImageButton
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.textview.MaterialTextView
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.Dimensions.dpf
+import com.roy.android.reader.common.util.Dimensions.dpi
 import kotlin.math.roundToInt
 
 class ScannerGuideView(
@@ -30,7 +40,6 @@ class ScannerGuideView(
   constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
   constructor(context: Context) : this(context, null)
 
-  private val density = resources.displayMetrics.density
   private var primary = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, Color.WHITE)
   private val frame = RectF()
   private val corners = Path()
@@ -51,8 +60,38 @@ class ScannerGuideView(
     }
   }
 
+  val hintText = MaterialTextView(context).apply {
+    this.id = R.id.scanner_hint
+    this.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
+    this.gravity = Gravity.CENTER
+    val style = TypedValue()
+    if (context.theme.resolveAttribute(com.google.android.material.R.attr.textAppearanceBody2, style, true)) {
+      setTextAppearance(style.resourceId)
+    }
+    setText(R.string.scanner_message_ready)
+    setTextColor(Color.WHITE)
+  }
+  val torchButton = AppCompatImageButton(context).apply {
+    this.id = R.id.scanner_torch
+    this.contentDescription = context.getString(R.string.scanner_torch_on)
+    this.isEnabled = false
+    this.visibility = GONE
+    this.scaleType = ImageView.ScaleType.CENTER_INSIDE
+    this.imageTintList = ColorStateList.valueOf(Color.WHITE)
+    val ripple = TypedValue()
+    if (context.theme.resolveAttribute(androidx.appcompat.R.attr.selectableItemBackgroundBorderless, ripple, true)) {
+      setBackgroundResource(ripple.resourceId)
+    }
+    setImageResource(R.drawable.ic_scanner_torch)
+  }
+
   init {
     setWillNotDraw(false)
+    addView(hintText, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
+      this.marginStart = 24.dpi
+      this.marginEnd = 24.dpi
+    })
+    addView(torchButton, 48.dpi, 48.dpi)
   }
 
   fun setPrimary(color: Int) {
@@ -77,8 +116,8 @@ class ScannerGuideView(
 
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
     super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-    val hint = visibleChild(R.id.scanner_hint) ?: return
-    val torch = visibleChild(R.id.scanner_torch) ?: return
+    val hint = hintText.takeUnless { GONE == it.visibility } ?: return
+    val torch = torchButton.takeUnless { GONE == it.visibility } ?: return
     if (measuredHeight >= hint.measuredHeight + torch.measuredHeight) {
       return
     }
@@ -88,10 +127,10 @@ class ScannerGuideView(
   }
 
   override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-    val hint = visibleChild(R.id.scanner_hint)
-    val torch = visibleChild(R.id.scanner_torch)
-    val gap = 12f * density
-    val edge = 8f * density
+    val hint = hintText.takeUnless { GONE == it.visibility }
+    val torch = torchButton.takeUnless { GONE == it.visibility }
+    val gap = 12.dpf
+    val edge = 8.dpf
     val height = bottom - top
     val width = right - left
     val frameTopLimit = edge + (hint?.measuredHeight?.plus(gap) ?: 0f)
@@ -119,8 +158,6 @@ class ScannerGuideView(
     invalidate()
   }
 
-  private fun visibleChild(id: Int): View? = findViewById<View>(id)?.takeIf { View.GONE != it.visibility }
-
   private fun limitChildHeight(child: View, maxHeight: Int) {
     if (maxHeight < child.measuredHeight) {
       child.measure(
@@ -146,7 +183,7 @@ class ScannerGuideView(
       addRect(frame, Path.Direction.CW)
     }
 
-    val length = minOf(20f * density, size / 4f)
+    val length = minOf(20.dpf, size / 4f)
     val right = frame.right
     val bottom = frame.bottom
     corners.let {
@@ -179,7 +216,7 @@ class ScannerGuideView(
       if (frame.isEmpty) {
         return
       }
-      val beamInset = minOf(5f * density, frame.height() / 4f)
+      val beamInset = minOf(5.dpf, frame.height() / 4f)
       val y = frame.top + beamInset + (frame.height() - 2f * beamInset) * sweep
       it.drawLine(frame.left, y, frame.right, y, beamPaint)
       it.drawPath(corners, cornerPaint)
@@ -220,7 +257,7 @@ class ScannerGuideView(
   private fun strokePaint(color: Int, widthDp: Float): Paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     this.color = color
     this.style = Paint.Style.STROKE
-    this.strokeWidth = widthDp * density
+    this.strokeWidth = widthDp.dpf
   }
 
   private fun beamGradient(color: Int): LinearGradient {

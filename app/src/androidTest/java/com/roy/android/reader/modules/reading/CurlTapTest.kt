@@ -10,6 +10,7 @@ import android.provider.Settings
 import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.parser.Chapter
 import com.roy.android.reader.parser.Novel
 import com.roy.android.reader.parser.Position
@@ -89,7 +90,7 @@ class CurlTapTest {
 
     // Ignore the fixed binding and compare the blank sheet against its own resting frame.
     val resting = sample().copyOf()
-    val radius = if (width > height) (12f * resources.displayMetrics.density).toInt() + 1 else 0
+    val radius = if (width > height) 12.dpi + 1 else 0
     val spine = width / 2 - radius until width / 2 + radius
     val changes = mutableListOf<Position>()
     onLocation = { changes.add(it) }

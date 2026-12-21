@@ -18,7 +18,6 @@ android {
 
 dependencies {
   api(libs.lifecycle.runtime)
-  api(libs.lifecycle.vm)
   implementation(libs.androidx.core.ktx)
   testImplementation(libs.junit)
 }

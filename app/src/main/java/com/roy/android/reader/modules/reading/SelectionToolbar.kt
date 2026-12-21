@@ -1,6 +1,7 @@
 package com.roy.android.reader.modules.reading
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Outline
@@ -8,13 +9,20 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.util.AttributeSet
-import android.view.LayoutInflater
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import androidx.annotation.IdRes
+import androidx.annotation.StringRes
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
+import com.roy.android.reader.R
+import com.roy.android.reader.common.util.Dimensions.dpf
+import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
-import com.roy.android.reader.databinding.ReadingSelectionToolbarBinding
 import kotlin.math.roundToInt
 
 enum class SelectionAction { HIGHLIGHT, NOTE, BOOKMARK, COPY, SHARE }
@@ -24,13 +32,13 @@ class SelectionToolbar(context: Context, attrs: AttributeSet?, style: Int, res: 
   constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
   constructor(context: Context) : this(context, null)
 
-  private val views = ReadingSelectionToolbarBinding.inflate(LayoutInflater.from(context), this, true)
+  private val actions = HorizontalScrollView(context)
   private val first = RectF()
   private val last = RectF()
   private val arrow = Path()
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-  private val radius = 4f * resources.displayMetrics.density
-  private val tip = (8f * resources.displayMetrics.density).roundToInt()
+  private val radius = 4.dpf
+  private val tip = 8.dpi
   private val ease = FastOutSlowInInterpolator()
   var onAction: (SelectionAction) -> Unit = {}
 
@@ -43,13 +51,35 @@ class SelectionToolbar(context: Context, attrs: AttributeSet?, style: Int, res: 
         outline.setRoundRect(0, tip, view.width, view.height - tip, radius)
       }
     }
-    views.run {
-      selectionHighlight.setClickAction { onAction(SelectionAction.HIGHLIGHT) }
-      selectionNote.setClickAction { onAction(SelectionAction.NOTE) }
-      selectionBookmark.setClickAction { onAction(SelectionAction.BOOKMARK) }
-      selectionCopy.setClickAction { onAction(SelectionAction.COPY) }
-      selectionShare.setClickAction { onAction(SelectionAction.SHARE) }
+    val row = LinearLayout(context).apply {
+      this.gravity = Gravity.CENTER_VERTICAL
+      setPaddingRelative(4.dpi, 0, 4.dpi, 0)
+      addView(action(R.id.selection_highlight, R.string.highlight, SelectionAction.HIGHLIGHT))
+      addView(action(R.id.selection_note, R.string.notes, SelectionAction.NOTE))
+      addView(action(R.id.selection_bookmark, R.string.bookmark, SelectionAction.BOOKMARK))
+      addView(action(R.id.selection_copy, R.string.selection_copy, SelectionAction.COPY))
+      addView(action(R.id.selection_share, R.string.selection_share, SelectionAction.SHARE))
     }
+    actions.let {
+      it.isHorizontalScrollBarEnabled = false
+      it.overScrollMode = OVER_SCROLL_NEVER
+      it.isHorizontalFadingEdgeEnabled = true
+      it.setFadingEdgeLength(12.dpi)
+      it.isSaveEnabled = false
+      it.addView(row, WRAP_CONTENT, WRAP_CONTENT)
+    }
+    addView(actions, WRAP_CONTENT, WRAP_CONTENT)
+  }
+
+  private fun action(@IdRes id: Int, @StringRes text: Int, command: SelectionAction) = context.readingAction(id, text).also {
+    it.layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)
+    it.minHeight = 48.dpi
+    it.minWidth = 56.dpi
+    it.maxLines = 1
+    it.setPaddingRelative(8.dpi, it.paddingTop, 8.dpi, it.paddingBottom)
+    it.setTextColor(Color.WHITE)
+    it.rippleColor = ColorStateList.valueOf(0x33ffffff)
+    it.setClickAction { onAction(command) }
   }
 
   fun show(first: RectF, last: RectF, eink: Boolean) {
@@ -57,7 +87,7 @@ class SelectionToolbar(context: Context, attrs: AttributeSet?, style: Int, res: 
     this.last.set(last)
     paint.color = if (eink) Color.BLACK else 0xf2212121.toInt()
     animate().cancel()
-    views.root.scrollTo(0, 0)
+    actions.scrollTo(0, 0)
     visibility = VISIBLE
     requestLayout()
     invalidate()

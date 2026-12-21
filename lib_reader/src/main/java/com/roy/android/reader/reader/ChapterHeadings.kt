@@ -1,6 +1,7 @@
 package com.roy.android.reader.reader
 
 import com.roy.android.reader.parser.Section
+import com.roy.android.reader.parser.Style
 
 private const val NUMERALS = "零〇一二三四五六七八九十百千万萬两兩壹贰貳叁參肆伍陆陸柒捌玖拾佰仟0-9０-９"
 private val chapterOrdinal = Regex(
@@ -46,7 +47,7 @@ internal fun Section.typesetHeadings(title: String, content: String, offsets: In
 }
 
 internal fun Section.headingParagraphs(title: String, content: String, offsets: IntArray): List<IntRange> {
-  val headings = styles.filter { "heading" == it.type }.sortedBy { it.start }
+  val headings = styles.filter { Style.HEADING == it.type }.sortedBy { it.start }
   val result = mutableListOf<IntRange>()
   fun include(start: Int, end: Int) {
     val first = offsets[start]

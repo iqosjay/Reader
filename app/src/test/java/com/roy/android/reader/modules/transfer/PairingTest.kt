@@ -15,9 +15,9 @@ class PairingTest {
   fun browserImageDecodesToTheOneTimeCode() {
     val pairing = Pairing { 1L }
     val data = JSONObject(String(pairing.response(), Charsets.UTF_8))
-    val size = data.getInt("size")
-    val pixels = data.getString("pixels")
-    val token = data.getString("token")
+    val size = data.getInt(Pairing.KEY_SIZE)
+    val pixels = data.getString(Pairing.KEY_PIXELS)
+    val token = data.getString(Pairing.KEY_TOKEN)
     assertEquals(size * size, pixels.length)
     val side = size * 4
     val image = IntArray(side * side) { index ->

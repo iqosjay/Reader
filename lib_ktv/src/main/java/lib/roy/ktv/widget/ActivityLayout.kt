@@ -12,13 +12,13 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import lib.roy.ktv.animation.TransitionController
 import lib.roy.ktv.base.VirtualActivity
-import lib.roy.ktv.navigation.ActivityClass
+import lib.roy.ktv.navigation.ActivityRoutes
 import lib.roy.ktv.navigation.VirtualActivityStack
 import lib.roy.ktv.navigation.VirtualActivityStack.Change
 import lib.roy.ktv.navigation.VirtualActivityStack.Entry
 import lib.roy.ktv.navigation.activityState
 
-/** 唯一挂载页面 View 的容器。宿主重建时使用新 Context 和原栈中的 ViewModelStore。 */
+/** 唯一挂载页面 View 的容器。宿主重建时使用新 Context 和原栈项中的数据。 */
 class ActivityLayout(context: Context, attrs: AttributeSet?, defStyleAttr: Int, defStyleRes: Int) :
   FrameLayout(context, attrs, defStyleAttr, defStyleRes), LifecycleEventObserver {
   constructor(context: Context, attrs: AttributeSet?, defStyleAttr: Int) : this(context, attrs, defStyleAttr, 0)
@@ -28,7 +28,7 @@ class ActivityLayout(context: Context, attrs: AttributeSet?, defStyleAttr: Int, 
   private val transitions = TransitionController(this)
   private val activities = linkedMapOf<Entry, VirtualActivity>()
   private lateinit var stack: VirtualActivityStack
-  private var factory: ((ActivityClass) -> VirtualActivity)? = null
+  private lateinit var routes: ActivityRoutes
   private var owner: LifecycleOwner? = null
 
   val currentActivity: VirtualActivity?
@@ -42,23 +42,25 @@ class ActivityLayout(context: Context, attrs: AttributeSet?, defStyleAttr: Int, 
   fun bind(
     owner: LifecycleOwner,
     stack: VirtualActivityStack,
-    root: ActivityClass,
-    factory: (ActivityClass) -> VirtualActivity
+    root: VirtualActivity,
+    routes: ActivityRoutes,
+    saved: Bundle?
   ) {
     check(null == this.owner && Lifecycle.State.DESTROYED != owner.lifecycle.currentState)
     this.stack = stack
-    this.factory = factory
+    this.routes = routes
     this.owner = owner
-    stack.initialize(root)
+    val rootKey = routes.key(root)
+    stack.restoreState(saved, rootKey, routes)
+    stack.initialize(rootKey)
     stack.activities.forEach { entry ->
-      attach(entry).visibility = if (entry === stack.top) View.VISIBLE else View.INVISIBLE
+      val page = if (entry === stack.activities.first()) root else routes.restore(entry.type, entry.input ?: Bundle.EMPTY)
+      attach(entry, page).visibility = if (entry === stack.top) View.VISIBLE else View.INVISIBLE
     }
     owner.lifecycle.addObserver(this)
   }
 
-  private fun attach(entry: Entry): View {
-    val activity = checkNotNull(factory).invoke(entry.type)
-    check(entry.type.isInstance(activity))
+  private fun attach(entry: Entry, activity: VirtualActivity): View {
     activities[entry] = activity
     activity.attach(this, entry)
     addView(activity.root)
@@ -84,7 +86,21 @@ class ActivityLayout(context: Context, attrs: AttributeSet?, defStyleAttr: Int, 
     }
   }
 
-  internal fun navigate(source: Long, animated: Boolean = true, operation: VirtualActivityStack.() -> Change?): Boolean {
+  internal fun presentActivity(source: Long, page: VirtualActivity, sharedKey: String?, animated: Boolean, replace: Boolean): Boolean {
+    if (!page.isNew) {
+      return false
+    }
+    return navigate(source, animated, page) {
+      presentActivity(source, routes.key(page), sharedKey, replace, Bundle(page.args))
+    }
+  }
+
+  internal fun navigate(
+    source: Long,
+    animated: Boolean,
+    page: VirtualActivity? = null,
+    operation: VirtualActivityStack.() -> Change?
+  ): Boolean {
     if (Lifecycle.State.RESUMED != owner?.lifecycle?.currentState || !stack.canNavigate(source)) {
       return false
     }
@@ -92,26 +108,26 @@ class ActivityLayout(context: Context, attrs: AttributeSet?, defStyleAttr: Int, 
       return false
     }
     val change = stack.operation() ?: return false
-    show(change, animated)
+    show(change, animated, page)
     return true
   }
 
   /** An external intent can arrive before the host resumes or while a page is still entering. */
-  fun popTo(target: ActivityClass, result: Any? = null, animated: Boolean = true): Boolean {
+  fun popToRoot(animated: Boolean = true): Boolean {
     if (null == owner) {
       return false
     }
     if (!animated) {
       transitions.finish()
     }
-    val change = stack.pop(stack.top.id, target, result) ?: return false
+    val change = stack.pop(stack.top.id, toRoot = true) ?: return false
     show(change, animated)
     return true
   }
 
-  private fun show(change: Change, animated: Boolean) {
+  private fun show(change: Change, animated: Boolean, page: VirtualActivity? = null) {
     val outgoing = activities.getValue(change.from).root
-    val incoming = activities[change.to]?.root ?: attach(change.to)
+    val incoming = activities[change.to]?.root ?: attach(change.to, checkNotNull(page))
     incoming.visibility = View.VISIBLE
     outgoing.clearFocus()
     synchronize()
@@ -153,11 +169,11 @@ class ActivityLayout(context: Context, attrs: AttributeSet?, defStyleAttr: Int, 
         source.lifecycle.removeObserver(this)
         transitions.finish()
         activities.keys.toList().asReversed().forEach { entry ->
+          activities.getValue(entry).saveState()
           entry.hierarchy = SparseArray()
           activities.getValue(entry).root.saveHierarchyState(entry.hierarchy)
           detach(entry)
         }
-        factory = null
       }
       Lifecycle.Event.ON_PAUSE   -> {
         transitions.finish()

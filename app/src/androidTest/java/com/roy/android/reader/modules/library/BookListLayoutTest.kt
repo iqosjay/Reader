@@ -3,20 +3,18 @@ package com.roy.android.reader.modules.library
 import android.content.res.Configuration
 import android.graphics.Color
 import android.view.ContextThemeWrapper
-import android.view.LayoutInflater
 import android.view.View
 import androidx.core.view.isVisible
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.database.Book
-import com.roy.android.reader.databinding.RowBookBinding
-import com.roy.android.reader.databinding.RowBookDetailBinding
 import com.roy.android.reader.modules.detail.BookDetailAdapter
+import com.roy.android.reader.modules.detail.BookDetailRowView
 import com.roy.android.reader.theme.Palette
 import com.roy.android.reader.widgets.BookCover
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
@@ -35,9 +33,9 @@ class BookListLayoutTest {
       for (scale in listOf(1f, 2f)) {
         val config = Configuration(base.resources.configuration).apply { this.fontScale = scale }
         val context = ContextThemeWrapper(base.createConfigurationContext(config), R.style.Theme_Reader)
-        val width = (320 * context.resources.displayMetrics.density).roundToInt()
+        val targetWidth = 320.dpi
         for (history in listOf(false, true)) {
-          RowBookBinding.inflate(LayoutInflater.from(context)).run {
+          BookRowView(context).run {
             label.text = context.getString(R.string.book_title).repeat(32)
             author.text = context.getString(R.string.unknown_author).repeat(32)
             format.setText(R.string.format_epub)
@@ -47,10 +45,8 @@ class BookListLayoutTest {
             }
             dragHandle.isVisible = !history
             percent.text = context.getString(R.string.unit_percent, 100)
-            root.run {
-              measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
-              layout(0, 0, measuredWidth, measuredHeight)
-            }
+            measure(View.MeasureSpec.makeMeasureSpec(targetWidth, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+            layout(0, 0, measuredWidth, measuredHeight)
             assertTrue(0 < cover.width)
             assertTrue(2 >= abs(3 * cover.width - 2 * cover.height))
             assertEquals(cover.top, bookSummary.top + label.top)
@@ -73,9 +69,8 @@ class BookListLayoutTest {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     instrumentation.runOnMainSync {
       val context = ContextThemeWrapper(instrumentation.targetContext, R.style.Theme_Reader)
-      val inflater = LayoutInflater.from(context)
-      val row = RowBookBinding.inflate(inflater)
-      val detail = RowBookDetailBinding.inflate(inflater)
+      val row = BookRowView(context)
+      val detail = BookDetailRowView(context)
       val source = RowAdapter.Holder(row)
       val target = RowAdapter.Holder(detail)
       val metadata = listOf(row.label, row.author, row.format, detail.title, detail.author, detail.format)

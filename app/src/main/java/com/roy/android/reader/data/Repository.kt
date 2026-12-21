@@ -1,6 +1,7 @@
 package com.roy.android.reader.data
 
 import android.app.Application
+import android.content.ContentResolver
 import android.content.Context
 import android.content.res.Configuration
 import androidx.core.content.ContextCompat
@@ -13,10 +14,12 @@ import com.roy.android.reader.common.util.MyLogger
 import com.roy.android.reader.database.Book
 import com.roy.android.reader.database.Library
 import com.roy.android.reader.database.Options
+import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.database.Settings
 import com.roy.android.reader.modules.transfer.Transfer
 import com.roy.android.reader.parser.ChapterIndex
 import com.roy.android.reader.parser.LocalNovel
+import com.roy.android.reader.parser.NovelFormat
 import com.roy.android.reader.parser.ParseFailure
 import com.roy.android.reader.parser.parseNovel
 import com.roy.android.reader.widgets.ReaderWidget
@@ -47,6 +50,13 @@ data class Task(val message: String, val percent: Int = -1)
 internal data class ImportResult(val id: String, val fresh: Boolean)
 
 class Repository(val app: Application) {
+  private companion object {
+    const val TAG = "Repository"
+    const val BOOK_ID_ALGORITHM = "SHA-256"
+    const val READ_MODE = "r"
+    val BOOK_EXTENSIONS = setOf(NovelFormat.TXT_EXTENSION, NovelFormat.EPUB_EXTENSION)
+  }
+
   // AppCompat applies per-app locales to Activities only on older Android versions.
   @Volatile
   var strings: Context = ContextCompat.getContextForLanguage(app)
@@ -75,10 +85,10 @@ class Repository(val app: Application) {
   private val lock = Mutex()
   private val writes = Mutex()
   private var work: Job? = null
-  val root = File(app.filesDir, "library")
-  val font = File(app.filesDir, "reading.font")
-  val texture = File(app.filesDir, "paper")
-  private val previousTexture = File(app.cacheDir, "reading-paper-undo")
+  val root = File(app.filesDir, BookFiles.LIBRARY)
+  val font = File(app.filesDir, BookFiles.FONT)
+  val texture = File(app.filesDir, BookFiles.TEXTURE)
+  private val previousTexture = File(app.cacheDir, BookFiles.PREVIOUS_TEXTURE)
   @Volatile private var previousRevision = ""
   val transfer by lazy { Transfer(this) }
 
@@ -87,16 +97,16 @@ class Repository(val app: Application) {
       withContext(Dispatchers.IO) {
         root.mkdirs()
         for (dir in root.listFiles().orEmpty()) {
-          if (dir.name.startsWith("pending-")) {
+          if (dir.name.startsWith(BookFiles.PENDING_PREFIX)) {
             dir.deleteRecursively()
-          } else if (dir.name.matches(Regex("[a-f0-9]{64}"))) {
+          } else if (dir.name.matches(BookFiles.idPattern)) {
             // A process death can interrupt the two renames used to replace a chapter index.
-            val content = File(dir, "content")
-            val old = File(dir, "old")
+            val content = File(dir, BookFiles.CONTENT)
+            val old = File(dir, BookFiles.PREVIOUS_CONTENT)
             if (!content.exists() && old.isDirectory) {
               old.renameTo(content)
             }
-            File(dir, "new").deleteRecursively()
+            File(dir, BookFiles.NEW_CONTENT).deleteRecursively()
           }
         }
         options.value = settings.flow.first()
@@ -115,11 +125,11 @@ class Repository(val app: Application) {
   fun configure(key: String, value: Any) = configure(options.value.change(key, value))
 
   fun directory(id: String): File {
-    require(id.matches(Regex("[a-f0-9]{64}")))
+    require(id.matches(BookFiles.idPattern))
     return File(root, id)
   }
 
-  fun novel(id: String) = LocalNovel(File(directory(id), "content")) { index, epub ->
+  fun novel(id: String) = LocalNovel(File(directory(id), BookFiles.CONTENT)) { index, epub ->
     if (!epub && 0 == index) strings.getString(R.string.main_text) else strings.getString(R.string.chapter_number, index + 1)
   }
 
@@ -131,7 +141,7 @@ class Repository(val app: Application) {
     if (x is CancellationException || x is Error) {
       throw x
     }
-    MyLogger.warn("Repository", "Unable to read the chapter index. Using stored section numbers.", x)
+    MyLogger.warn(TAG, "Unable to read the chapter index. Using stored section numbers.", x)
     null
   }
 
@@ -144,7 +154,7 @@ class Repository(val app: Application) {
 
   fun cover(book: Book): File {
     val dir = directory(book.id)
-    return File(dir, "cover").takeIf { it.isFile } ?: File(dir, "content/cover")
+    return File(dir, BookFiles.COVER).takeIf { it.isFile } ?: File(dir, BookFiles.CONTENT_COVER)
   }
 
   fun notice(message: String) {
@@ -166,7 +176,7 @@ class Repository(val app: Application) {
           notice(strings.getString(R.string.task_cancelled))
           throw x
         }
-        MyLogger.error("Repository", "Library operation failed", x)
+        MyLogger.error(TAG, "Library operation failed", x)
         notice(errorText(x, R.string.operation_failed))
       } finally {
         task.value = null
@@ -195,7 +205,7 @@ class Repository(val app: Application) {
         for (file in folder.listFiles()) {
           if (file.isDirectory) {
             pending.add(file)
-          } else if (file.name.orEmpty().substringAfterLast('.').lowercase() in setOf("txt", "epub")) {
+          } else if (file.name.orEmpty().substringAfterLast('.').lowercase() in BOOK_EXTENSIONS) {
             list.add(file.uri)
           }
         }
@@ -211,13 +221,13 @@ class Repository(val app: Application) {
     for ((index, uri) in list.withIndex()) {
       currentCoroutineContext().ensureActive()
       try {
-        if ("content" != uri.scheme) {
+        if (ContentResolver.SCHEME_CONTENT != uri.scheme) {
           throw UserMessage(strings.getString(R.string.file_permission))
         }
         val name = displayName(uri)
         val label = strings.getString(R.string.import_progress, index + 1, list.size, name)
         task.value = Task(label, index * 100 / list.size)
-        val result = requireNotNull(app.contentResolver.openAssetFileDescriptor(uri, "r")).use { asset ->
+        val result = requireNotNull(app.contentResolver.openAssetFileDescriptor(uri, READ_MODE)).use { asset ->
           val length = asset.length
           asset.createInputStream().use { input ->
             importOne(input, name) { copied ->
@@ -250,7 +260,7 @@ class Repository(val app: Application) {
     val name = app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
       if (it.moveToFirst()) it.getString(0) else null
     }
-    return name ?: strings.getString(R.string.untitled) + if ("application/epub+zip" == app.contentResolver.getType(uri)) ".epub" else ".txt"
+    return name ?: strings.getString(R.string.untitled) + if (MimeTypes.EPUB == app.contentResolver.getType(uri)) NovelFormat.EPUB_SUFFIX else NovelFormat.TXT_SUFFIX
   }
 
   suspend fun receive(input: InputStream, name: String): Boolean = lock.withLock {
@@ -259,13 +269,13 @@ class Repository(val app: Application) {
   }
 
   internal suspend fun importOne(input: InputStream, name: String, original: Book? = null, progress: (Long) -> Unit = {}): ImportResult {
-    val stage = File(root, "pending-${UUID.randomUUID()}")
+    val stage = File(root, BookFiles.PENDING_PREFIX + UUID.randomUUID())
     if (!stage.mkdirs()) {
       throw UserMessage(strings.getString(R.string.directory_failed))
     }
     try {
-      val source = File(stage, "source")
-      val hash = MessageDigest.getInstance("SHA-256")
+      val source = File(stage, BookFiles.SOURCE)
+      val hash = MessageDigest.getInstance(BOOK_ID_ALGORITHM)
       var size = 0L
       source.outputStream().use { output ->
         val buffer = ByteArray(65536)
@@ -298,9 +308,15 @@ class Repository(val app: Application) {
         throw UserMessage(strings.getString(R.string.empty_file))
       }
       val epub = source.inputStream().use { 80 == it.read() && 75 == it.read() && 3 == it.read() && 4 == it.read() }
-      val filename = if (epub && !name.endsWith(".epub", true)) "$name.epub" else name
-      val metadata = parseNovel(source, File(stage, "content"), filename, original?.encoding ?: options.value.text("encoding"), original?.pattern ?: options.value.text("pattern"))
-      val book = original?.copy(count = metadata.chapters) ?: Book(id, filename, metadata.title, metadata.author, metadata.encoding, metadata.chapters, options.value.text("pattern"))
+      val filename = if (epub && !name.endsWith(NovelFormat.EPUB_SUFFIX, true)) name + NovelFormat.EPUB_SUFFIX else name
+      val metadata = parseNovel(
+        source, File(stage, BookFiles.CONTENT), filename,
+        original?.encoding ?: options.value.text(PreferenceKeys.ENCODING),
+        original?.pattern ?: options.value.text(PreferenceKeys.PATTERN)
+      )
+      val book = original?.copy(count = metadata.chapters) ?: Book(
+        id, filename, metadata.title, metadata.author, metadata.encoding, metadata.chapters, options.value.text(PreferenceKeys.PATTERN)
+      )
       currentCoroutineContext().ensureActive()
       withContext(NonCancellable) {
         val dest = directory(id)
@@ -325,12 +341,12 @@ class Repository(val app: Application) {
 
   fun reindex(book: Book, encoding: String, pattern: String) = launchTask(strings.getString(R.string.indexing)) {
     val dir = directory(book.id)
-    val stage = File(dir, "new")
-    val content = File(dir, "content")
-    val old = File(dir, "old")
+    val stage = File(dir, BookFiles.NEW_CONTENT)
+    val content = File(dir, BookFiles.CONTENT)
+    val old = File(dir, BookFiles.PREVIOUS_CONTENT)
     stage.deleteRecursively()
     try {
-      val meta = parseNovel(File(dir, "source"), stage, book.name, encoding, pattern)
+      val meta = parseNovel(File(dir, BookFiles.SOURCE), stage, book.name, encoding, pattern)
       currentCoroutineContext().ensureActive()
       withContext(NonCancellable) {
         old.deleteRecursively()
@@ -370,7 +386,7 @@ class Repository(val app: Application) {
       notice(strings.getString(R.string.task_busy))
       return
     }
-    val revision = next.text("texture")
+    val revision = next.text(PreferenceKeys.TEXTURE)
     if (revision.isNotEmpty() && revision == previousRevision) {
       if (!previousTexture.renameTo(texture)) {
         notice(strings.getString(R.string.operation_failed))
@@ -383,11 +399,11 @@ class Repository(val app: Application) {
 
   fun asset(uri: Uri, target: String, retainTexture: String = "") = launchTask(strings.getString(R.string.loading_asset)) {
     val file = when (target) {
-      "font"    -> font
-      "texture" -> texture
-      else      -> File(directory(target), "cover")
+      PreferenceKeys.FONT    -> font
+      PreferenceKeys.TEXTURE -> texture
+      else                   -> File(directory(target), BookFiles.COVER)
     }
-    val temp = File(file.parentFile, "${file.name}.tmp")
+    val temp = File(file.parentFile, file.name + BookFiles.TEMP_SUFFIX)
     try {
       requireNotNull(app.contentResolver.openInputStream(uri)).use { input ->
         temp.outputStream().use { input.copyTo(it) }
@@ -411,7 +427,7 @@ class Repository(val app: Application) {
       if (file == font || file == texture) {
         withContext(Dispatchers.Main) {
           val next = options.value.change(target, System.currentTimeMillis())
-          configure(if (file == texture) next.change("readingNight", false) else next)
+          configure(if (file == texture) next.change(PreferenceKeys.READING_NIGHT, false) else next)
         }
       } else {
         db.cover(target, System.currentTimeMillis())

@@ -4,14 +4,15 @@ KTV（Kotlin Traditional View）通过一个 `ActivityLayout` 管理多个虚拟
 
 ## 页面
 
-`VirtualActivity` 没有泛型。实现 `onCreateView(inflater, parent)` 并返回尚未挂载的 View，就能创建一个普通页面。容器负责挂载视图、分发生命周期事件和处理返回。页面可以在 `onInitialize()` 中初始化视图。
+`VirtualActivity` 管理页面生命周期。容器在调用 `onCreate()` 前提供宿主 Context，此时可以创建 Kotlin 视图并调用一次 `setContentView()`。页面挂载后，容器先调用 `onInitialize()`，再恢复该页面的控件状态。
 
-Reader 的 [`BaseActivity<VM, Binding>`](../app/src/main/java/com/roy/android/reader/base/BaseActivity.kt) 在应用层接入 MVVM 和 DataBinding。业务页面声明 `layoutId` 和 `modelClass`，在 `onPageCreated()` 中使用 `binding` 和 `viewModel`，在 `onPageDestroyed()` 中释放页面资源。新页面还需要在 [LauncherActivity](../app/src/main/java/com/roy/android/reader/modules/main/LauncherActivity.kt) 的 `pages` 中登记构造方法。
+Reader 的 [BaseActivity](../app/src/main/java/com/roy/android/reader/base/BaseActivity.kt) 使用 `BaseActivity<IV, P>` 接入 MVP。业务页实现继承 `IBaseView` 的视图接口，通过 `createPresenter()` 提供对应的 Presenter。需要控件的初始化放在 `onViewCreated()`，清理放在 `onViewDestroyed()`。
 
 ## 导航与重建
 
-- 宿主使用 `ViewModelProvider` 获取 `VirtualActivityStack`，先恢复已登记的页面，再调用 `ActivityLayout.bind()`。系统返回交给 `ActivityLayout.onBackPressed()`，返回 `false` 时由宿主处理。
-- 页面通过 `navigator.push()`、`replace()` 和 `pop()` 操作页面栈。目标页在恢复到 `RESUMED` 后通过 `onPageResult()` 接收一次结果。需要跨进程重建的参数与结果使用小型 Bundle。
-- 每个栈项独立持有 ViewModelStore。配置变化时重新创建页面对象和视图，出栈后清理对应的 Store。涉及视图的协程和观察者应绑定 `viewLifecycleOwner`。
+- 调用 `presentActivity(SettingsActivity())` 直接打开页面，调用 `replaceActivity(ReadingActivity(bookId))` 替换当前页。用 `finish(result)` 返回，上一页恢复到 `RESUMED` 后通过 `onPageResult()` 接收一次结果。
+- 每个栈项独立持有 Presenter。页面进入 `STARTED` 时连接视图，停止时清空 `iv`，并取消 `observe` 启动的订阅。栈项出栈且转场结束时，容器关闭 Presenter，取消其余工作。在页面内访问控件的协程使用 `viewLifecycleOwner`。
+- 旋转屏幕或切换主题时，新宿主通过会话标识接管页面栈，重新创建页面和视图。进程重建时，系统 Bundle 只保存稳定的页面标识、参数、结果和显式保存的小型状态。新增页面需在 [ReaderRoutes](../app/src/main/java/com/roy/android/reader/modules/main/ReaderRoutes.kt) 中登记标识、参数检查和恢复方式。
+- 系统返回交给 `ActivityLayout.onBackPressed()`，返回 `false` 时由宿主处理。
 - 两页转场期间最多处于 `STARTED`，转场完成后只有栈顶页面可以进入 `RESUMED`。被覆盖的页面停在 `CREATED`。
 - 设置相同的 `transitionName` 并传入 `sharedKey` 可共享文字、图片或组合封面。目标内容异步加载时可调用 `postponeEnterTransition()`，加载完成后调用 `startPostponedEnterTransition()`。超时或匹配失败时回退到普通转场。

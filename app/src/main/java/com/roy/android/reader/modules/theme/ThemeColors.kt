@@ -2,12 +2,13 @@ package com.roy.android.reader.modules.theme
 
 import android.graphics.Color
 import com.roy.android.reader.database.Options
+import com.roy.android.reader.database.PreferenceKeys
 import kotlin.math.pow
 
 // Older backups can still have an independent accent. It no longer determines any color.
-internal fun Options.withThemeColor(color: Int) = copy(values = values - "accent" + ("primary" to color.toString()))
+internal fun Options.withThemeColor(color: Int) = copy(values = values - PreferenceKeys.LEGACY_ACCENT + (PreferenceKeys.PRIMARY to color.toString()))
 
-internal fun Options.withDefaultTheme() = copy(values = values - setOf("primary", "accent", "night"))
+internal fun Options.withDefaultTheme() = copy(values = values - setOf(PreferenceKeys.PRIMARY, PreferenceKeys.LEGACY_ACCENT, PreferenceKeys.THEME_MODE))
 
 internal object ThemeColors {
   private const val MIN_CONTRAST = 4.5

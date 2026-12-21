@@ -23,6 +23,19 @@ constexpr size_t kHeaderLimit = 16384;
 constexpr size_t kReadBudget = 256 * 1024;
 constexpr auto kIdleTimeout = std::chrono::seconds(15);
 
+constexpr std::string_view kOk = "200 OK";
+constexpr std::string_view kBadRequest = "400 Bad Request";
+constexpr std::string_view kForbidden = "403 Forbidden";
+constexpr std::string_view kUnprocessableContent = "422 Unprocessable Content";
+constexpr std::string_view kHeadersTooLarge = "431 Request Header Fields Too Large";
+constexpr std::string_view kInternalError = "500 Internal Server Error";
+constexpr std::string_view kUnavailable = "503 Service Unavailable";
+constexpr std::string_view kInsufficientStorage = "507 Insufficient Storage";
+
+constexpr std::string_view kPlainText = "text/plain";
+constexpr std::string_view kHtml = "text/html";
+constexpr std::string_view kJson = "application/json";
+
 enum class phase {
   kHeader,
   kReceiving,
@@ -65,7 +78,7 @@ struct transfer_server::connection {
     close(fd_);
   }
 
-  void reply(std::string_view status, std::string_view body, std::string_view type = "text/plain") {
+  void reply(std::string_view status, std::string_view body, std::string_view type = kPlainText) {
     buffer_ = "HTTP/1.1 ";
     buffer_.append(status).append("\r\nContent-Type: ").append(type).append("; charset=utf-8\r\nContent-Length: ");
     buffer_.append(std::to_string(body.size())).append("\r\nCache-Control: no-store\r\nConnection: close\r\nX-Frame-Options: DENY\r\n\r\n").append(body);
@@ -136,9 +149,9 @@ void transfer_server::complete(int64_t id, int result) {
       return;
     }
     if (0 > result) {
-      it->second->reply("422 Unprocessable Content", strings_[kFailed]);
+      it->second->reply(kUnprocessableContent, strings_[kFailed]);
     } else {
-      it->second->reply("200 OK", strings_[0 == result ? kDuplicate : kImported]);
+      it->second->reply(kOk, strings_[0 == result ? kDuplicate : kImported]);
     }
   });
 }
@@ -200,7 +213,7 @@ void transfer_server::read_client(connection& client) {
       continue;
     }
     if (std::string::npos == end || kHeaderLimit < end + 4) {
-      client.reply("431 Request Header Fields Too Large", strings_[kInvalid]);
+      client.reply(kHeadersTooLarge, strings_[kInvalid]);
       return;
     }
     const std::string data = std::move(client.buffer_);
@@ -215,40 +228,40 @@ void transfer_server::read_client(connection& client) {
 void transfer_server::handle_header(connection& client, std::string_view header) {
   const auto request = http_request::parse(header, host_);
   if (!request) {
-    client.reply("400 Bad Request", strings_[kInvalid]);
+    client.reply(kBadRequest, strings_[kInvalid]);
     return;
   }
   if (route::kHome == request->route_) {
-    client.reply("200 OK", strings_[kPage], "text/html");
+    client.reply(kOk, strings_[kPage], kHtml);
     return;
   }
   if (route::kPair == request->route_) {
     const auto body = callbacks_->pair_();
     if (body.empty()) {
-      client.reply("503 Service Unavailable", strings_[kFailed]);
+      client.reply(kUnavailable, strings_[kFailed]);
     } else {
-      client.reply("200 OK", body, "application/json");
+      client.reply(kOk, body, kJson);
     }
     return;
   }
   const int status = callbacks_->status_(request->session_);
   if (route::kStatus == request->route_) {
-    client.reply("200 OK", std::to_string(status));
+    client.reply(kOk, std::to_string(status));
     return;
   }
   if (2 != status) {
-    client.reply("403 Forbidden", strings_[kDenied]);
+    client.reply(kForbidden, strings_[kDenied]);
     return;
   }
   struct statvfs space{};
   if (0 != statvfs(directory_.c_str(), &space) || 4 * request->length_ > static_cast<uint64_t>(space.f_bavail) * space.f_frsize) {
-    client.reply("507 Insufficient Storage", strings_[kInvalid]);
+    client.reply(kInsufficientStorage, strings_[kInvalid]);
     return;
   }
   std::string path = directory_ + "/upload-XXXXXX";
   client.file_ = mkstemp(path.data());
   if (0 > client.file_ || 0 != unlink(path.c_str())) {
-    client.reply("500 Internal Server Error", strings_[kFailed]);
+    client.reply(kInternalError, strings_[kFailed]);
     return;
   }
   fcntl(client.file_, F_SETFD, FD_CLOEXEC);
@@ -260,7 +273,7 @@ void transfer_server::handle_header(connection& client, std::string_view header)
 
 void transfer_server::receive_body(connection& client, std::string_view data) {
   if (data.size() > client.remaining_) {
-    client.reply("400 Bad Request", strings_[kInvalid]);
+    client.reply(kBadRequest, strings_[kInvalid]);
     return;
   }
   for (; !data.empty();) {
@@ -269,7 +282,7 @@ void transfer_server::receive_body(connection& client, std::string_view data) {
       continue;
     }
     if (0 >= written) {
-      client.reply("507 Insufficient Storage", strings_[kFailed]);
+      client.reply(kInsufficientStorage, strings_[kFailed]);
       return;
     }
     const auto bytes = static_cast<size_t>(written);
@@ -278,12 +291,12 @@ void transfer_server::receive_body(connection& client, std::string_view data) {
   }
   if (0 == client.remaining_) {
     if (2 != callbacks_->status_(client.session_)) {
-      client.reply("403 Forbidden", strings_[kDenied]);
+      client.reply(kForbidden, strings_[kDenied]);
       return;
     }
     client.phase_ = phase::kImporting;
     if (!client.channel_->update(0) || 0 != lseek(client.file_, 0, SEEK_SET) || !callbacks_->save_(client.id_, client.file_, client.name_)) {
-      client.reply("500 Internal Server Error", strings_[kFailed]);
+      client.reply(kInternalError, strings_[kFailed]);
     }
     close(client.file_);
     client.file_ = -1;

@@ -17,6 +17,42 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+internal const val TRANSFER_URL_PREFIX = "http://"
+private const val UPLOAD_PAGE = "upload.html"
+private val uploadPlaceholder = Regex("""\{\{([a-z]+)\}\}""")
+
+private object UploadKeys {
+  const val LANGUAGE = "lang"
+  const val APP = "app"
+  const val TITLE = "title"
+  const val HELP = "help"
+  const val SCAN = "scan"
+  const val REFRESH = "refresh"
+  const val EXPIRED = "expired"
+  const val CHOOSE = "choose"
+  const val SEND = "send"
+  const val NOTICE = "notice"
+  const val SENDING = "sending"
+  const val FAILED = "failed"
+  const val CONNECTED = "connected"
+}
+
+private val uploadLabels = mapOf(
+  UploadKeys.LANGUAGE to R.string.web_language,
+  UploadKeys.APP to R.string.app_name,
+  UploadKeys.TITLE to R.string.wifi_title,
+  UploadKeys.HELP to R.string.web_help,
+  UploadKeys.SCAN to R.string.web_scan,
+  UploadKeys.REFRESH to R.string.web_refresh,
+  UploadKeys.EXPIRED to R.string.web_expired,
+  UploadKeys.CHOOSE to R.string.web_choose,
+  UploadKeys.SEND to R.string.web_send,
+  UploadKeys.NOTICE to R.string.web_notice,
+  UploadKeys.SENDING to R.string.web_sending,
+  UploadKeys.FAILED to R.string.web_failed,
+  UploadKeys.CONNECTED to R.string.wifi_connected
+)
+
 class Transfer(private val repo: Repository) {
   val status = MutableStateFlow("")
   private val pairing = Pairing()
@@ -53,7 +89,7 @@ class Transfer(private val repo: Repository) {
             }
             try {
               currentCoroutineContext().ensureActive()
-              status.value = "http://$address:${listener.port}/"
+              status.value = "${TRANSFER_URL_PREFIX}$address:${listener.port}/"
               check(listener.run())
             } finally {
               watch.cancel()
@@ -83,24 +119,9 @@ class Transfer(private val repo: Repository) {
   }
 
   private fun resources(): Array<ByteArray> {
-    val template = app.assets.open("upload.html").bufferedReader().use { it.readText() }
-    val labels = mapOf(
-      "lang" to R.string.web_language,
-      "app" to R.string.app_name,
-      "title" to R.string.wifi_title,
-      "help" to R.string.web_help,
-      "scan" to R.string.web_scan,
-      "refresh" to R.string.web_refresh,
-      "expired" to R.string.web_expired,
-      "choose" to R.string.web_choose,
-      "send" to R.string.web_send,
-      "notice" to R.string.web_notice,
-      "sending" to R.string.web_sending,
-      "failed" to R.string.web_failed,
-      "connected" to R.string.wifi_connected
-    )
-    val html = Regex("""\{\{([a-z]+)\}\}""").replace(template) {
-      TextUtils.htmlEncode(repo.strings.getString(labels.getValue(it.groupValues[1])))
+    val template = app.assets.open(UPLOAD_PAGE).bufferedReader().use { it.readText() }
+    val html = uploadPlaceholder.replace(template) {
+      TextUtils.htmlEncode(repo.strings.getString(uploadLabels.getValue(it.groupValues[1])))
     }
     return arrayOf(html, repo.strings.getString(R.string.web_invalid), repo.strings.getString(R.string.web_denied),
       repo.strings.getString(R.string.imported), repo.strings.getString(R.string.web_duplicate), repo.strings.getString(R.string.web_failed))
@@ -117,7 +138,7 @@ class Transfer(private val repo: Repository) {
         return false
       }
       return try {
-        val name = URLDecoder.decode(filename, "UTF-8").substringAfterLast('/').substringAfterLast('\\')
+        val name = URLDecoder.decode(filename, Charsets.UTF_8.name()).substringAfterLast('/').substringAfterLast('\\')
         require(name.isNotBlank() && name.none { it.isISOControl() })
         val file = ParcelFileDescriptor.fromFd(fd)
         scope.launch {

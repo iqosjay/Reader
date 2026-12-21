@@ -1,10 +1,12 @@
 package com.roy.android.reader.modules.library
 
+import androidx.core.os.bundleOf
 import com.roy.android.reader.R
+import com.roy.android.reader.base.PageArgs
 
-class GroupBooksActivity : CollectionActivity<GroupBooksViewModel>() {
-  override val modelClass = GroupBooksViewModel::class.java
+class GroupBooksActivity(group: String) : CollectionActivity<GroupBooksPresenter>(bundleOf(PageArgs.GROUP to group)) {
+  override fun createPresenter() = GroupBooksPresenter()
   override val heading = R.string.ungrouped
   override val emptyState = EmptyState(R.string.empty_group_books)
-  override val pageTitle get() = args.getString("group").orEmpty().ifBlank { super.pageTitle }
+  override val pageTitle get() = args.getString(PageArgs.GROUP).orEmpty().ifBlank { super.pageTitle }
 }

@@ -23,6 +23,10 @@ class Palette(val primary: Int, val accent: Int, val dark: Boolean, val eink: Bo
   val tint = ColorUtils.blendARGB(background, brand, .10f)
 
   companion object {
+    private const val PALETTE_FILE = "material.json"
+    const val SHADE_700 = "700"
+    val shades = listOf("50", "100", "200", "300", "400", "500", "600", SHADE_700, "800", "900", "a100", "a200", "a400", "a700")
+
     @Volatile private var cachedColors: List<Map<String, Int>>? = null
     val families = listOf("red", "pink", "purple", "deep-purple", "indigo", "blue", "light-blue", "cyan", "teal", "green",
       "light-green", "lime", "yellow", "amber", "orange", "deep-orange", "brown", "grey", "blue-grey")
@@ -33,7 +37,7 @@ class Palette(val primary: Int, val accent: Int, val dark: Boolean, val eink: Bo
     }
 
     private fun loadColors(context: Context): List<Map<String, Int>> {
-      val data = context.assets.open("material.json").bufferedReader().use { JSONObject(it.readText()) }
+      val data = context.assets.open(PALETTE_FILE).bufferedReader().use { JSONObject(it.readText()) }
       return families.map { family ->
         val colors = data.getJSONObject(family)
         colors.keys().asSequence().associateWith { Color.parseColor(colors.getString(it)) }

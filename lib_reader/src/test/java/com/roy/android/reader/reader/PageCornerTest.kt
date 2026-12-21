@@ -9,10 +9,13 @@ import org.junit.Test
 class PageCornerTest {
   private val width = 400f
   private val height = 640f
-  private val density = 2f
+  // Feed pixels directly so these geometry tests stay independent of Android resources.
+  private val cornerTargetSize = 96f
+  private val minimumGrip = 48f
+  private val flingThreshold = 1000f
 
   private fun hit(x: Float, y: Float, mode: Mode = Mode.CURL, eink: Boolean = false) =
-    PageCorner.hit(x, y, width, height, density, mode, eink)
+    PageCorner.hit(x, y, width, height, cornerTargetSize, mode, eink)
 
   private fun near(expected: Float, actual: Float) = assertEquals(expected, actual, .001f)
 
@@ -57,7 +60,7 @@ class PageCornerTest {
   }
 
   @Test
-  fun allAnimatedPageModesHitFourInclusive48DpSquares() {
+  fun allAnimatedPageModesIncludeEachCornerBoundary() {
     for (mode in listOf(Mode.CURL, Mode.COVER, Mode.SLIDE, Mode.ARC)) {
       assertEquals(PageCorner.TOP_LEFT, hit(96f, 96f, mode))
       assertEquals(PageCorner.TOP_RIGHT, hit(304f, 96f, mode))
@@ -68,7 +71,7 @@ class PageCornerTest {
     assertEquals(PageCorner.BOTTOM_RIGHT, hit(width, height))
     assertNull(hit(97f, 0f))
     assertNull(hit(width, 543f))
-    assertNull(PageCorner.hit(49f, 0f, width, height, 1f, Mode.CURL, false))
+    assertNull(PageCorner.hit(49f, 0f, width, height, 48f, Mode.CURL, false))
   }
 
   @Test
@@ -83,8 +86,8 @@ class PageCornerTest {
     assertNull(hit(0f, 0f, Mode.SCROLL))
     assertNull(hit(0f, 0f, Mode.INSTANT))
     assertNull(hit(0f, 0f, eink = true))
-    assertNull(PageCorner.hit(0f, 0f, 0f, height, density, Mode.CURL, false))
-    assertNull(PageCorner.hit(0f, 0f, width, 0f, density, Mode.CURL, false))
+    assertNull(PageCorner.hit(0f, 0f, 0f, height, cornerTargetSize, Mode.CURL, false))
+    assertNull(PageCorner.hit(0f, 0f, width, 0f, cornerTargetSize, Mode.CURL, false))
   }
 
   @Test
@@ -109,14 +112,14 @@ class PageCornerTest {
   fun distanceThresholdYieldsToAnInwardFlingOrAReversal() {
     for (corner in PageCorner.entries) {
       val fling = if (corner.right) -1000f else 1000f
-      assertFalse(corner.commits(0f, width, fling, density))
-      assertFalse(corner.commits(95f, width, 0f, density))
-      assertTrue(corner.commits(96f, width, 0f, density))
-      assertFalse(corner.commits(1f, width, .999f * fling, density))
-      assertTrue(corner.commits(1f, width, fling, density))
-      assertTrue(corner.commits(width, width, -.999f * fling, density))
-      assertFalse(corner.commits(width, width, -fling, density))
-      assertTrue(corner.commits(1f, width, fling / 2, 1f))
+      assertFalse(corner.commits(0f, width, fling, flingThreshold))
+      assertFalse(corner.commits(95f, width, 0f, flingThreshold))
+      assertTrue(corner.commits(96f, width, 0f, flingThreshold))
+      assertFalse(corner.commits(1f, width, .999f * fling, flingThreshold))
+      assertTrue(corner.commits(1f, width, fling, flingThreshold))
+      assertTrue(corner.commits(width, width, -.999f * fling, flingThreshold))
+      assertFalse(corner.commits(width, width, -fling, flingThreshold))
+      assertTrue(corner.commits(1f, width, fling / 2, 500f))
     }
   }
 
@@ -138,7 +141,7 @@ class PageCornerTest {
       val x = if (corner.right) 280f else 120f
       val y = if (corner.bottom) 480f else 160f
       CornerFold(corner, width, height).run {
-        follow(grip, x, y, density)
+        follow(grip, x, y, minimumGrip)
         near(x, tipX)
         near(y, tipY)
         near(if (corner.right) 218.33333f else 181.66667f, creaseX)
@@ -154,7 +157,7 @@ class PageCornerTest {
     val corner = PageCorner.forTurn(true, 320f, height)
     CornerFold(corner, width, height, straight = true).run {
       for (y in listOf(80f, 320f, 600f)) {
-        follow(320f, 200f, y, density)
+        follow(320f, 200f, y, minimumGrip)
         near(200f, reach)
         near(0f, lift)
         near(300f, startX)
@@ -173,14 +176,14 @@ class PageCornerTest {
   @Test
   fun curvedTurnKeepsFollowingTheFingerIntoTheMiddleThird() {
     CornerFold(PageCorner.TOP_RIGHT, width, height).run {
-      follow(320f, 200f, 240f, density)
+      follow(320f, 200f, 240f, minimumGrip)
       near(200f, reach)
       near(240f, lift)
       near(131f, creaseX)
       near(30f, creaseY)
       assertFalse(crossesPage)
       assertReflection()
-      follow(320f, 200f, 0f, density)
+      follow(320f, 200f, 0f, minimumGrip)
       near(275f, creaseX)
       near(0f, creaseY)
       assertTrue(crossesPage)
@@ -191,7 +194,7 @@ class PageCornerTest {
   @Test
   fun steepPullLimitsTheBendAtTheSpineWithoutChangingItsAngle() {
     CornerFold(PageCorner.TOP_LEFT, width, height).run {
-      follow(0f, 100f, 500f, density)
+      follow(0f, 100f, 500f, minimumGrip)
       near(20.51282f, reach)
       near(5f * reach, lift)
       near(width, 1.5f * startX)
@@ -204,21 +207,21 @@ class PageCornerTest {
   @Test
   fun reversingAcrossTheGripFlattensThePageAndAllowsAnotherPull() {
     CornerFold(PageCorner.TOP_RIGHT, width, height).run {
-      follow(380f, 260f, 80f, density)
+      follow(380f, 260f, 80f, minimumGrip)
       near(140f, reach)
       near(80f, lift)
-      // Half of the 24dp grip distance absorbs half of the original finger offset.
-      follow(380f, 356f, 80f, density)
+      // Half of the minimum grip distance absorbs half of the original finger offset.
+      follow(380f, 356f, 80f, minimumGrip)
       near(34f, reach)
       near(40f, lift)
       for (x in listOf(380f, 396f)) {
-        follow(380f, x, 80f, density)
+        follow(380f, x, 80f, minimumGrip)
         near(0f, distance)
         near(originX, creaseX)
         near(originY, creaseY)
         assertReflection()
       }
-      follow(380f, 260f, 80f, density)
+      follow(380f, 260f, 80f, minimumGrip)
       near(260f, tipX)
       near(80f, tipY)
       assertReflection()
@@ -307,7 +310,7 @@ class PageCornerTest {
         assertTrue(crossesPage)
         pull(80f, 5f)
         assertTrue(crossesPage)
-        assertFalse(corner.commits(distance, width, 0f, density))
+        assertFalse(corner.commits(distance, width, 0f, flingThreshold))
         assertReflection()
         pull(0f, 0f)
         near(0f, distance)
@@ -345,9 +348,9 @@ class PageCornerTest {
           near(x, reflectX(2f * leaf - x, 300f))
           near(300f, reflectY(2f * leaf - x, 300f))
         }
-        follow(outer, 2f * leaf - outer, originY, density)
+        follow(outer, 2f * leaf - outer, originY, minimumGrip)
         near(2f * leaf, reach)
-        follow(outer, outer, originY, density)
+        follow(outer, outer, originY, minimumGrip)
         near(0f, reach)
       }
     }

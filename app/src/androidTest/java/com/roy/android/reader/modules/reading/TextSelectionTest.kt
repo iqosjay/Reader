@@ -9,6 +9,8 @@ import android.widget.FrameLayout
 import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.roy.android.reader.common.util.Dimensions.dpf
+import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.modules.main.LauncherActivity
 import com.roy.android.reader.parser.Chapter
@@ -19,7 +21,6 @@ import com.roy.android.reader.reader.ReaderView
 import com.roy.android.reader.reader.ReadingStyle
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -60,12 +61,11 @@ class TextSelectionTest {
     // A real window is required for long presses. Keep the test book out of the library.
     ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
       scenario.onActivity { host ->
-        val dp = host.resources.displayMetrics.density
         reader = ReaderView(host).apply {
           this.onLocation = { ready.countDown() }
           setClickAction { ++menuClicks }
         }
-        host.addContentView(reader, FrameLayout.LayoutParams((320 * dp).roundToInt(), (480 * dp).roundToInt()))
+        host.addContentView(reader, FrameLayout.LayoutParams(320.dpi, 480.dpi))
         reader.bind(host.lifecycleScope, novel, Position(), style)
       }
       try {
@@ -80,8 +80,8 @@ class TextSelectionTest {
           scenario.onActivity { host ->
             val metrics = host.resources.displayMetrics
             val em = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, style.size.toFloat(), metrics)
-            x = style.left * metrics.density + em * .5f
-            y = style.top * metrics.density + em * .6f
+            x = style.left.dpf + em * .5f
+            y = style.top.dpf + em * .6f
             reader.onTextSelectionChanged = { selection, first, last ->
               actionsVisible = null != first && null != last
               if (null != last) {

@@ -1,6 +1,7 @@
 package com.roy.android.reader.modules.reading
 
 import com.roy.android.reader.database.Options
+import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.reader.AutoMode
 
 enum class ReadingPanel {
@@ -29,12 +30,15 @@ data class ReadingControls(
   }
 }
 
-internal fun Options.autoMode() = if (AutoMode.SCROLL.name == text("autoMode")) AutoMode.SCROLL else AutoMode.COVER
+internal fun Options.autoMode() = if (AutoMode.SCROLL.name == text(PreferenceKeys.AUTO_MODE)) AutoMode.SCROLL else AutoMode.COVER
 
-internal fun Options.withPaper(index: Int) = change("paper", index)
-  .change("readingNight", false).change("customPaper", "").change("customInk", "").change("texture", "")
+internal fun Options.withPaper(index: Int) = change(PreferenceKeys.PAPER, index)
+  .change(PreferenceKeys.READING_NIGHT, false)
+  .change(PreferenceKeys.CUSTOM_PAPER, "")
+  .change(PreferenceKeys.CUSTOM_INK, "")
+  .change(PreferenceKeys.TEXTURE, "")
 
 internal fun Options.restoreTheme(previous: Options): Options {
-  val keys = setOf("readingNight", "paper", "customPaper", "customInk", "texture")
+  val keys = setOf(PreferenceKeys.READING_NIGHT, PreferenceKeys.PAPER, PreferenceKeys.CUSTOM_PAPER, PreferenceKeys.CUSTOM_INK, PreferenceKeys.TEXTURE)
   return Options(values - keys + previous.values.filterKeys { it in keys })
 }

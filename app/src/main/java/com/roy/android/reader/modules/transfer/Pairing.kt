@@ -8,6 +8,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONObject
 
 internal class Pairing(private val clock: () -> Long = SystemClock::elapsedRealtime) {
+  companion object {
+    private const val HEX_DIGITS = "0123456789abcdef"
+    private const val CODE_PREFIX = "reader://transfer/"
+
+    // These fields are consumed by the browser in upload.html.
+    const val KEY_TOKEN = "token"
+    const val KEY_SIZE = "size"
+    const val KEY_PIXELS = "pixels"
+  }
+
   private data class Ticket(val code: String, val expires: Long)
   private val random = SecureRandom()
   private val tickets = linkedMapOf<String, Ticket>()
@@ -17,12 +27,11 @@ internal class Pairing(private val clock: () -> Long = SystemClock::elapsedRealt
   private fun nonce(): String {
     val bytes = ByteArray(32)
     random.nextBytes(bytes)
-    val alphabet = "0123456789abcdef"
     return buildString(64) {
       for (byte in bytes) {
         val value = byte.toInt() and 255
-        append(alphabet[value ushr 4])
-        append(alphabet[value and 15])
+        append(HEX_DIGITS[value ushr 4])
+        append(HEX_DIGITS[value and 15])
       }
     }
   }
@@ -36,7 +45,7 @@ internal class Pairing(private val clock: () -> Long = SystemClock::elapsedRealt
     }
     // A photographed QR can confirm a pending tab but cannot be used as an upload credential.
     val token = nonce()
-    val code = "reader://transfer/${nonce()}"
+    val code = CODE_PREFIX + nonce()
     tickets[token] = Ticket(code, now + 120000L)
     return token to code
   }
@@ -51,7 +60,11 @@ internal class Pairing(private val clock: () -> Long = SystemClock::elapsedRealt
         }
       }
     }
-    return JSONObject().put("token", token).put("size", matrix.width).put("pixels", pixels).toString().toByteArray()
+    return JSONObject()
+      .put(KEY_TOKEN, token)
+      .put(KEY_SIZE, matrix.width)
+      .put(KEY_PIXELS, pixels)
+      .toString().toByteArray()
   }
 
   @Synchronized
@@ -67,7 +80,7 @@ internal class Pairing(private val clock: () -> Long = SystemClock::elapsedRealt
   @Synchronized
   fun status(token: String): Int = when {
     token == authorized                        -> 2
-    clock() < (tickets[token]?.expires ?: 0L) -> 1
+    clock() < (tickets[token]?.expires ?: 0L)  -> 1
     else                                       -> 0
   }
 

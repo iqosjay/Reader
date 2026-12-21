@@ -5,19 +5,22 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
-import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.TooltipCompat
 import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
 import com.roy.android.reader.common.BaseListAdapter
+import com.roy.android.reader.common.util.Dimensions.dpf
+import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
-import com.roy.android.reader.databinding.ItemThemeSwatchBinding
 import com.roy.android.reader.theme.Palette
-import kotlin.math.roundToInt
+
+private const val CUSTOM_COLOR_KEY = "custom"
 
 internal enum class ReadingColor(@get:StringRes val label: Int, @get:StringRes val prompt: Int, val swatches: List<Int>) {
   // A horizontal GridLayoutManager fills each column top to bottom, starting with the custom entry.
@@ -39,7 +42,26 @@ internal class ReadingColorAdapter(
   private val kind: ReadingColor,
   private val choose: (ReadingColor, Int?) -> Unit
 ) : BaseListAdapter<Int?, ReadingColorAdapter.Holder>() {
-  class Holder(val views: ItemThemeSwatchBinding) : RecyclerView.ViewHolder(views.root)
+  class Holder(parent: ViewGroup) : RecyclerView.ViewHolder(FrameLayout(parent.context)) {
+    val swatch = ImageView(parent.context)
+
+    init {
+      val inset = 4.dpi
+      val side = 32.dpi
+      swatch.let {
+        it.id = R.id.swatch_circle
+        it.isDuplicateParentStateEnabled = true
+        it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        it.setPadding(inset, inset, inset, inset)
+      }
+      (itemView as FrameLayout).let {
+        it.layoutParams = RecyclerView.LayoutParams(48.dpi, ViewGroup.LayoutParams.MATCH_PARENT)
+        it.isClickable = true
+        it.isFocusable = true
+        it.addView(swatch, FrameLayout.LayoutParams(side, side, Gravity.CENTER))
+      }
+    }
+  }
 
   private val presets = kind.swatches.map { it or Color.BLACK }
   private var selected: Int? = null
@@ -50,7 +72,7 @@ internal class ReadingColorAdapter(
     updateItems(listOf<Int?>(null) + presets)
   }
 
-  override fun key(data: Int?) = data?.toString() ?: "custom"
+  override fun key(data: Int?) = data?.toString() ?: CUSTOM_COLOR_KEY
 
   fun render(value: Int?, background: Int, border: Int) {
     if (selected == value && paper == background && accent == border) {
@@ -62,25 +84,10 @@ internal class ReadingColorAdapter(
     notifyItemRangeChanged(0, itemCount)
   }
 
-  override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-    val views = ItemThemeSwatchBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-    val density = parent.resources.displayMetrics.density
-    val side = (32 * density).roundToInt()
-    val inset = (4 * density).roundToInt()
-    views.root.let {
-      it.minimumHeight = 0
-      it.layoutParams = RecyclerView.LayoutParams((48 * density).roundToInt(), ViewGroup.LayoutParams.MATCH_PARENT)
-    }
-    views.swatchCircle.let {
-      it.layoutParams = FrameLayout.LayoutParams(side, side, Gravity.CENTER)
-      it.setPadding(inset, inset, inset, inset)
-    }
-    return Holder(views)
-  }
+  override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Holder(parent)
 
   override fun onBindViewHolder(holder: Holder, position: Int) {
     val context = holder.itemView.context
-    val density = context.resources.displayMetrics.density
     val preset = item(position)
     val value = preset ?: selected?.takeUnless { it in presets }
     val checked = null != value && selected == value
@@ -96,19 +103,19 @@ internal class ReadingColorAdapter(
       if (ReadingColor.INK == kind) {
         this.shape = GradientDrawable.OVAL
       } else {
-        this.cornerRadius = 4 * density
+        this.cornerRadius = 4.dpf
       }
       setColor(fill)
-      val stroke = if (checked) 2 * density else density
+      val stroke = if (checked) 2.dpi else 1.dpi
       val border = if (checked) accent else ColorUtils.setAlphaComponent(ink, if (null == preset) 88 else 32)
-      setStroke(stroke.roundToInt().coerceAtLeast(1), border)
+      setStroke(stroke.coerceAtLeast(1), border)
     }
-    holder.views.swatchCircle.let {
+    holder.swatch.let {
       it.background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 40)), background, null)
       it.setImageResource(if (null == preset) R.drawable.ic_add else 0)
       it.setColorFilter(ink)
     }
-    holder.views.root.let {
+    holder.itemView.let {
       it.isSelected = checked
       it.contentDescription = label
       TooltipCompat.setTooltipText(it, label)

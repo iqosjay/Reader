@@ -6,15 +6,15 @@ import android.view.MotionEvent
 import android.view.ViewConfiguration
 import androidx.core.view.children
 import androidx.drawerlayout.widget.DrawerLayout
+import com.roy.android.reader.common.util.Dimensions.dpi
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 class CatalogDrawerLayout(context: Context, attrs: AttributeSet?, style: Int) : DrawerLayout(context, attrs, style) {
   constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, androidx.drawerlayout.R.attr.drawerLayoutStyle)
   constructor(context: Context) : this(context, null)
 
   private val panel by lazy { children.filterIsInstance<CatalogPanel>().single() }
-  private val margin = (56 * resources.displayMetrics.density).roundToInt()
+  private val margin = 56.dpi
   private val maxWidth by lazy { panel.layoutParams.width }
   private val slop = ViewConfiguration.get(context).scaledTouchSlop
   private var downX = 0f

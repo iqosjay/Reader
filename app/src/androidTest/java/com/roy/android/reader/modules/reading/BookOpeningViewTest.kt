@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.roy.android.reader.base.PageArgs
 import com.roy.android.reader.modules.main.LauncherActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -78,11 +79,21 @@ class BookOpeningViewTest {
   fun handoffIsBoundToTheBookAndConsumedOnce() {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     instrumentation.runOnMainSync {
-      val page = BookFrames.Page(Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888))
-      val result = Bundle().apply { this.putString("book", "a") }
+      val bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+      val shelf = BookFrames.Shelf(bitmap, bitmap, Rect(0, 0, 8, 8), 8, 8)
+      val key = BookFrames.put("a", shelf)
+      val reader = ReadingActivity("a", returnToCover = true, frameKey = key)
+      assertTrue(reader.args.getBoolean(BookOpening.EXTRA_RETURN_TO_COVER))
+      assertNull(BookFrames.take(reader.args))
+      assertNull(BookFrames.take("b", key))
+      assertSame(shelf, BookFrames.take("a", key))
+      assertNull(BookFrames.take("a", key))
+
+      val page = BookFrames.Page(bitmap)
+      val result = Bundle().apply { this.putString(PageArgs.BOOK, "a") }
       BookFrames.put(result, page)
-      assertNull(BookFrames.take(Bundle(result).apply { this.putString("book", "b") }))
-      assertNull(BookFrames.take(Bundle().apply { this.putString("book", "a") }))
+      assertNull(BookFrames.take(Bundle(result).apply { this.putString(PageArgs.BOOK, "b") }))
+      assertNull(BookFrames.take(Bundle().apply { this.putString(PageArgs.BOOK, "a") }))
       assertSame(page, BookFrames.take(Bundle(result)))
       assertNull(BookFrames.take(result))
     }

@@ -2,80 +2,94 @@ package com.roy.android.reader.modules.library
 
 import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
-import androidx.databinding.ViewDataBinding
 import androidx.lifecycle.lifecycleScope
 import com.roy.android.reader.R
-import com.roy.android.reader.databinding.ActivityLibraryBinding
+import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.modules.detail.BookDetailActivity
 import com.roy.android.reader.util.choose
 
-abstract class BookListActivity<VM : BookListViewModel, Binding : ViewDataBinding> : ListActivity<VM, Binding>() {
+abstract class BookListActivity<P : BookListPresenter>(args: Bundle = Bundle.EMPTY) : ListActivity<P>(args), IBookListView {
   final override val searchHint = R.string.find_books
   private val cancelSelection = object : OnBackPressedCallback(false) {
     override fun handleOnBackPressed() {
-      viewModel.selection.value = emptySet()
+      presenter.setSelection(emptySet())
     }
   }
 
   override fun createAdapter() = BookListAdapter(viewLifecycleOwner.lifecycleScope, ::select)
 
-  override fun onPageCreated(savedInstanceState: Bundle?) {
-    super.onPageCreated(savedInstanceState)
+  override fun onViewCreated(savedInstanceState: Bundle?) {
+    super.onViewCreated(savedInstanceState)
     onBackPressedDispatcher.addCallback(viewLifecycleOwner, cancelSelection)
-    visible {
-      viewModel.selection.collect { ids ->
-        cancelSelection.isEnabled = ids.isNotEmpty()
-        viewModel.title.value = if (ids.isEmpty()) pageTitle else getString(R.string.selection_count, ids.size)
-      }
+    savedInstanceState?.getStringArrayList(STATE_SELECTED)?.let { presenter.setSelection(it.toSet()) }
+  }
+
+  final override fun showSelection(count: Int) {
+    cancelSelection.isEnabled = 0 < count
+    panel.bar.setTitle(if (0 == count) pageTitle else getString(R.string.selection_count, count))
+  }
+
+  override fun onSaveInstanceState(outState: Bundle) {
+    if (presenter.selectedIds.isNotEmpty()) {
+      outState.putStringArrayList(STATE_SELECTED, ArrayList(presenter.selectedIds))
     }
+    super.onSaveInstanceState(outState)
   }
 
   final override suspend fun perform(row: Row, long: Boolean) {
-    val selected = viewModel.selection.value
+    val selected = presenter.selectedIds
     val book = row.book
     when {
-      "batch" == row.key                -> batch(selected.toList())
-      "cancel" == row.key               -> viewModel.selection.value = emptySet()
-      null == book                      -> onShelfAction(row)
-      "hero" == row.key                 -> onShelfAction(row)
-      long || selected.isNotEmpty()     -> {
-        viewModel.toggle(book.id)
+      ShelfRowKeys.BATCH == row.key  -> batch(selected.toList())
+      ShelfRowKeys.CANCEL == row.key -> presenter.setSelection(emptySet())
+      null == book                   -> onShelfAction(row)
+      ShelfRowKeys.HERO == row.key   -> onShelfAction(row)
+      long || selected.isNotEmpty()  -> {
+        presenter.toggle(book.id)
         if (selected.isEmpty()) {
           panel.list.scrollToPosition(0)
         }
       }
-      else                              -> showDetails(book.id)
+      else                           -> showDetails(book.id)
     }
   }
 
   protected open suspend fun onShelfAction(row: Row) {}
 
   private fun showDetails(id: String) {
-    val key = if (repo.options.value.flag("eink")) {
+    val key = if (repo.options.value.flag(PreferenceKeys.E_INK)) {
       null
     } else {
       (adapter as BookListAdapter).visibleCover(panel.list, id)?.transitionName
     }
-    push(BookDetailActivity::class.java, bookArgs(id), sharedKey = key)
+    presentActivity(BookDetailActivity(id), sharedKey = key)
   }
 
   private suspend fun batch(ids: List<String>) {
     if (ids.isEmpty()) {
       return
     }
-    val archive = if (viewModel.archived) R.string.unarchive else R.string.archive
+    val archive = if (presenter.archived) R.string.unarchive else R.string.archive
     val choices = listOf(getString(R.string.change_group), getString(archive), getString(R.string.delete_copy))
     when (host.choose(viewLifecycleOwner, getString(R.string.batch), choices)) {
-      0    -> host.changeGroup(ids, "")
-      1    -> host.archiveBooks(ids, !viewModel.archived)
-      2    -> host.deleteBooks(ids)
+      0    -> host.groupName("")?.let { presenter.changeGroup(ids, it) }
+      1    -> presenter.archiveBooks(ids, !presenter.archived)
+      2    -> if (host.confirmDeletion(ids.size)) {
+        presenter.deleteBooks(ids)
+      }
       else -> return
     }
-    viewModel.selection.value = emptySet()
+    presenter.setSelection(emptySet())
+  }
+
+  private companion object {
+    const val STATE_SELECTED = "selected"
   }
 }
 
-abstract class CollectionActivity<VM : BookListViewModel> : BookListActivity<VM, ActivityLibraryBinding>() {
-  final override val layoutId = R.layout.activity_library
-  final override val panel get() = binding
+abstract class CollectionActivity<P : BookListPresenter>(args: Bundle = Bundle.EMPTY) : BookListActivity<P>(args) {
+  final override fun onCreate() {
+    super.onCreate()
+    setContentView(panel)
+  }
 }

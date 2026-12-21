@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import com.roy.android.reader.common.util.Dimensions.dpf
 import kotlin.math.min
 import kotlin.math.sqrt
 
@@ -17,7 +18,13 @@ internal fun shadowDepth(progress: Float): Float {
   return sqrt(4f * fraction * (1f - fraction))
 }
 
-internal class CornerRenderer(private val density: Float) {
+internal class CornerRenderer {
+  private val glintWidth = 1.dpf
+  private val arcShadowLimit = 60.dpf
+  private val coverShadowBase = 4.dpf
+  private val coverShadowRange = 14.dpf
+  private val foldRadiusBase = 10.dpf
+  private val foldRadiusRange = 28.dpf
   private val exposed = Path()
   private val back = Path()
   private val matrix = Matrix()
@@ -120,12 +127,12 @@ internal class CornerRenderer(private val density: Float) {
     if (0f >= depth) {
       return
     }
-    val span = if (arc) min(width * .13f, 60f * density) * (.6f + .4f * depth) else density * (4f + 14f * depth)
+    val span = if (arc) min(width * .13f, arcShadowLimit) * (.6f + .4f * depth) else coverShadowBase + coverShadowRange * depth
     castEdge(canvas, edge, height, span, depth)
   }
 
   fun shadeSpread(canvas: Canvas, arc: SpreadArc, height: Float) {
-    val span = min(arc.width * .13f, 60f * density) * (.6f + .4f * arc.depth)
+    val span = min(arc.width * .13f, arcShadowLimit) * (.6f + .4f * arc.depth)
     val bend = min(2f * arc.radius, arc.edge - arc.tangent)
     if (0f >= bend) {
       return
@@ -155,7 +162,7 @@ internal class CornerRenderer(private val density: Float) {
     paint.shader = null
     paint.color = Color.WHITE
     paint.alpha = (36f * depth).toInt()
-    canvas.drawRect(-density, 0f, 0f, height, paint)
+    canvas.drawRect(-glintWidth, 0f, 0f, height, paint)
     canvas.scale(span, 1f)
     paint.shader = cast
     paint.alpha = (255f * depth).toInt()
@@ -191,7 +198,7 @@ internal class CornerRenderer(private val density: Float) {
       return
     }
     val depth = shadowDepth(fold.distance / (2f * fold.width))
-    val radius = min((10f + 28f * depth) * density, min(fold.distance * .30f, remaining * .5f))
+    val radius = min(foldRadiusBase + foldRadiusRange * depth, min(fold.distance * .30f, remaining * .5f))
     val dx = fold.normalX * radius
     val dy = fold.normalY * radius
     paths(fold)

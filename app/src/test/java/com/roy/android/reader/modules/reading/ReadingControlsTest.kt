@@ -1,6 +1,7 @@
 package com.roy.android.reader.modules.reading
 
 import com.roy.android.reader.database.Options
+import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.modules.settings.settings
 import com.roy.android.reader.modules.settings.turnMode
 import com.roy.android.reader.reader.AutoMode
@@ -66,39 +67,39 @@ class ReadingControlsTest {
     val defaults = Options()
     val saved = listOf(Mode.CURL, Mode.COVER, Mode.SLIDE, Mode.SCROLL, Mode.INSTANT, Mode.ARC)
     assertEquals(Mode.COVER, defaults.turnMode)
-    assertEquals(saved.indices.toList(), settings.getValue("mode").values.sorted())
+    assertEquals(saved.indices.toList(), settings.getValue(PreferenceKeys.TURN_MODE).values.sorted())
     saved.forEachIndexed { value, mode ->
-      val options = defaults.change("mode", value)
+      val options = defaults.change(PreferenceKeys.TURN_MODE, value)
       assertEquals(mode, options.turnMode)
-      assertEquals(Mode.INSTANT, options.change("eink", true).turnMode)
+      assertEquals(Mode.INSTANT, options.change(PreferenceKeys.E_INK, true).turnMode)
     }
   }
 
   @Test
   fun automaticModeIsIndependentOfManualTurnsAndDefaultsToCover() {
-    val base = Options().change("mode", 3)
+    val base = Options().change(PreferenceKeys.TURN_MODE, 3)
     assertEquals(AutoMode.COVER, base.autoMode())
-    assertEquals(AutoMode.COVER, base.change("autoMode", "unknown").autoMode())
-    assertEquals(AutoMode.SCROLL, base.change("mode", 0).change("autoMode", AutoMode.SCROLL.name).autoMode())
+    assertEquals(AutoMode.COVER, base.change(PreferenceKeys.AUTO_MODE, "unknown").autoMode())
+    assertEquals(AutoMode.SCROLL, base.change(PreferenceKeys.TURN_MODE, 0).change(PreferenceKeys.AUTO_MODE, AutoMode.SCROLL.name).autoMode())
   }
 
   @Test
   fun restoringAThemeKeepsNewTypographyAndRecoversTheImageRevision() {
-    val before = Options().change("texture", 125L).change("customInk", -1234).change("size", 20)
-    val after = before.withPaper(2).change("size", 24)
-    assertEquals("", after.text("texture"))
-    assertEquals("", after.text("customInk"))
-    assertEquals(before.change("size", 24), after.restoreTheme(before))
+    val before = Options().change(PreferenceKeys.TEXTURE, 125L).change(PreferenceKeys.CUSTOM_INK, -1234).change(PreferenceKeys.FONT_SIZE, 20)
+    val after = before.withPaper(2).change(PreferenceKeys.FONT_SIZE, 24)
+    assertEquals("", after.text(PreferenceKeys.TEXTURE))
+    assertEquals("", after.text(PreferenceKeys.CUSTOM_INK))
+    assertEquals(before.change(PreferenceKeys.FONT_SIZE, 24), after.restoreTheme(before))
   }
 
   @Test
   fun spacingPresetsPreserveMarginsAndFontSize() {
-    val start = Options().change("left", 32).change("size", 18)
+    val start = Options().change(PreferenceKeys.LEFT_MARGIN, 32).change(PreferenceKeys.FONT_SIZE, 18)
     val end = SpacingPreset(8, 8, 12).applyTo(start)
-    assertEquals(8, end.number("leading"))
-    assertEquals(8, end.number("paragraph"))
-    assertEquals(12, end.number("letter"))
-    assertEquals(32, end.number("left"))
-    assertEquals(18, end.number("size"))
+    assertEquals(8, end.number(PreferenceKeys.LINE_SPACING))
+    assertEquals(8, end.number(PreferenceKeys.PARAGRAPH_SPACING))
+    assertEquals(12, end.number(PreferenceKeys.LETTER_SPACING))
+    assertEquals(32, end.number(PreferenceKeys.LEFT_MARGIN))
+    assertEquals(18, end.number(PreferenceKeys.FONT_SIZE))
   }
 }

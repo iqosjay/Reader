@@ -1,20 +1,15 @@
 package com.roy.android.reader.modules.library
 
 import android.annotation.SuppressLint
-import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.ViewGroup
-import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.R
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
-import com.roy.android.reader.databinding.RowBookBinding
-import com.roy.android.reader.databinding.RowHeroBinding
-import com.roy.android.reader.databinding.RowQuickBinding
-import com.roy.android.reader.databinding.RowSortBinding
+import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.widgets.BookCover
 import kotlinx.coroutines.CoroutineScope
 
@@ -33,26 +28,25 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
   override fun getItemViewType(position: Int): Int {
     val row = item(position)
     return when (row.key) {
-      "hero"  -> R.layout.row_hero
-      "quick" -> R.layout.row_quick
-      "sort"  -> R.layout.row_sort
-      else    -> if (null == row.book) R.layout.row_item else R.layout.row_book
+      ShelfRowKeys.HERO   -> HERO
+      ShelfRowKeys.QUICK  -> QUICK
+      PreferenceKeys.SORT -> SORT
+      else                -> if (null == row.book) 0 else BOOK
     }
   }
 
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-    val inflater = LayoutInflater.from(parent.context)
     return when (viewType) {
-      R.layout.row_hero  -> Holder(RowHeroBinding.inflate(inflater, parent, false))
-      R.layout.row_quick -> Holder(RowQuickBinding.inflate(inflater, parent, false))
-      R.layout.row_sort  -> Holder(RowSortBinding.inflate(inflater, parent, false))
-      R.layout.row_book  -> bookHolder(RowBookBinding.inflate(inflater, parent, false))
-      else               -> super.onCreateViewHolder(parent, viewType)
+      HERO  -> Holder(HeroRowView(parent.context))
+      QUICK -> Holder(QuickRowView(parent.context))
+      SORT  -> Holder(SortRowView(parent.context))
+      BOOK  -> bookHolder(BookRowView(parent.context))
+      else  -> super.onCreateViewHolder(parent, viewType)
     }
   }
 
   @SuppressLint("ClickableViewAccessibility")
-  private fun bookHolder(views: RowBookBinding): Holder {
+  private fun bookHolder(views: BookRowView): Holder {
     val holder = Holder(views)
     views.dragHandle.let { handle ->
       // The handle owns the gesture. Screen readers can move one row without dragging.
@@ -86,11 +80,11 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
   }
 
   override fun bind(holder: Holder, row: Row) {
-    when (val views = holder.views) {
-      is RowHeroBinding  -> views.run {
+    when (val views = holder.itemView) {
+      is HeroRowView  -> views.run {
         val book = row.book
         val surface = if (palette.eink) palette.surface else ColorUtils.blendARGB(palette.surface, 0xffecd5a6.toInt(), if (palette.dark) .06f else .22f)
-        root.round(surface, 8)
+        round(surface, 8)
         illustration.let {
           it.isVisible = !palette.eink
           it.alpha = if (palette.dark) .5f else 1f
@@ -119,32 +113,25 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
           it.setTextColor(palette.onBrand)
         }
       }
-      is RowQuickBinding -> views.root.let { bar ->
-        listOf("history", "notes", "stats", "groups").forEachIndexed { index, action ->
-          (bar.getChildAt(index) as ViewGroup).let { slot ->
-            (slot.getChildAt(0) as TextView).setTextColor(palette.ink)
-            (slot.getChildAt(1) as TextView).setTextColor(palette.text)
-            slot.setClickAction(action) { click(Row(action), false) }
-          }
-        }
+      is QuickRowView -> views.shortcuts.forEach { (key, slot) ->
+        slot.icon.setTextColor(palette.ink)
+        slot.label.setTextColor(palette.text)
+        slot.setClickAction(key) { click(Row(key), false) }
       }
-      is RowSortBinding  -> views.run {
+      is SortRowView  -> views.run {
         heading.showLabel(row.title, palette.text)
         order.setTextColor(palette.muted)
         choice.showLabel(row.detail, palette.muted)
       }
-      is RowBookBinding  -> views.run {
+      is BookRowView  -> views.run {
         val book = requireNotNull(row.book)
-        val context = root.context
         val checked = row.checked ?: false
         cover.bind(scope, book, placeholder(row), !palette.eink)
-        root.let {
-          it.setBackgroundColor(palette.background)
-          it.isActivated = checked
-          it.setOnLongClickListener {
-            click(row, true)
-            true
-          }
+        setBackgroundColor(palette.background)
+        isActivated = checked
+        setOnLongClickListener {
+          click(row, true)
+          true
         }
         label.showLabel(row.title, if (checked) palette.ink else palette.text)
         author.showLabel(book.displayAuthor(context), palette.muted)
@@ -161,7 +148,14 @@ class BookListAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : Ro
           it.setTextColor(palette.muted)
         }
       }
-      else               -> super.bind(holder, row)
+      else            -> super.bind(holder, row)
     }
+  }
+
+  private companion object {
+    const val BOOK = 1
+    const val HERO = 2
+    const val QUICK = 3
+    const val SORT = 4
   }
 }

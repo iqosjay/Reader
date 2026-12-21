@@ -4,6 +4,3 @@
 -keep class com.roy.android.reader.database.Mark { <fields>; }
 -keep class com.roy.android.reader.database.Daily { <fields>; }
 -keepattributes Signature
-
-# Saved navigation entries use stable page class names across releases.
--keepnames class * extends lib.roy.ktv.base.VirtualActivity

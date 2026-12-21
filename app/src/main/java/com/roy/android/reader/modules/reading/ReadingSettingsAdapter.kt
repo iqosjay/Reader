@@ -6,7 +6,9 @@ import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.roy.android.reader.common.BaseListAdapter
+import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.database.Options
+import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.modules.settings.turnMode
 import com.roy.android.reader.reader.Mode
 import com.roy.android.reader.theme.Palette
@@ -32,8 +34,7 @@ internal data class SheetColors(val paper: Int, val ink: Int, val accent: Int) {
     paint(button, false, fill)
     button.run {
       isSelected = selected
-      val density = resources.displayMetrics.density
-      strokeWidth = ((if (selected) 3 else 1) * density).toInt()
+      strokeWidth = if (selected) 3.dpi else 1.dpi
       strokeColor = ColorStateList.valueOf(if (selected) Palette.contrast(fill) else ColorUtils.setAlphaComponent(ink, 42))
     }
   }
@@ -42,6 +43,7 @@ internal data class SheetColors(val paper: Int, val ink: Int, val accent: Int) {
 internal data class SettingsPage(val index: Int, val options: Options, val colors: SheetColors, val speaking: Boolean)
 
 internal class ReadingSettingsAdapter(
+  private val settings: ReadingContract.ISettings,
   private val openPanel: (ReadingPanel) -> Unit,
   private val openFont: () -> Unit,
   private val chooseScript: () -> Unit,
@@ -58,9 +60,9 @@ internal class ReadingSettingsAdapter(
 
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
     val page = if (0 == viewType) {
-      TypographyPage(parent.context).also { it.connect(openPanel, openFont, chooseScript) }
+      TypographyPage(parent.context).also { it.connect(settings, openPanel, openFont, chooseScript) }
     } else {
-      PlaybackPage(parent.context).also { it.connect(startAuto, speech, openSettings) }
+      PlaybackPage(parent.context).also { it.connect(settings::chooseMode, startAuto, speech, openSettings) }
     }
     page.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     return Holder(page)
@@ -90,7 +92,7 @@ internal class ReadingSettingsAdapter(
     val next = options.turnMode
     val changed = mode != next
     mode = next
-    val playback = SettingsPage(1, Options(options.values - "mode"), colors, speaking)
+    val playback = SettingsPage(1, Options(options.values - PreferenceKeys.TURN_MODE), colors, speaking)
     if (1 < itemCount && item(1) == playback) {
       if (changed) {
         notifyItemChanged(1, next)

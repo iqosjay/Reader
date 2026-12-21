@@ -7,6 +7,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import androidx.core.graphics.ColorUtils
+import com.roy.android.reader.common.util.Dimensions.dpf
 import kotlin.math.max
 import kotlin.math.min
 
@@ -22,7 +23,6 @@ internal class SelectionPage(val sheet: Sheet, val left: Float, val top: Float, 
 internal class TextSelection private constructor(
   private val pages: List<SelectionPage>,
   private val anchor: Selection,
-  private val dp: Float,
   style: ReadingStyle
 ) {
   private enum class Handle { INITIAL, START, END }
@@ -34,7 +34,13 @@ internal class TextSelection private constructor(
   }
   val tint = ColorUtils.setAlphaComponent(handleColor, if (style.eink) 64 else 76)
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-  private val radius = 4 * dp
+  private val radius = 4.dpf
+  private val stroke = 2.dpf
+  private val highlightStroke = 1.dpf
+  private val lensMargin = 8.dpf
+  private val lensGap = 52.dpf
+  private val lensWidth = 128.dpf
+  private val lensHeight = 64.dpf
   private val lens = RectF()
   private val clip = Path()
   private val line = RectF()
@@ -76,7 +82,7 @@ internal class TextSelection private constructor(
     fun distance(a: Float, b: Float) = (x - a) * (x - a) + (y - b) * (y - b)
     val start = distance(first.left, first.top - radius)
     val end = distance(last.right, last.bottom + radius)
-    val target = 24 * dp
+    val target = 24.dpf
     if (min(start, end) > target * target) {
       return false
     }
@@ -134,7 +140,7 @@ internal class TextSelection private constructor(
     paint.let {
       it.style = Paint.Style.FILL
       it.color = handleColor
-      it.strokeWidth = 2 * dp
+      it.strokeWidth = stroke
     }
     canvas.drawLine(first.left, first.top, first.left, first.bottom, paint)
     canvas.drawLine(last.right, last.top, last.right, last.bottom, paint)
@@ -145,18 +151,16 @@ internal class TextSelection private constructor(
     }
 
     // Redraw the laid-out page into a clipped lens. No screenshots or bitmap copies per motion event.
-    val margin = 8 * dp
-    val w = min(128 * dp, viewport.width() - 2 * margin)
-    val h = min(64 * dp, viewport.height() * .3f)
+    val w = min(lensWidth, viewport.width() - 2 * lensMargin)
+    val h = min(lensHeight, viewport.height() * .3f)
     if (0f >= w || 0f >= h) {
       return
     }
-    val start = viewport.left + margin
-    val left = (focusX - w / 2).coerceIn(start, max(start, viewport.right - w - margin))
-    val gap = 52 * dp
-    val above = focusY - gap - h
-    val below = min(viewport.bottom - margin - h, focusY + gap)
-    val top = if (viewport.top + margin <= above) above else below.coerceAtLeast(viewport.top.toFloat())
+    val start = viewport.left + lensMargin
+    val left = (focusX - w / 2).coerceIn(start, max(start, viewport.right - w - lensMargin))
+    val above = focusY - lensGap - h
+    val below = min(viewport.bottom - lensMargin - h, focusY + lensGap)
+    val top = if (viewport.top + lensMargin <= above) above else below.coerceAtLeast(viewport.top.toFloat())
     lens.set(left, top, left + w, top + h)
     clip.rewind()
     clip.addRoundRect(lens, radius, radius, Path.Direction.CW)
@@ -170,12 +174,12 @@ internal class TextSelection private constructor(
     paint.let {
       it.style = Paint.Style.STROKE
       it.color = 0x99000000.toInt()
-      it.strokeWidth = 2 * dp
+      it.strokeWidth = stroke
     }
     canvas.drawPath(clip, paint)
     paint.let {
       it.color = 0xccffffff.toInt()
-      it.strokeWidth = dp
+      it.strokeWidth = highlightStroke
     }
     canvas.drawPath(clip, paint)
   }
@@ -185,14 +189,14 @@ internal class TextSelection private constructor(
 
     private fun contrastWithPaper(paper: Int) = ColorUtils.calculateContrast(ORANGE, ColorUtils.setAlphaComponent(paper, 255))
 
-    fun begin(pages: List<SelectionPage>, x: Float, y: Float, dp: Float, style: ReadingStyle): TextSelection? {
+    fun begin(pages: List<SelectionPage>, x: Float, y: Float, style: ReadingStyle): TextSelection? {
       val page = pages.firstOrNull { it.visible.contains(x, y) } ?: return null
       val range = page.sheet.characterAt(x - page.left, y - page.top) ?: return null
       val start = page.sheet.start.copy(offset = range.first)
       val anchor = Selection(start, range.last + 1, page.sheet.source.text.substring(range))
       // Marks store a chapter and two source offsets. Allow adjacent visible sheets of that chapter.
       val chapter = pages.filter { it.sheet.start.chapter == start.chapter }
-      val state = TextSelection(chapter, anchor, dp, style)
+      val state = TextSelection(chapter, anchor, style)
       if (!state.update(anchor)) {
         return null
       }

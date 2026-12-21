@@ -9,6 +9,8 @@ import java.util.Set;
 import java.util.function.Function;
 
 public final class SQLiteDatabase implements Closeable {
+  private static final String PRAGMA_USER_VERSION = "PRAGMA user_version";
+
   private final Thread owner = Thread.currentThread();
   private final Set<SQLiteStatement> statements = new HashSet<>();
   private long handle;
@@ -74,14 +76,14 @@ public final class SQLiteDatabase implements Closeable {
   }
 
   public int getVersion() {
-    return query("PRAGMA user_version", cursor -> cursor.getInt32(0)).get(0);
+    return query(PRAGMA_USER_VERSION, cursor -> cursor.getInt32(0)).get(0);
   }
 
   public void setVersion(final int version) {
     if (0 > version) {
       throw new IllegalArgumentException("Invalid version");
     }
-    execute("PRAGMA user_version=" + version);
+    execute(PRAGMA_USER_VERSION + "=" + version);
   }
 
   public void beginTransaction() {

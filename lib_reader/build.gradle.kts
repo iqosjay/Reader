@@ -18,6 +18,7 @@ android {
 
 dependencies {
   api(project(":lib_parser"))
+  implementation(project(":lib_common"))
   implementation(project(":lib_theme"))
   implementation(libs.androidx.core.ktx)
   implementation(libs.coroutines)

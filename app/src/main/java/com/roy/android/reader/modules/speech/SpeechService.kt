@@ -12,7 +12,9 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.core.app.NotificationCompat
 import com.roy.android.reader.R
+import com.roy.android.reader.base.PageArgs
 import com.roy.android.reader.data.UserMessage
+import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.modules.main.LauncherActivity
 import com.roy.android.reader.modules.settings.setting
 import com.roy.android.reader.parser.Position
@@ -71,14 +73,14 @@ class SpeechService : Service() {
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    val id = intent?.getStringExtra("book")
+    val id = intent?.getStringExtra(PageArgs.BOOK)
     if (STOP == intent?.action || null == id) {
       stopSelf()
       return START_NOT_STICKY
     }
-    val point = Position(intent.getIntExtra("chapter", 0), intent.getIntExtra("offset", 0))
+    val point = Position(intent.getIntExtra(PageArgs.CHAPTER, 0), intent.getIntExtra(PageArgs.OFFSET, 0))
     val stop = PendingIntent.getService(this, 0, Intent(this, SpeechService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
-    val launch = PendingIntent.getActivity(this, 0, Intent(this, LauncherActivity::class.java).putExtra("resume", id),
+    val launch = PendingIntent.getActivity(this, 0, Intent(this, LauncherActivity::class.java).putExtra(LauncherActivity.EXTRA_RESUME, id),
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     val title = repo.books.value.find { it.id == id }?.title ?: repo.strings.getString(R.string.app_name)
     val notification = NotificationCompat.Builder(this, CHANNEL)
@@ -92,7 +94,7 @@ class SpeechService : Service() {
       try {
         repo.ready.first { it }
         val options = repo.options.value
-        val minutes = options.setting("timer")
+        val minutes = options.setting(PreferenceKeys.SPEECH_TIMER)
         if (0 < minutes) {
           timer = scope.launch {
             delay(minutes * 60000L)
@@ -105,7 +107,7 @@ class SpeechService : Service() {
         val engine = checkNotNull(tts)
         val book = withContext(Dispatchers.IO) { repo.novel(id) }
         val transform = withContext(Dispatchers.Default) {
-          TextTransform(applicationContext, options.setting("conversion"), options.text("rules"))
+          TextTransform(applicationContext, options.setting(PreferenceKeys.CONVERSION), options.text(PreferenceKeys.RULES))
         }
         val sample = withContext(Dispatchers.IO) { book.read(point.chapter).text.take(1024) }
         val preferred = if (sample.any { it in '\u3400'..'\u9fff' }) Locale.CHINESE else Locale.getDefault()
@@ -115,8 +117,8 @@ class SpeechService : Service() {
           throw UserMessage(repo.strings.getString(R.string.install_voice, preferred.displayLanguage))
         }
         engine.apply {
-          setSpeechRate(options.setting("rate") / 100f)
-          setPitch(options.setting("pitch") / 100f)
+          setSpeechRate(options.setting(PreferenceKeys.SPEECH_RATE) / 100f)
+          setPitch(options.setting(PreferenceKeys.SPEECH_PITCH) / 100f)
           setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
         }
         val length = book.chapters.sumOf { it.length.toLong() }.coerceAtLeast(1)

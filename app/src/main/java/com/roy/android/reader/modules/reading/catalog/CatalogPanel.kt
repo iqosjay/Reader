@@ -1,26 +1,35 @@
 package com.roy.android.reader.modules.reading.catalog
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
 import android.util.AttributeSet
 import android.view.Gravity
-import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.drawerlayout.widget.DrawerLayout
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
+import androidx.viewpager2.widget.ViewPager2
+import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Mark
-import com.roy.android.reader.databinding.ReadingCatalogPanelBinding
+import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.modules.reading.ReadingActivity
-import com.roy.android.reader.modules.reading.ReadingViewModel
+import com.roy.android.reader.modules.reading.ReadingPresenter
+import com.roy.android.reader.modules.reading.readingRipple
+import com.roy.android.reader.modules.reading.readingText
 import com.roy.android.reader.modules.settings.markerColors
 import com.roy.android.reader.parser.Position
 import com.roy.android.reader.theme.Palette
@@ -28,12 +37,8 @@ import com.roy.android.reader.util.choose
 import com.roy.android.reader.util.confirm
 import com.roy.android.reader.util.input
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 internal data class CatalogColors(val paper: Int = Color.WHITE, val ink: Int = Color.BLACK, val accent: Int = Color.BLACK) {
   val muted = ColorUtils.blendARGB(ink, paper, .42f)
@@ -44,16 +49,47 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
   constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
   constructor(context: Context) : this(context, null)
 
-  private val views = ReadingCatalogPanelBinding.inflate(LayoutInflater.from(context), this, true)
+  private val cancelButton = context.readingText(R.id.cancel, R.string.cancel, 14).also {
+    it.readingRipple(borderless = true)
+    it.minHeight = 48.dpi
+    it.gravity = Gravity.CENTER
+    it.setPaddingRelative(4.dpi, 0, 4.dpi, 0)
+  }
+  private val title = context.readingText(R.id.title, 0, 18).also {
+    it.gravity = Gravity.CENTER
+    it.ellipsize = TextUtils.TruncateAt.END
+    it.maxLines = 1
+    it.setTypeface(it.typeface, Typeface.BOLD)
+  }
+  private val tabBar = TabLayout(context).apply {
+    this.id = R.id.tabs
+    this.minimumHeight = 48.dpi
+    this.tabGravity = TabLayout.GRAVITY_CENTER
+    this.tabMode = TabLayout.MODE_AUTO
+    setTabIndicatorFullWidth(false)
+    setSelectedTabIndicator(GradientDrawable().also {
+      it.setColor(Color.WHITE)
+      it.setSize(-1, 2.dpi)
+    })
+    setBackgroundColor(Color.TRANSPARENT)
+  }
+  private val divider = View(context).apply {
+    this.id = R.id.divider
+    this.alpha = .1f
+  }
+  private val pager = ViewPager2(context).apply {
+    this.id = R.id.pager
+    this.isSaveEnabled = false
+  }
+  private val column = LinearLayout(context)
+  private var presenter: ReadingPresenter? = null
   private var drawer: CatalogDrawerLayout? = null
   private var palette = CatalogColors()
   private var activity: ReadingActivity? = null
-  private var book = ""
   private var jump: ((Position) -> Unit)? = null
   private var cancel: (() -> Unit)? = null
   private var pages: CatalogPagerAdapter? = null
   private var tabs: TabLayoutMediator? = null
-  private var observing: Job? = null
   private var editing: Job? = null
   private var opened = false
   private val listener = object : DrawerLayout.SimpleDrawerListener() {
@@ -73,14 +109,28 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
   }
 
   init {
-    views.let {
-      it.cancel.setClickAction { dismiss() }
-      ViewCompat.setAccessibilityHeading(it.title, true)
+    val header = FrameLayout(context).also { bar ->
+      bar.minimumHeight = 56.dpi
+      bar.addView(cancelButton, LayoutParams(80.dpi, WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+      bar.addView(title, LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER).also {
+        it.marginStart = 80.dpi
+        it.marginEnd = 80.dpi
+      })
     }
+    column.let {
+      it.orientation = LinearLayout.VERTICAL
+      it.addView(header, MATCH_PARENT, WRAP_CONTENT)
+      it.addView(tabBar, MATCH_PARENT, WRAP_CONTENT)
+      it.addView(divider, MATCH_PARENT, 1.dpi)
+      it.addView(pager, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+    }
+    addView(column)
+    cancelButton.setClickAction { dismiss() }
+    ViewCompat.setAccessibilityHeading(title, true)
     colors(palette.paper, palette.ink, palette.accent)
   }
 
-  fun bind(page: ReadingActivity, bookId: String, onJump: (Position) -> Unit, onCancel: () -> Unit) {
+  fun bind(page: ReadingActivity, presenter: ReadingPresenter, onJump: (Position) -> Unit, onCancel: () -> Unit) {
     release()
     drawer = (parent as CatalogDrawerLayout).also {
       it.setDrawerTitle(Gravity.START, resources.getString(R.string.contents))
@@ -88,7 +138,7 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
       it.addDrawerListener(listener)
     }
     activity = page
-    book = bookId
+    this.presenter = presenter
     jump = onJump
     cancel = onCancel
   }
@@ -96,17 +146,23 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
   fun colors(paper: Int, ink: Int, accent: Int) {
     palette = CatalogColors(paper, ink, Palette.readable(accent, paper))
     setBackgroundColor(paper)
-    views.let {
-      it.cancel.setTextColor(palette.accent)
-      it.title.setTextColor(ink)
-      it.divider.setBackgroundColor(ink)
-      it.tabs.let { bar ->
-        bar.setTabTextColors(palette.muted, ink)
-        bar.setSelectedTabIndicatorColor(ink)
+    cancelButton.setTextColor(palette.accent)
+    title.setTextColor(ink)
+    divider.setBackgroundColor(ink)
+    tabBar.let { bar ->
+      bar.setTabTextColors(palette.muted, ink)
+      bar.setSelectedTabIndicatorColor(ink)
+      for (index in 0 until bar.tabCount) {
+        (bar.getTabAt(index)?.customView as? TextView)?.setTextColor(tabColors())
       }
     }
     pages?.colors(palette)
   }
+
+  private fun tabColors() = ColorStateList(
+    arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
+    intArrayOf(palette.ink, palette.muted)
+  )
 
   fun show(chapter: Int, animated: Boolean) {
     val owner = activity ?: return
@@ -114,69 +170,58 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
     if (opened || owner.isFinishing || owner.isDestroyed) {
       return
     }
+    val source = presenter ?: return
     opened = true
-    val eink = owner.repo.options.value.flag("eink")
+    val eink = source.options.flag(PreferenceKeys.E_INK)
     val adapter = pages ?: createPages(!eink)
-    views.pager.setCurrentItem(adapter.contentsIndex, false)
+    pager.setCurrentItem(adapter.contentsIndex, false)
     layout.let {
       it.eink = eink
       it.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED, this)
       it.openDrawer(this, animated && !eink)
     }
-    observing = owner.viewLifecycleOwner.lifecycleScope.launch {
-      owner.viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-        try {
-          observe(owner, adapter, chapter)
-        } catch (x: Throwable) {
-          if (x is CancellationException || x is Error) {
-            throw x
-          }
-          adapter.showError()
-          owner.repo.notice(owner.repo.errorText(x, R.string.load_failed))
-        }
-      }
-    }
+    source.openCatalog(chapter)
   }
 
   private fun createPages(animated: Boolean): CatalogPagerAdapter {
     val adapter = CatalogPagerAdapter(context, animated, ::select, ::edit)
     pages = adapter
     adapter.colors(palette)
-    views.pager.let {
+    pager.let {
       it.offscreenPageLimit = adapter.itemCount - 1
       it.adapter = adapter
     }
-    tabs = TabLayoutMediator(views.tabs, views.pager, false, animated) { tab, index ->
-      tab.setText(adapter.label(index))
+    tabs = TabLayoutMediator(tabBar, pager, false, animated) { tab, index ->
+      val label = adapter.label(index)
+      tab.setContentDescription(label)
+      tab.setCustomView(context.readingText(NO_ID, label, 16).also {
+        it.minWidth = 48.dpi
+        it.gravity = Gravity.CENTER
+        it.maxLines = 1
+        it.setTextColor(tabColors())
+      })
     }.also { it.attach() }
     return adapter
   }
 
-  private suspend fun observe(owner: ReadingActivity, adapter: CatalogPagerAdapter, chapter: Int) {
-    val repo = owner.repo
-    val model = ViewModelProvider(owner)[ReadingViewModel::class.java]
-    // Reuse the reader's parsed index, which can contain tens of thousands of chapters.
-    val novel = model.novel.filterNotNull().first()
-    val chapters = novel.chapters
-    val index = novel.chapterIndex
+  fun showChapters(bookTitle: String, chapters: List<CatalogRow>, current: Int) {
+    val adapter = pages ?: return
     if (0 == adapter.chapters.rows.itemCount) {
-      val rows = withContext(Dispatchers.Default) {
-        index.starts.map { start -> CatalogRow(start, chapters[start].title) }
-      }
-      adapter.chapters.update(rows)
+      adapter.chapters.update(chapters)
     }
-    adapter.chapters.current(index.ordinal(chapter))
-    views.title.text = repo.db.find(book)?.title ?: resources.getString(R.string.contents)
-    repo.db.marks(book).collect { marks ->
-      val (bookmarks, thoughts) = withContext(Dispatchers.Default) {
-        marks.map { mark ->
-          val title = chapters.getOrNull(mark.chapter)?.title ?: repo.strings.getString(R.string.chapter_number, mark.chapter + 1)
-          CatalogRow(mark.chapter, title, mark)
-        }.partition { 0 == it.mark?.color }
-      }
-      adapter.bookmarks.update(bookmarks)
-      adapter.thoughts.update(thoughts)
+    adapter.chapters.current(current)
+    title.text = bookTitle
+  }
+
+  fun showMarks(bookmarks: List<CatalogRow>, thoughts: List<CatalogRow>) {
+    pages?.let {
+      it.bookmarks.update(bookmarks)
+      it.thoughts.update(thoughts)
     }
+  }
+
+  fun showError() {
+    pages?.showError()
   }
 
   private fun select(position: Position) {
@@ -193,12 +238,10 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
 
   internal fun canPage(y: Float, dx: Float): Boolean {
     val direction = if (0f < dx) -1 else 1
-    return views.run {
-      when {
-        y >= root.top + pager.top -> pager.canScrollHorizontally(direction)
-        y >= root.top + tabs.top  -> tabs.canScrollHorizontally(direction)
-        else                      -> false
-      }
+    return when {
+      y >= column.top + pager.top  -> pager.canScrollHorizontally(direction)
+      y >= column.top + tabBar.top -> tabBar.canScrollHorizontally(direction)
+      else                         -> false
     }
   }
 
@@ -229,22 +272,21 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
   private suspend fun ReadingActivity.editMark(mark: Mark) {
     val actions = listOf(getString(R.string.edit_content), getString(R.string.change_highlight), getString(R.string.delete))
     when (host.choose(viewLifecycleOwner, mark.excerpt.take(48), actions)) {
-      0 -> host.input(getString(R.string.edit), mark.note, 6)?.let { repo.db.annotate(mark.copy(note = it)) }
+      0 -> host.input(getString(R.string.edit), mark.note, 6)?.let { this@CatalogPanel.presenter?.updateMark(mark.copy(note = it)) }
       1 -> {
         val options = host.resources.getStringArray(R.array.marker_names).toList()
         val index = host.choose(viewLifecycleOwner, getString(R.string.highlight_color), options, markerColors.indexOf(mark.color), markerColors)
-        markerColors.getOrNull(index)?.let { repo.db.annotate(mark.copy(color = it)) }
+        markerColors.getOrNull(index)?.let { this@CatalogPanel.presenter?.updateMark(mark.copy(color = it)) }
       }
       2 -> if (host.confirm(getString(R.string.delete_annotation), mark.excerpt.take(80))) {
-        repo.db.deleteMark(mark.id)
+        this@CatalogPanel.presenter?.updateMark(mark, delete = true)
       }
     }
   }
 
   fun hide(animated: Boolean) {
     opened = false
-    observing?.cancel()
-    observing = null
+    presenter?.closeCatalog()
     editing?.cancel()
     editing = null
     drawer?.let {
@@ -264,12 +306,13 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
     drawer = null
     tabs?.detach()
     tabs = null
-    views.pager.adapter = null
+    pager.adapter = null
     pages?.release()
     pages = null
     activity = null
+    presenter = null
     jump = null
     cancel = null
-    views.title.text = null
+    title.text = null
   }
 }
