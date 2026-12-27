@@ -1,6 +1,8 @@
 package com.roy.android.reader.modules.theme
 
+import android.graphics.drawable.ColorDrawable
 import android.os.SystemClock
+import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.roy.android.reader.R
@@ -52,6 +54,14 @@ class ThemeRevealLifecycleTest {
               }
             }
             if (ready) {
+              scenario.onActivity { host ->
+                val slot = requireNotNull(host.current?.barSlot)
+                val bar = host.findViewById<View>(R.id.bar)
+                assertSame(slot, bar.parent)
+                assertEquals(host.appearance.value.brand, (slot.background as ColorDrawable).color)
+                assertEquals(host.appearance.value.brand, (bar.background as ColorDrawable).color)
+                assertEquals(slot.bottom, host.findViewById<View>(R.id.theme_palette).top)
+              }
               return
             }
             SystemClock.sleep(16L)

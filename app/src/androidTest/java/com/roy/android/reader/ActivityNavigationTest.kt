@@ -11,6 +11,8 @@ import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
 import androidx.core.view.descendants
 import androidx.drawerlayout.widget.DrawerLayout
@@ -165,6 +167,7 @@ class ActivityNavigationTest {
         assertTrue(closedWhileHidden)
       }
       assertDrawerClosed()
+      currentBar(MenuDrawable.Icon.BACK)
       onView(withId(R.id.theme_modes)).check(matches(isDisplayed()))
       pressBack()
       awaitPage(MainActivity::class.java)
@@ -203,6 +206,7 @@ class ActivityNavigationTest {
     ActivityScenario.launch(LauncherActivity::class.java).use {
       openDrawerItem(DrawerItem.ABOUT)
       awaitPage(AboutActivity::class.java)
+      currentBar(MenuDrawable.Icon.BACK)
       onView(withId(R.id.about_icon)).check(matches(isDisplayed()))
       onView(withId(R.id.about_version)).check(matches(withSubstring(version)))
       onView(withId(R.id.about_licenses)).perform(scrollTo(), click())
@@ -492,6 +496,17 @@ class ActivityNavigationTest {
       bar = view as Actionbar
       val slot = bar.parent as View
       assertEquals(3.dpf, slot.elevation, 0f)
+      assertEquals(0f, bar.elevation, 0f)
+      val position = IntArray(2)
+      slot.getLocationInWindow(position)
+      assertEquals(0, position[1])
+      val types = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+      val inset = requireNotNull(ViewCompat.getRootWindowInsets(slot)).getInsets(types).top
+      assertEquals(inset, slot.paddingTop)
+      assertEquals(inset, bar.top)
+      assertEquals(64.dpi, bar.height)
+      assertEquals(inset + bar.height, slot.height)
+      assertEquals((slot.background as ColorDrawable).color, (bar.background as ColorDrawable).color)
       // View initializes alpha before the provider supplies the shape.
       val outline = Outline().apply { this.alpha = 1f }
       requireNotNull(slot.outlineProvider).getOutline(slot, outline)

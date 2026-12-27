@@ -2,17 +2,16 @@ package com.roy.android.reader.modules.theme
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.LinearGradient
-import android.graphics.Paint
-import android.graphics.Shader
 import android.os.Bundle
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.roy.android.reader.R
 import com.roy.android.reader.base.BaseActivity
+import com.roy.android.reader.base.drawActionbarShadow
 import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.widgets.RecyclerListView
 import com.roy.android.reader.database.Options
@@ -36,7 +35,6 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
   override fun onPalette(colors: Palette) {
     val scheme = repo.options.value.appearance(host)
     content.let {
-      it.barSlot.setBackgroundColor(colors.brand)
       it.list.let { list ->
         val scroll = list.layoutManager?.onSaveInstanceState()
         list.setBackgroundColor(colors.surface)
@@ -72,7 +70,7 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
     content.list.adapter = null
   }
 
-  private class ThemeContentView(context: Context, attrs: AttributeSet?, style: Int, res: Int) : FrameLayout(context, attrs, style, res) {
+  private class ThemeContentView(context: Context, attrs: AttributeSet?, style: Int, res: Int) : LinearLayout(context, attrs, style, res) {
     constructor(context: Context, attrs: AttributeSet?, style: Int) : this(context, attrs, style, 0)
     constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
     constructor(context: Context) : this(context, null)
@@ -96,28 +94,14 @@ class ThemeActivity : BaseActivity<ThemeContract.IView, ThemePresenter>(), Theme
     }
 
     init {
-      clipToPadding = false
-      addView(list, LayoutParams(MATCH_PARENT, MATCH_PARENT).apply {
-        this.topMargin = 64.dpi
-      })
+      orientation = VERTICAL
       addView(barSlot, MATCH_PARENT, 64.dpi)
+      addView(list, LayoutParams(MATCH_PARENT, 0, 1f))
     }
 
     override fun dispatchDraw(canvas: Canvas) {
       super.dispatchDraw(canvas)
-      if (canvas.isHardwareAccelerated || !barSlot.isShown || 0f >= barSlot.elevation) {
-        return
-      }
-      // A bitmap canvas omits RenderNode shadows. Retain the elevated bar in the old theme snapshot.
-      val top = barSlot.bottom.toFloat()
-      val bottom = top + 2f * barSlot.elevation
-      val shade = Paint().apply {
-        this.shader = LinearGradient(
-          0f, top, 0f, bottom, intArrayOf(0x25000000, 0x12000000, 0x07000000, 0),
-          floatArrayOf(0f, .25f, .55f, 1f), Shader.TileMode.CLAMP
-        )
-      }
-      canvas.drawRect(0f, top, width.toFloat(), bottom, shade)
+      canvas.drawActionbarShadow(barSlot)
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {

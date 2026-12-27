@@ -11,7 +11,6 @@ import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.Shape
 import android.view.View
 import android.view.animation.LinearInterpolator
-import android.widget.FrameLayout
 import androidx.core.animation.doOnEnd
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withSave
@@ -29,7 +28,7 @@ private const val LEAD_MS = 56L
 internal fun revealRadius(width: Int, height: Int, x: Float, y: Float) = hypot(max(x, width - x), max(y, height - y)) + 1f
 
 // Reveal the already mounted destination. No window or view swap occurs on the last frame.
-internal class ThemeReveal(private val stage: FrameLayout) {
+internal class ThemeReveal(private val stage: View) {
   private var overlay: ShapeDrawable? = null
   private var animation: ValueAnimator? = null
   private var pending: OneShotPreDrawListener? = null

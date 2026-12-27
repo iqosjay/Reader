@@ -109,7 +109,7 @@ internal class ShelfDrawerLayout(context: Context, attrs: AttributeSet?, style: 
   }
 
   fun applyInsets(edges: Insets) {
-    content.setPadding(edges.left, edges.top, edges.right, edges.bottom)
+    content.setPadding(edges.left, 0, edges.right, edges.bottom)
     val start = if (LAYOUT_DIRECTION_RTL == layoutDirection) { edges.right } else { edges.left }
     panel.setPaddingRelative(start, edges.top, 0, edges.bottom + 8.dpi)
   }

@@ -220,7 +220,6 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
 
   init {
     isSaveFromParentEnabled = false
-    elevation = 3.dpf
     val size = 48.dpi
     searchLayer.let {
       it.addView(magnifier, size, size)
