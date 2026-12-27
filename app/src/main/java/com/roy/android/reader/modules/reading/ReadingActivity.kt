@@ -136,7 +136,7 @@ class ReadingActivity(private val bookId: String) : BaseActivity<ReadingContract
         it.reader.setPadding(edges.left, edges.top, edges.right, bottom)
         it.selectionArea.setPadding(edges.left, edges.top, edges.right, bottom)
         val rtl = View.LAYOUT_DIRECTION_RTL == root.layoutDirection
-        it.catalogPanel.setPadding(if (rtl) { 0 } else { edges.left }, edges.top, if (rtl) { edges.right } else { 0 }, bottom)
+        it.catalogPanel.applyInsets(if (rtl) { 0 } else { edges.left }, edges.top, if (rtl) { edges.right } else { 0 }, bottom)
       }
       panels.applyInsets(edges.left, edges.top, edges.right, bottom)
       insets

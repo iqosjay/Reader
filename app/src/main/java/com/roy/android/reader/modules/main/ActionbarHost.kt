@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
@@ -22,10 +21,8 @@ internal class ActionbarHost(private val stage: FrameLayout) : PageTransitionLis
   private var owner: LifecycleOwner? = null
   private var restoreShelfSlot: (() -> Unit)? = null
 
-  // A moving bar is outside its page's inset clipping. Constrain the shadow to the
-  // area below the status bar, leaving room underneath for the 3 dp projection.
+  // The floating layer must have exactly the same outline as the resting slot, including the status inset.
   private val transitionLayer = FrameLayout(stage.context).apply {
-    this.clipChildren = true
     this.isSaveFromParentEnabled = false
   }
 
@@ -44,11 +41,15 @@ internal class ActionbarHost(private val stage: FrameLayout) : PageTransitionLis
       // The drawer and its scrim stay still. Preserve the exposed strip of the shelf bar
       // while the real bar enters as part of the destination, including its top inset.
       val image = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
-      bar.draw(Canvas(image))
+      source.draw(Canvas(image))
       val background = source.background
       source.background = BitmapDrawable(source.resources, image)
-      restoreShelfSlot = { source.background = background }
+      restoreShelfSlot = {
+        source.outlineProvider = null
+        source.background = background
+      }
       mount(destination)
+      source.outlineProvider = ViewOutlineProvider.BOUNDS
       bar.show(next.actionbar)
       return
     }
@@ -58,12 +59,17 @@ internal class ActionbarHost(private val stage: FrameLayout) : PageTransitionLis
     val origin = IntArray(2)
     source.getLocationInWindow(position)
     stage.getLocationInWindow(origin)
-    val params = FrameLayout.LayoutParams(source.width, MATCH_PARENT, Gravity.TOP or Gravity.LEFT).apply {
+    transitionLayer.run {
+      setPadding(0, source.paddingTop, 0, 0)
+      setBackgroundColor(next.host.appearance.value.brand)
+      elevation = source.elevation
+    }
+    val params = FrameLayout.LayoutParams(source.width, source.height, Gravity.TOP or Gravity.LEFT).apply {
       this.leftMargin = position[0] - origin[0]
       this.topMargin = position[1] - origin[1]
     }
     stage.addView(transitionLayer, params)
-    mount(transitionLayer, FrameLayout.LayoutParams(MATCH_PARENT, source.height))
+    mount(transitionLayer)
     // Reattaching an ImageView may jump its drawable to the target state.
     // Set the starting geometry after reparenting, before the first visible frame.
     bar.prepare(next.actionbar, forward)
@@ -89,29 +95,22 @@ internal class ActionbarHost(private val stage: FrameLayout) : PageTransitionLis
     target.viewLifecycleOwner.lifecycle.addObserver(this)
   }
 
-  private fun mount(parent: FrameLayout, params: FrameLayout.LayoutParams = FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) {
+  private fun mount(parent: FrameLayout) {
     if (bar.parent === parent) {
       return
     }
     unmount()
-    // A transparent slot has no default outline. Give exactly one surface the shadow:
-    // the elevated slot at rest, or the shared bar itself while it floats above both pages.
-    if (parent === transitionLayer) {
-      bar.outlineProvider = ViewOutlineProvider.BOUNDS
-    } else {
-      parent.outlineProvider = ViewOutlineProvider.BOUNDS
-      bar.outlineProvider = null
-    }
-    parent.addView(bar, params)
+    parent.outlineProvider = ViewOutlineProvider.BOUNDS
+    parent.addView(bar, MATCH_PARENT, MATCH_PARENT)
   }
 
   private fun unmount() {
     val parent = bar.parent as? FrameLayout ?: return
     parent.removeView(bar)
+    // A colored but inactive slot must not project a second shadow during navigation.
+    parent.outlineProvider = null
     if (parent === transitionLayer) {
       stage.removeView(transitionLayer)
-    } else {
-      parent.outlineProvider = ViewOutlineProvider.BACKGROUND
     }
   }
 

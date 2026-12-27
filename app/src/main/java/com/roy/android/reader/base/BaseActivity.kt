@@ -11,6 +11,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.annotation.ColorRes
 import androidx.annotation.StringRes
+import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -75,16 +76,25 @@ abstract class BaseActivity<IV : IBaseView, P : BasePresenter<IV>>(args: Bundle 
       pending.forEach { it.value }
       pending.clear()
     }
-    ViewCompat.setOnApplyWindowInsetsListener(contentView) { view, insets ->
+    ViewCompat.setOnApplyWindowInsetsListener(contentView) { _, insets ->
       val edges = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
-      view.setPadding(edges.left, edges.top, edges.right, edges.bottom)
+      barSlot?.let { slot ->
+        // Grow only the shared surface. Its controls keep their original height below the cutout.
+        if (edges.top != slot.paddingTop) {
+          val controls = slot.layoutParams.height - slot.paddingTop
+          slot.setPadding(0, edges.top, 0, 0)
+          slot.layoutParams = slot.layoutParams.apply { this.height = controls + edges.top }
+        }
+      }
+      applyContentInsets(edges)
       insets
     }
     onViewCreated(savedPageState)
     visible {
       host.appearance.collect { colors ->
         paintWindow(windowSurface(colors))
-        if (null != barSlot) {
+        barSlot?.let { slot ->
+          slot.setBackgroundColor(colors.brand)
           actionbar.paint(colors)
         }
         onPalette(colors)
@@ -92,17 +102,23 @@ abstract class BaseActivity<IV : IBaseView, P : BasePresenter<IV>>(args: Bundle 
     }
   }
 
+  protected open fun applyContentInsets(edges: Insets) {
+    contentView.setPadding(edges.left, if (null == barSlot) { edges.top } else { 0 }, edges.right, edges.bottom)
+  }
+
   // Full-screen pages can omit the slot and retain their own inset and menu handling.
   protected fun useActionbar(slot: FrameLayout, title: CharSequence? = null) {
     barSlot = slot
-    slot.let {
-      it.clipChildren = false
-      it.elevation = 3.dpf
+    val colors = repo.options.value.palette(host)
+    slot.run {
+      elevation = 3.dpf
+      outlineProvider = null
+      setBackgroundColor(colors.brand)
     }
     actionbar.let {
       it.title = title
       it.navigation(MenuDrawable.Icon.BACK, getString(R.string.back)) { onBackPressedDispatcher.onBackPressed() }
-      it.paint(repo.options.value.palette(host))
+      it.paint(colors)
     }
   }
 

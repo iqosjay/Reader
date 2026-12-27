@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -22,6 +23,7 @@ import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.Dimensions.dpf
 import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Mark
@@ -73,9 +75,10 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
     })
     this.setBackgroundColor(Color.TRANSPARENT)
   }
-  private val divider = View(context).apply {
-    this.id = R.id.divider
-    this.alpha = .1f
+  private val topBar = LinearLayout(context).apply {
+    this.orientation = LinearLayout.VERTICAL
+    this.elevation = 3.dpf
+    this.outlineProvider = ViewOutlineProvider.BOUNDS
   }
   private val pager = ViewPager2(context).apply {
     this.id = R.id.pager
@@ -117,11 +120,13 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
         it.marginEnd = 80.dpi
       })
     }
+    topBar.run {
+      addView(header, MATCH_PARENT, WRAP_CONTENT)
+      addView(tabBar, MATCH_PARENT, WRAP_CONTENT)
+    }
     column.let {
       it.orientation = LinearLayout.VERTICAL
-      it.addView(header, MATCH_PARENT, WRAP_CONTENT)
-      it.addView(tabBar, MATCH_PARENT, WRAP_CONTENT)
-      it.addView(divider, MATCH_PARENT, 1.dpi)
+      it.addView(topBar, MATCH_PARENT, WRAP_CONTENT)
       it.addView(pager, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
     }
     addView(column)
@@ -141,12 +146,17 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
     this.presenter = presenter
   }
 
+  internal fun applyInsets(left: Int, top: Int, right: Int, bottom: Int) {
+    setPadding(left, 0, right, bottom)
+    topBar.setPadding(0, top, 0, 0)
+  }
+
   fun colors(paper: Int, ink: Int, accent: Int) {
     palette = CatalogColors(paper, ink, Palette.readable(accent, paper))
     setBackgroundColor(paper)
     cancelButton.setTextColor(palette.accent)
     title.setTextColor(ink)
-    divider.setBackgroundColor(ink)
+    topBar.setBackgroundColor(paper)
     tabBar.let { bar ->
       bar.setTabTextColors(palette.muted, ink)
       bar.setSelectedTabIndicatorColor(ink)
@@ -241,9 +251,9 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
   internal fun canPage(y: Float, dx: Float): Boolean {
     val direction = if (0f < dx) { -1 } else { 1 }
     return when {
-      y >= column.top + pager.top  -> pager.canScrollHorizontally(direction)
-      y >= column.top + tabBar.top -> tabBar.canScrollHorizontally(direction)
-      else                         -> false
+      y >= column.top + pager.top               -> pager.canScrollHorizontally(direction)
+      y >= column.top + topBar.top + tabBar.top -> tabBar.canScrollHorizontally(direction)
+      else                                      -> false
     }
   }
 

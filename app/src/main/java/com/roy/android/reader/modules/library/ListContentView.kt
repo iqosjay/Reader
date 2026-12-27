@@ -2,6 +2,7 @@ package com.roy.android.reader.modules.library
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
@@ -13,6 +14,7 @@ import android.widget.ProgressBar
 import androidx.core.view.isVisible
 import com.google.android.material.R as Material
 import com.roy.android.reader.R
+import com.roy.android.reader.base.drawActionbarShadow
 import com.roy.android.reader.common.util.Dimensions.dpf
 import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
@@ -76,6 +78,11 @@ class ListContentView(context: Context, attrs: AttributeSet?, style: Int, res: I
       addView(progress, MATCH_PARENT, 4.dpi)
     }
     addView(job, MATCH_PARENT, WRAP_CONTENT)
+  }
+
+  override fun dispatchDraw(canvas: Canvas) {
+    super.dispatchDraw(canvas)
+    canvas.drawActionbarShadow(barSlot)
   }
 
   internal fun paint(colors: Palette) {

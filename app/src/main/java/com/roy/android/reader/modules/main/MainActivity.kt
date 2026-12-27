@@ -10,8 +10,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
+import androidx.core.graphics.Insets
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -81,14 +80,12 @@ class MainActivity : BookListActivity<MainPresenter>() {
     }
   }
 
+  override fun applyContentInsets(edges: Insets) {
+    drawer.applyInsets(edges)
+  }
+
   override fun onViewCreated(savedInstanceState: Bundle?) {
     super.onViewCreated(savedInstanceState)
-    // Let the modal drawer cover the system bars while the shelf remains inset.
-    ViewCompat.setOnApplyWindowInsetsListener(contentView) { _, insets ->
-      val types = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
-      drawer.applyInsets(insets.getInsets(types))
-      insets
-    }
     shelfDrag = ShelfDrag(panel.list, adapter as BookListAdapter).apply {
       this.canReorder = {
         Lifecycle.State.RESUMED == lifecycle.currentState && !isFinishing && presenter.canDrag
