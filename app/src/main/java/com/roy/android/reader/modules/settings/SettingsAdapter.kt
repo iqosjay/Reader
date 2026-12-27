@@ -9,7 +9,6 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
-import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.TypefaceCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
@@ -26,11 +25,7 @@ import com.roy.android.reader.modules.library.rowText
 import com.roy.android.reader.theme.Typography
 import kotlinx.coroutines.CoroutineScope
 
-class SettingsAdapter(
-  scope: CoroutineScope,
-  click: (Row, Boolean) -> Unit,
-  private val withIcons: Boolean
-) : RowAdapter(scope, click) {
+class SettingsAdapter(private val withIcons: Boolean) : RowAdapter() {
   private companion object {
     const val CATEGORY = 1
     const val PREFERENCE = 2
@@ -41,7 +36,7 @@ class SettingsAdapter(
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
     if (CATEGORY == viewType) {
       val category = CategoryView(parent.context)
-      val start = if (withIcons) { 72.dpi } else { 16.dpi }
+      val start = if (withIcons) { 56.dpi } else { 16.dpi }
       category.label.setPaddingRelative(start, 16.dpi, 16.dpi, 8.dpi)
       return Holder(category)
     }
@@ -52,7 +47,7 @@ class SettingsAdapter(
       it.updateLayoutParams<LinearLayout.LayoutParams> {
         width = 24.dpi
         height = 24.dpi
-        marginEnd = 32.dpi
+        marginEnd = 16.dpi
       }
     }
     return Holder(preference)
@@ -64,7 +59,7 @@ class SettingsAdapter(
       view.label.showLabel(row.title, palette.actionText)
       view.divider.let {
         it.isVisible = 0 < holder.bindingAdapterPosition
-        it.setBackgroundColor(ColorUtils.setAlphaComponent(palette.text, 30))
+        it.setBackgroundColor(palette.outlineVariant)
       }
       return
     }

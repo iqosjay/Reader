@@ -21,9 +21,52 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class BookOpeningViewTest {
+  @Test
+  fun repeatedBackCannotDismissTheCoverDuringPreparationOrClosing() {
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+      val finished = CountDownLatch(1)
+      var completed = 0
+      var handledDuringMotion = false
+      lateinit var transition: BookTransition
+      scenario.onActivity { activity ->
+        val image = Bitmap.createBitmap(32, 48, Bitmap.Config.ARGB_8888)
+        val page = requireNotNull(activity.current)
+        transition = BookTransition(page)
+        transition.play(BookFrames.Page(image), {
+          ++completed
+          finished.countDown()
+        }) { overlay ->
+          overlay.prepare(image, Rect(8, 8, 40, 56), Color.WHITE, image)
+          overlay.postOnAnimation {
+            if (transition.active) {
+              page.onBackPressedDispatcher.onBackPressed()
+              handledDuringMotion = transition.active
+            }
+          }
+          true
+        }
+        repeat(2) {
+          page.onBackPressedDispatcher.onBackPressed()
+          assertTrue(transition.active)
+          assertEquals(0, completed)
+        }
+      }
+      assertTrue(finished.await(5, TimeUnit.SECONDS))
+      scenario.onActivity { activity ->
+        if (com.roy.android.reader.reader.ReaderMotion.enabled(activity)) {
+          assertTrue(handledDuringMotion)
+        }
+        assertFalse(transition.active)
+        assertEquals(1, completed)
+      }
+    }
+  }
+
   @Test
   fun backBeforePaginationKeepsTheShelfUntilStopAndFinishesOnce() {
     ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
@@ -82,7 +125,10 @@ class BookOpeningViewTest {
       val bitmap = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
       val shelf = BookFrames.Shelf(bitmap, bitmap, Rect(0, 0, 8, 8), 8, 8)
       val key = BookFrames.put("a", shelf)
-      val reader = ReadingActivity("a", returnToCover = true, frameKey = key)
+      val reader = ReadingActivity("a").apply {
+        this.returnToCover = true
+        this.frameKey = key
+      }
       assertTrue(reader.args.getBoolean(BookOpening.EXTRA_RETURN_TO_COVER))
       assertNull(BookFrames.take(reader.args))
       assertNull(BookFrames.take("b", key))

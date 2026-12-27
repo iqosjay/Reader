@@ -1,6 +1,3 @@
 <resources>
-  <color name="paper">#1D1D1D</color>
-  <color name="brand">#2E2E2E</color>
-  <color name="on_brand">#FFFFFF</color>
   <bool name="light_status_bar">false</bool>
 </resources>

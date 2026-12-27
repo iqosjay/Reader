@@ -68,8 +68,8 @@ internal class CatalogListAdapter : BaseListAdapter<CatalogRow, CatalogListAdapt
     }
   }
 
-  var jump: (Position) -> Unit = {}
-  var edit: (Mark) -> Unit = {}
+  var onJump: ((Position) -> Unit)? = null
+  var onEdit: ((Mark) -> Unit)? = null
   private var colors = CatalogColors()
   private var selected = RecyclerView.NO_POSITION
 
@@ -107,11 +107,10 @@ internal class CatalogListAdapter : BaseListAdapter<CatalogRow, CatalogListAdapt
     holder.run {
       itemView.let {
         it.isSelected = active
-        it.setClickAction(row.key) { jump(Position(row.chapter, mark?.start ?: 0)) }
+        it.setClickAction(row.key) { onJump?.invoke(Position(row.chapter, mark?.start ?: 0)) }
         val editListener = mark?.let { selectedMark ->
           View.OnLongClickListener {
-            edit(selectedMark)
-            true
+            null != onEdit?.invoke(selectedMark)
           }
         }
         it.setOnLongClickListener(editListener)

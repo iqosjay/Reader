@@ -26,7 +26,6 @@ import com.roy.android.reader.modules.settings.ReadingSettingsActivity
 import com.roy.android.reader.modules.settings.SettingsActivity
 import com.roy.android.reader.modules.statistics.StatisticsActivity
 import com.roy.android.reader.modules.theme.ThemeActivity
-import com.roy.android.reader.modules.theme.ThemeEditorActivity
 import com.roy.android.reader.modules.transfer.SendBookActivity
 import com.roy.android.reader.modules.transfer.TransferActivity
 import com.roy.android.reader.parser.Position
@@ -46,9 +45,13 @@ class ReaderRoutesTest {
         MainActivity(), AboutActivity(), LicensesActivity(), LicenseDetailActivity("example.txt"),
         BookDetailActivity("book"), GroupsActivity(), HistoryActivity(), ImportActivity(),
         ArchiveActivity(), GroupBooksActivity("group"), NotesActivity("book"),
-        ContentsActivity("book", 7), ReadingActivity("book", Position(7, 19), true, "transient-frame"),
-        SearchActivity("book", true, 7), ScannerActivity(), FontActivity(), ReadingSettingsActivity(),
-        SettingsActivity(), StatisticsActivity(), ThemeActivity(), ThemeEditorActivity("saved"), TransferActivity(), SendBookActivity()
+        ContentsActivity("book", 7), ReadingActivity("book").apply {
+          this.initialPosition = Position(7, 19)
+          this.returnToCover = true
+          this.frameKey = "transient-frame"
+        },
+        SearchActivity("book").apply { this.readerChapter = 7 }, ScannerActivity(), FontActivity(), ReadingSettingsActivity(),
+        SettingsActivity(), StatisticsActivity(), ThemeActivity(), TransferActivity(), SendBookActivity()
       )
       val direct = ScannerActivity(direct = true)
       val restoredScanner = ReaderRoutes.restore(ReaderRoutes.key(direct), Bundle(direct.args))
@@ -60,6 +63,14 @@ class ReaderRoutesTest {
         assertTrue(key, ReaderRoutes.supports(key, args))
         val restored = ReaderRoutes.restore(key, args)
         assertNotSame(original, restored)
+        if (restored is ReadingActivity) {
+          assertEquals(Position(7, 19), restored.initialPosition)
+          assertTrue(restored.returnToCover)
+          assertTrue(null == restored.frameKey)
+        }
+        if (restored is SearchActivity) {
+          assertEquals(7, restored.readerChapter)
+        }
         assertEquals(original::class, restored::class)
         assertEquals(args.keySet(), restored.args.keySet())
         for (name in args.keySet()) {

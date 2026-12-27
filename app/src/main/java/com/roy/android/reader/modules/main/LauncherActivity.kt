@@ -1,6 +1,8 @@
 package com.roy.android.reader.modules.main
 
 import android.content.Intent
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
@@ -12,11 +14,19 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
 import com.roy.android.reader.App
 import com.roy.android.reader.R
 import com.roy.android.reader.base.BaseActivity
+import com.roy.android.reader.modules.theme.Appearance
+import com.roy.android.reader.modules.theme.ReaderTheme
+import com.roy.android.reader.modules.theme.appearance
 import com.roy.android.reader.repo
+import com.roy.android.reader.theme.Palette
 import java.util.UUID
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import lib.roy.android.ktv.navigation.VirtualActivityStack
 import lib.roy.android.ktv.widget.ActivityLayout
 
@@ -27,12 +37,20 @@ class LauncherActivity : AppCompatActivity() {
   internal val current: BaseActivity<*, *>?
     get() = if (::activities.isInitialized) { activities.currentActivity as? BaseActivity<*, *> } else { null }
 
+  private var activeTheme: Resources.Theme? = null
+  private lateinit var palette: MutableStateFlow<Palette>
+  internal val appearance: StateFlow<Palette> get() = palette
+
   private var navigationColor = 0
   private var enforceContrast = false
 
   @Suppress("DEPRECATION")
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    applyAppearance(repo.options.value.appearance(this))
+    lifecycleScope.launch {
+      repo.options.collect { applyAppearance(it.appearance(this@LauncherActivity)) }
+    }
     enableEdgeToEdge()
     activities = ActivityLayout(this).apply { this.id = R.id.activities }
     val stage = FrameLayout(this)
@@ -65,6 +83,28 @@ class LauncherActivity : AppCompatActivity() {
     activities.bind(this, stack, MainActivity(), ReaderRoutes, savedInstanceState?.getBundle(STACK))
     if (null == savedInstanceState) {
       deliver(intent)
+    }
+  }
+
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    Appearance.invalidateWallpaper()
+    applyAppearance(repo.options.value.appearance(this))
+  }
+
+  override fun getTheme(): Resources.Theme = activeTheme ?: super.getTheme()
+
+  private fun applyAppearance(next: Appearance) {
+    val colors = next.palette(this)
+    if (::palette.isInitialized && colors === palette.value) {
+      return
+    }
+    // Theme.setTo across different resource configurations can drop app-defined attributes.
+    activeTheme = ReaderTheme(baseContext, next).theme
+    if (::palette.isInitialized) {
+      palette.value = colors
+    } else {
+      palette = MutableStateFlow(colors)
     }
   }
 

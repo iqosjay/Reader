@@ -16,7 +16,7 @@ abstract class BookListActivity<P : BookListPresenter>(args: Bundle = Bundle.EMP
     }
   }
 
-  override fun createAdapter() = BookListAdapter(viewLifecycleOwner.lifecycleScope, ::select)
+  override fun createAdapter() = BookListAdapter(viewLifecycleOwner.lifecycleScope)
 
   override fun onViewCreated(savedInstanceState: Bundle?) {
     super.onViewCreated(savedInstanceState)

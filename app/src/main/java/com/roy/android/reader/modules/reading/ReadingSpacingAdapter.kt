@@ -7,10 +7,11 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
-import android.widget.SeekBar
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.slider.Slider
+import com.google.android.material.slider.TickVisibilityMode
 import com.roy.android.reader.common.BaseListAdapter
 import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.modules.settings.settings
@@ -18,12 +19,12 @@ import com.roy.android.reader.theme.Typography
 
 internal data class ReadingSpacingRow(val key: String, val value: Int, val ink: Int, val accent: Int, val track: Int)
 
-internal class ReadingSpacingAdapter(
-  private val change: (String, Int) -> Unit
-) : BaseListAdapter<ReadingSpacingRow, ReadingSpacingAdapter.Holder>() {
+internal class ReadingSpacingAdapter : BaseListAdapter<ReadingSpacingRow, ReadingSpacingAdapter.Holder>() {
+  var onChange: ((String, Int) -> Unit)? = null
+
   class Holder(parent: ViewGroup) : RecyclerView.ViewHolder(LinearLayout(parent.context)) {
     val label = TextView(parent.context)
-    val slider = SeekBar(parent.context)
+    val slider = Slider(parent.context)
     val value = TextView(parent.context)
 
     init {
@@ -70,44 +71,33 @@ internal class ReadingSpacingAdapter(
       }
       views.value.setTextColor(row.accent)
       views.slider.let {
-        it.setOnSeekBarChangeListener(null)
+        it.clearOnChangeListeners()
+        it.clearOnSliderTouchListeners()
         it.contentDescription = views.label.text
         it.thumbTintList = tint
-        it.progressTintList = tint
-        it.progressBackgroundTintList = ColorStateList.valueOf(row.track)
-        it.max = spec.values.lastIndex
-        it.progress = spec.values.indexOf(row.value)
+        it.trackActiveTintList = tint
+        it.trackInactiveTintList = ColorStateList.valueOf(row.track)
+        it.valueTo = spec.values.lastIndex.toFloat()
+        it.stepSize = 1f
+        it.tickVisibilityMode = TickVisibilityMode.TICK_VISIBILITY_HIDDEN
+        it.value = spec.values.indexOf(row.value).coerceAtLeast(0).toFloat()
+        it.setLabelFormatter { value -> spec.display(context, spec.values[value.toInt()]) }
         display(row.value)
-        it.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-          private var dragging = false
-
-          override fun onStartTrackingTouch(seekBar: SeekBar) {
-            dragging = true
+        it.addOnChangeListener { _, value, fromUser ->
+          if (fromUser) {
+            display(spec.values[value.toInt()])
           }
-
-          override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-            if (fromUser) {
-              val number = spec.values[progress]
-              display(number)
-              // Keyboard and accessibility actions have no touch release event.
-              if (!dragging) {
-                change(row.key, number)
-              }
-            }
-          }
-
-          override fun onStopTrackingTouch(seekBar: SeekBar) {
-            // Reflow the book only once per drag.
-            dragging = false
-            change(row.key, spec.values[seekBar.progress])
-          }
-        })
+        }
+        it.commitOnRelease { index -> onChange?.invoke(row.key, spec.values[index]) }
       }
     }
   }
 
   override fun onViewRecycled(holder: Holder) {
-    holder.slider.setOnSeekBarChangeListener(null)
+    holder.slider.let {
+      it.clearOnChangeListeners()
+      it.clearOnSliderTouchListeners()
+    }
     super.onViewRecycled(holder)
   }
 }

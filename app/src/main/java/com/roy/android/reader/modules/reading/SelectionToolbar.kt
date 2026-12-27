@@ -37,10 +37,10 @@ class SelectionToolbar(context: Context, attrs: AttributeSet?, style: Int, res: 
   private val last = RectF()
   private val arrow = Path()
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-  private val radius = 4.dpf
+  private val radius = 16.dpf
   private val tip = 8.dpi
   private val ease = FastOutSlowInInterpolator()
-  var onAction: (SelectionAction) -> Unit = {}
+  var onAction: ((SelectionAction) -> Unit)? = null
 
   init {
     setWillNotDraw(false)
@@ -79,7 +79,7 @@ class SelectionToolbar(context: Context, attrs: AttributeSet?, style: Int, res: 
     it.setPaddingRelative(8.dpi, it.paddingTop, 8.dpi, it.paddingBottom)
     it.setTextColor(Color.WHITE)
     it.rippleColor = ColorStateList.valueOf(0x33ffffff)
-    it.setClickAction { onAction(command) }
+    it.setClickAction { onAction?.invoke(command) }
   }
 
   fun show(first: RectF, last: RectF, eink: Boolean) {

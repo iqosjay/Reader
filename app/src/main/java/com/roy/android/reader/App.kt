@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import com.roy.android.reader.common.util.MyLogger
 import com.roy.android.reader.data.Repository
+import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.modules.theme.AppearanceMode
 import com.roy.android.reader.modules.theme.appearanceMode
 import kotlin.time.Duration.Companion.seconds
@@ -62,7 +63,9 @@ class App : Application() {
     MyLogger.initialize()
     repository = Repository(this)
     repository.scope.launch {
-      repository.options.map { it.appearanceMode }.distinctUntilChanged().collect { appearance ->
+      repository.options.map {
+        if (it.flag(PreferenceKeys.E_INK)) { AppearanceMode.LIGHT } else { it.appearanceMode }
+      }.distinctUntilChanged().collect { appearance ->
         val mode = when (appearance) {
           AppearanceMode.LIGHT         -> AppCompatDelegate.MODE_NIGHT_NO
           AppearanceMode.DARK          -> AppCompatDelegate.MODE_NIGHT_YES

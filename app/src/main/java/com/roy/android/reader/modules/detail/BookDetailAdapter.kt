@@ -8,11 +8,9 @@ import com.roy.android.reader.modules.library.displayAuthor
 import com.roy.android.reader.modules.library.formatName
 import kotlinx.coroutines.CoroutineScope
 
-class BookDetailAdapter(
-  scope: CoroutineScope,
-  click: (Row, Boolean) -> Unit,
-  private val ready: () -> Unit
-) : RowAdapter(scope, click) {
+class BookDetailAdapter(private val scope: CoroutineScope) : RowAdapter() {
+  var onCoverReady: (() -> Unit)? = null
+
   override fun getItemViewType(position: Int) = if (DetailRowKeys.HEADER == item(position).key) { DETAIL } else { 0 }
 
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -26,7 +24,7 @@ class BookDetailAdapter(
     val views = holder.itemView as? BookDetailRowView ?: return super.bind(holder, row)
     val book = requireNotNull(row.book)
     views.run {
-      cover.bind(scope, book, placeholder(row), !palette.eink, ready)
+      cover.bind(scope, book, placeholder(row), !palette.eink) { onCoverReady?.invoke() }
       title.showLabel(book.title, palette.text)
       author.showLabel(book.displayAuthor(context), palette.muted)
       format.showLabel(book.formatName(context), palette.muted)
@@ -35,7 +33,7 @@ class BookDetailAdapter(
       count.showLabel(context.getString(R.string.chapter_count, book.count), palette.muted)
       progress.showLabel(context.getString(R.string.progress_read, book.progress), palette.ink)
       meter.showProgress(book.progress)
-      setBackgroundColor(palette.surface)
+      setBackgroundColor(palette.containerLow)
     }
   }
 

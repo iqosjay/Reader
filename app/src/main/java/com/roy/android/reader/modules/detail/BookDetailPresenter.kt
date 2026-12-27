@@ -50,7 +50,7 @@ class BookDetailPresenter : BookPresenter() {
       context.getString(R.string.book_byline, fileSize, book.encoding)
     }
     val count = repo.splitChapters(book.id)?.starts?.size ?: book.count
-    add(Row(DetailRowKeys.HEADER, book.title, summary, book = book.copy(count = count), color = book.coverColor(context)))
+    add(Row(DetailRowKeys.HEADER, book.title, summary, book = book.copy(count = count), color = book.coverColor()))
     val readLabel = if (0L < book.updated) { R.string.resume_reading } else { R.string.start_reading }
     add(Row(DetailRowKeys.READ, context.getString(readLabel), icon = context.getString(R.string.icon_read)))
     add(Row(DetailRowKeys.CONTENTS, context.getString(R.string.contents), icon = context.getString(R.string.icon_list)))

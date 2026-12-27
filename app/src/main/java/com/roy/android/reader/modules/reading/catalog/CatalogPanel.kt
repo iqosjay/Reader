@@ -86,8 +86,8 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
   private var drawer: CatalogDrawerLayout? = null
   private var palette = CatalogColors()
   private var activity: ReadingActivity? = null
-  private var jump: ((Position) -> Unit)? = null
-  private var cancel: (() -> Unit)? = null
+  var onJump: ((Position) -> Unit)? = null
+  var onCancel: (() -> Unit)? = null
   private var pages: CatalogPagerAdapter? = null
   private var tabs: TabLayoutMediator? = null
   private var editing: Job? = null
@@ -110,7 +110,7 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
 
   init {
     val header = FrameLayout(context).also { bar ->
-      bar.minimumHeight = 56.dpi
+      bar.minimumHeight = 64.dpi
       bar.addView(cancelButton, LayoutParams(80.dpi, WRAP_CONTENT, Gravity.CENTER_VERTICAL))
       bar.addView(title, LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER).also {
         it.marginStart = 80.dpi
@@ -130,7 +130,7 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
     colors(palette.paper, palette.ink, palette.accent)
   }
 
-  fun bind(page: ReadingActivity, presenter: ReadingPresenter, onJump: (Position) -> Unit, onCancel: () -> Unit) {
+  fun bind(page: ReadingActivity, presenter: ReadingPresenter) {
     release()
     drawer = (parent as CatalogDrawerLayout).also {
       it.setDrawerTitle(Gravity.START, resources.getString(R.string.contents))
@@ -139,8 +139,6 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
     }
     activity = page
     this.presenter = presenter
-    jump = onJump
-    cancel = onCancel
   }
 
   fun colors(paper: Int, ink: Int, accent: Int) {
@@ -184,7 +182,11 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
   }
 
   private fun createPages(animated: Boolean): CatalogPagerAdapter {
-    val adapter = CatalogPagerAdapter(context, animated, ::select, ::edit)
+    val adapter = CatalogPagerAdapter(context).apply {
+      this.animated = animated
+      this.onJump = ::select
+      this.onEdit = ::edit
+    }
     pages = adapter
     adapter.colors(palette)
     pager.let {
@@ -226,13 +228,13 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
 
   private fun select(position: Position) {
     if (opened) {
-      jump?.invoke(position)
+      onJump?.invoke(position)
     }
   }
 
   private fun dismiss() {
     if (opened) {
-      cancel?.invoke()
+      onCancel?.invoke()
     }
   }
 
@@ -248,7 +250,7 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
   private fun closedByUser() {
     if (opened) {
       hide(false)
-      cancel?.invoke()
+      onCancel?.invoke()
     }
   }
 
@@ -311,8 +313,8 @@ class CatalogPanel(context: Context, attrs: AttributeSet?, style: Int, res: Int)
     pages = null
     activity = null
     presenter = null
-    jump = null
-    cancel = null
+    onJump = null
+    onCancel = null
     title.text = null
   }
 }

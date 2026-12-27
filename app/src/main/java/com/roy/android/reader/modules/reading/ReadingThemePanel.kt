@@ -25,8 +25,8 @@ internal class ReadingThemePanel(
   private val presenter: ReadingPresenter
 ) {
   private val host = page.host
-  private val inks = ReadingColorAdapter(ReadingColor.INK, ::choose)
-  private val backgrounds = ReadingColorAdapter(ReadingColor.PAPER, ::choose)
+  private val inks = ReadingColorAdapter(ReadingColor.INK).apply { this.onChoose = ::choose }
+  private val backgrounds = ReadingColorAdapter(ReadingColor.PAPER).apply { this.onChoose = ::choose }
   private var prompt: Job? = null
 
   init {
@@ -100,6 +100,8 @@ internal class ReadingThemePanel(
   fun release() {
     prompt?.cancel()
     prompt = null
+    inks.onChoose = null
+    backgrounds.onChoose = null
     views.let {
       it.themeRestore.clearClickAction()
       it.parchment.clearClickAction()

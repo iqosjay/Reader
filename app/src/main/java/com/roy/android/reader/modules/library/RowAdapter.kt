@@ -7,22 +7,23 @@ import android.graphics.drawable.RippleDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
-import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.roy.android.reader.common.BaseListAdapter
 import com.roy.android.reader.common.util.Dimensions.dpf
+import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.util.ViewUtils.clearClickAction
 import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Book
 import com.roy.android.reader.modules.detail.BookDetailRowView
 import com.roy.android.reader.theme.Palette
 import com.roy.android.reader.theme.Typography
-import kotlinx.coroutines.CoroutineScope
 
 private const val HEADER_PREFIX = "#"
 
@@ -45,14 +46,24 @@ fun View.round(color: Int, radius: Int, ripple: Boolean = false) {
     this.cornerRadius = radius.dpf
     this.setColor(color)
   }
-  background = if (ripple) { RippleDrawable(ColorStateList.valueOf(0x30000000), shape, null) } else { shape }
+  background = if (ripple) {
+    RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(Palette.contrast(color), 31)), shape, null)
+  } else {
+    shape
+  }
   clipToOutline = true
 }
 
-open class RowAdapter(
-  protected val scope: CoroutineScope,
-  protected val click: (Row, Boolean) -> Unit
-) : BaseListAdapter<Row, RowAdapter.Holder>() {
+open class RowAdapter : BaseListAdapter<Row, RowAdapter.Holder>() {
+  var onRowClick: ((Row, Boolean) -> Unit)? = null
+    set(value) {
+      val refresh = (null == field) != (null == value)
+      field = value
+      if (refresh && 0 < itemCount) {
+        notifyItemRangeChanged(0, itemCount)
+      }
+    }
+
   class Holder(views: View) : RecyclerView.ViewHolder(views) {
     val cover = when (views) {
       is BookRowView       -> views.cover
@@ -85,9 +96,9 @@ open class RowAdapter(
     }
   }
 
-  protected var palette = Palette(0, 0, false, false)
+  protected lateinit var palette: Palette
     private set
-  private var checkTint = checkColors(palette)
+  private lateinit var checkTint: ColorStateList
 
   private fun checkColors(colors: Palette) = ColorStateList(
     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
@@ -99,15 +110,16 @@ open class RowAdapter(
     setTextColor(foreground)
   }
 
-  protected fun ProgressBar.showProgress(value: Int) {
-    progressTintList = ColorStateList.valueOf(palette.ink)
-    progress = value
+  protected fun LinearProgressIndicator.showProgress(value: Int) {
+    setIndicatorColor(palette.primary)
+    trackColor = palette.containerHighest
+    setProgressCompat(value, false)
   }
 
-  protected fun placeholder(row: Row) = if (palette.eink) { palette.brand } else { row.color ?: palette.brand }
+  protected fun placeholder(row: Row) = if (palette.eink) { palette.text } else { row.color ?: palette.primary }
 
   fun recolor(colors: Palette) {
-    val changed = colors.primary != palette.primary || colors.accent != palette.accent || colors.dark != palette.dark || colors.eink != palette.eink
+    val changed = !::palette.isInitialized || colors !== palette
     palette = colors
     if (changed) {
       checkTint = checkColors(colors)
@@ -130,9 +142,9 @@ open class RowAdapter(
     val row = item(position)
     holder.let { views ->
       views.itemView.let { view ->
-        val interactive = !row.isHeader && ShelfRowKeys.QUICK != row.key
+        val interactive = null != onRowClick && !row.isHeader && ShelfRowKeys.QUICK != row.key
         if (interactive) {
-          view.setClickAction(row.key) { click(row, false) }
+          view.setClickAction(row.key) { onRowClick?.invoke(row, false) }
         } else {
           view.clearClickAction()
         }
@@ -153,14 +165,18 @@ open class RowAdapter(
     val views = holder.itemView as ItemRowView
     views.run {
       val header = row.isHeader && !row.key.contains(':')
+      val active = row.checked ?: row.selected
+      minimumHeight = if (row.detail.isBlank()) { 56.dpi } else { 72.dpi }
+      setBackgroundColor(if (active) { palette.secondaryContainer } else { palette.surface })
       label.let {
+        ViewCompat.setAccessibilityHeading(it, header)
         it.text = row.title
         it.textSize = if (header) { 14f } else { 16f }
         it.setTypeface(Typography.regular(it.context), if (header || row.selected) { Typeface.BOLD } else { Typeface.NORMAL })
         it.setTextColor(when {
-          row.selected -> palette.actionText
-          header       -> palette.ink
-          else         -> palette.text
+          active -> palette.onSecondaryContainer
+          header -> palette.primary
+          else   -> palette.text
         })
       }
       detail.let {
@@ -169,7 +185,7 @@ open class RowAdapter(
         it.text = row.detail
         it.setTextColor(palette.muted)
       }
-      isActivated = row.checked ?: row.selected
+      isActivated = active
       selectedMark.let {
         it.isVisible = row.selected && null == row.checked
         it.setColorFilter(palette.actionControl)
@@ -181,7 +197,7 @@ open class RowAdapter(
         if (null == row.color) {
           it.background = null
         } else {
-          it.round(row.color, 8)
+          it.round(row.color, 20)
         }
       }
     }

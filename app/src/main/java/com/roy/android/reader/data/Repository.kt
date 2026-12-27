@@ -22,7 +22,6 @@ import com.roy.android.reader.parser.LocalNovel
 import com.roy.android.reader.parser.NovelFormat
 import com.roy.android.reader.parser.ParseFailure
 import com.roy.android.reader.parser.parseNovel
-import com.roy.android.reader.theme.Palette
 import com.roy.android.reader.widgets.ReaderWidget
 import java.io.File
 import java.io.InputStream
@@ -111,8 +110,6 @@ class Repository(val app: Application) {
           }
         }
         val saved = settings.flow.first()
-        // Even plain white can open the full gallery. Keep its first palette read off the UI thread.
-        Palette.preload(app)
         options.value = saved
       }
       ready.value = true

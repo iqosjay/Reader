@@ -22,7 +22,6 @@ import com.roy.android.reader.modules.settings.ReadingSettingsActivity
 import com.roy.android.reader.modules.settings.SettingsActivity
 import com.roy.android.reader.modules.statistics.StatisticsActivity
 import com.roy.android.reader.modules.theme.ThemeActivity
-import com.roy.android.reader.modules.theme.ThemeEditorActivity
 import com.roy.android.reader.modules.transfer.SendBookActivity
 import com.roy.android.reader.modules.transfer.TransferActivity
 import com.roy.android.reader.parser.Position
@@ -51,7 +50,6 @@ internal object ReaderRoutes : ActivityRoutes {
   private const val SETTINGS = "settings"
   private const val STATISTICS = "statistics"
   private const val THEME = "theme"
-  private const val THEME_EDITOR = "theme_editor"
   private const val SEND_BOOK = "send_book"
   private const val TRANSFER = "transfer"
 
@@ -79,7 +77,6 @@ internal object ReaderRoutes : ActivityRoutes {
     is SettingsActivity         -> SETTINGS
     is StatisticsActivity       -> STATISTICS
     is ThemeActivity            -> THEME
-    is ThemeEditorActivity      -> THEME_EDITOR
     is SendBookActivity         -> SEND_BOOK
     is TransferActivity         -> TRANSFER
     else                        -> error(ERROR_UNREGISTERED_PAGE)
@@ -93,7 +90,7 @@ internal object ReaderRoutes : ActivityRoutes {
     MAIN, NOTES, ABOUT, LICENSES, GROUPS,
     HISTORY, IMPORT, ARCHIVE, SCANNER, FONT,
     READING_SETTINGS, SETTINGS, STATISTICS,
-    THEME, THEME_EDITOR, TRANSFER, SEND_BOOK -> true
+    THEME, TRANSFER, SEND_BOOK               -> true
     else                                     -> false
   }
 
@@ -113,16 +110,19 @@ internal object ReaderRoutes : ActivityRoutes {
       MAIN             -> MainActivity()
       NOTES            -> NotesActivity(book)
       CONTENTS         -> ContentsActivity(book, chapter)
-      READING          -> ReadingActivity(
-        book,
+      READING          -> ReadingActivity(book).also { reader ->
         if (args.containsKey(PageArgs.CHAPTER)) {
-          Position(chapter, args.getInt(PageArgs.OFFSET))
-        } else {
-          null
-        },
-        args.getBoolean(BookOpening.EXTRA_RETURN_TO_COVER)
-      )
-      SEARCH           -> SearchActivity(book, args.getBoolean(PageArgs.FROM_READER), chapter)
+          reader.initialPosition = Position(chapter, args.getInt(PageArgs.OFFSET))
+        }
+        if (args.containsKey(BookOpening.EXTRA_RETURN_TO_COVER)) {
+          reader.returnToCover = args.getBoolean(BookOpening.EXTRA_RETURN_TO_COVER)
+        }
+      }
+      SEARCH           -> SearchActivity(book).also { search ->
+        if (args.getBoolean(PageArgs.FROM_READER)) {
+          search.readerChapter = chapter
+        }
+      }
       SCANNER          -> ScannerActivity(args.getBoolean(ScannerActivity.EXTRA_DIRECT))
       SEND_BOOK        -> SendBookActivity()
       FONT             -> FontActivity()
@@ -130,7 +130,6 @@ internal object ReaderRoutes : ActivityRoutes {
       SETTINGS         -> SettingsActivity()
       STATISTICS       -> StatisticsActivity()
       THEME            -> ThemeActivity()
-      THEME_EDITOR     -> ThemeEditorActivity(args.getString(ThemeEditorActivity.EXTRA_THEME))
       TRANSFER         -> TransferActivity()
       else             -> error(ERROR_INVALID_PAGE_KEY)
     }

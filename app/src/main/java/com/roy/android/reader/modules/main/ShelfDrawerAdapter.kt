@@ -1,6 +1,11 @@
 package com.roy.android.reader.modules.main
 
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.RippleDrawable
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
@@ -17,6 +22,7 @@ import androidx.annotation.StringRes
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.R as Material
 import com.roy.android.reader.R
 import com.roy.android.reader.common.BaseListAdapter
 import com.roy.android.reader.common.util.Dimensions.dpf
@@ -43,10 +49,9 @@ internal enum class DrawerItem(
   LICENSES(R.id.drawer_licenses, R.string.licenses)
 }
 
-internal class ShelfDrawerAdapter(
-  private val select: (Int) -> Unit,
-  private var colors: Palette
-) : BaseListAdapter<DrawerItem, ShelfDrawerAdapter.Holder>() {
+internal class ShelfDrawerAdapter(private var colors: Palette) : BaseListAdapter<DrawerItem, ShelfDrawerAdapter.Holder>() {
+  var onSelect: ((Int) -> Unit)? = null
+
   class Holder(view: View) : RecyclerView.ViewHolder(view)
 
   private var stats = DrawerStats()
@@ -78,8 +83,8 @@ internal class ShelfDrawerAdapter(
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
     val view = if (HEADER == viewType) {
       Header(parent.context).apply {
-        this.today.setClickAction { select(R.id.drawer_today) }
-        this.books.setClickAction { select(R.id.drawer_books) }
+        this.today.setClickAction { onSelect?.invoke(R.id.drawer_today) }
+        this.books.setClickAction { onSelect?.invoke(R.id.drawer_books) }
       }
     } else {
       Action(parent.context)
@@ -95,7 +100,7 @@ internal class ShelfDrawerAdapter(
         val item = item(position)
         view.let {
           it.bind(item, colors, stats.archived)
-          it.button.setClickAction(item.name) { select(item.viewId) }
+          it.button.setClickAction(item.name) { onSelect?.invoke(item.viewId) }
         }
       }
     }
@@ -111,7 +116,8 @@ internal class ShelfDrawerAdapter(
       this.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
       this.setImageResource(R.drawable.ink_mountains)
     }
-    private val name = context.rowText(NO_ID, 24, bold = true, compact = true).apply {
+    private val name = context.rowText(NO_ID, 22, compact = true).apply {
+      this.setTextAppearance(Material.style.TextAppearance_Material3_TitleLarge)
       this.setText(R.string.app_name)
     }
     val today = Metric(context).apply {
@@ -140,11 +146,11 @@ internal class ShelfDrawerAdapter(
       }
       val content = LinearLayout(context).apply {
         this.orientation = LinearLayout.VERTICAL
-        this.setPaddingRelative(8.dpi, 16.dpi, 8.dpi, 12.dpi)
+        this.setPaddingRelative(20.dpi, 16.dpi, 20.dpi, 12.dpi)
         this.addView(logo, Line(48.dpi, 48.dpi).apply { this.marginStart = 8.dpi })
         this.addView(name, Line(WRAP_CONTENT, WRAP_CONTENT).apply {
           this.marginStart = 8.dpi
-          this.topMargin = 8.dpi
+          this.topMargin = 12.dpi
         })
         this.addView(metrics, Line(MATCH_PARENT, WRAP_CONTENT).apply { this.topMargin = 8.dpi })
       }
@@ -152,22 +158,13 @@ internal class ShelfDrawerAdapter(
     }
 
     fun bind(colors: Palette, stats: DrawerStats) {
-      val paper = if (colors.eink) {
-        colors.surface
-      } else {
-        val base = ColorUtils.blendARGB(colors.surface, 0xffecd5a6.toInt(), if (colors.dark) { .06f } else { .22f })
-        ColorUtils.blendARGB(base, colors.brand, .08f)
-      }
-      setBackgroundColor(paper)
+      setBackgroundColor(colors.secondaryContainer)
       mountains.let {
         it.isVisible = !colors.eink
-        if (colors.dark) {
-          it.setColorFilter(0x99b2dfdb.toInt())
-        } else {
-          it.clearColorFilter()
-        }
+        it.setColorFilter(colors.onSecondaryContainer)
+        it.alpha = .68f
       }
-      name.setTextColor(colors.text)
+      name.setTextColor(colors.onSecondaryContainer)
       today.bind(colors, resources.getString(R.string.unit_minutes, stats.minutes))
       books.bind(colors, resources.getString(R.string.drawer_book_count, stats.books))
     }
@@ -179,7 +176,7 @@ internal class ShelfDrawerAdapter(
     constructor(context: Context) : this(context, null)
 
     val label = context.rowText(NO_ID, 12, compact = true)
-    val value = context.rowText(NO_ID, 20, bold = true, compact = true)
+    val value = context.rowText(NO_ID, 22, compact = true)
 
     init {
       orientation = VERTICAL
@@ -193,9 +190,9 @@ internal class ShelfDrawerAdapter(
     }
 
     fun bind(colors: Palette, amount: String) {
-      label.setTextColor(colors.muted)
+      label.setTextColor(colors.onSecondaryContainer)
       value.let {
-        it.setTextColor(colors.text)
+        it.setTextColor(colors.onSecondaryContainer)
         it.text = amount
       }
     }
@@ -211,16 +208,17 @@ internal class ShelfDrawerAdapter(
       this.includeFontPadding = false
       this.setTextSize(TypedValue.COMPLEX_UNIT_PX, 24.dpf)
     }
-    private val label = context.rowText(NO_ID, 16)
+    private val label = context.rowText(NO_ID, 14).apply {
+      this.setTextAppearance(Material.style.TextAppearance_Material3_LabelLarge)
+    }
     private val count = context.rowText(NO_ID, 14)
     val button = LinearLayout(context).apply {
       this.orientation = HORIZONTAL
       this.gravity = Gravity.CENTER_VERTICAL
       this.minimumHeight = 56.dpi
-      this.background = context.rowRipple()
       this.isFocusable = true
-      this.setPaddingRelative(16.dpi, 8.dpi, 16.dpi, 8.dpi)
-      this.addView(icon, Line(24.dpi, 24.dpi).apply { this.marginEnd = 32.dpi })
+      this.setPaddingRelative(28.dpi, 8.dpi, 28.dpi, 8.dpi)
+      this.addView(icon, Line(24.dpi, 24.dpi).apply { this.marginEnd = 12.dpi })
       this.addView(label, Line(0, WRAP_CONTENT, 1f))
       this.addView(count, Line(WRAP_CONTENT, WRAP_CONTENT).apply { this.marginStart = 12.dpi })
     }
@@ -228,8 +226,7 @@ internal class ShelfDrawerAdapter(
     init {
       orientation = VERTICAL
       addView(divider, Line(MATCH_PARENT, 1.dpi).apply {
-        this.topMargin = 8.dpi
-        this.bottomMargin = 8.dpi
+        this.setMargins(28.dpi, 8.dpi, 28.dpi, 8.dpi)
       })
       addView(button, MATCH_PARENT, WRAP_CONTENT)
     }
@@ -237,9 +234,17 @@ internal class ShelfDrawerAdapter(
     fun bind(item: DrawerItem, colors: Palette, archived: Int) {
       divider.let {
         it.isVisible = item.divider
-        it.setBackgroundColor(ColorUtils.setAlphaComponent(colors.text, 30))
+        it.setBackgroundColor(colors.outlineVariant)
       }
-      button.id = item.viewId
+      val mask = GradientDrawable().apply {
+        this.cornerRadius = 28.dpf
+        this.setColor(Color.WHITE)
+      }
+      button.let {
+        it.id = item.viewId
+        val ripple = ColorStateList.valueOf(ColorUtils.setAlphaComponent(colors.text, 31))
+        it.background = RippleDrawable(ripple, null, InsetDrawable(mask, 12.dpi, 0, 12.dpi, 0))
+      }
       icon.let {
         if (DrawerItem.LICENSES == item) {
           val license = context.getDrawable(R.drawable.ic_open_source_licenses)?.mutate()

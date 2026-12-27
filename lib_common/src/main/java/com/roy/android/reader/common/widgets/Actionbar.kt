@@ -65,7 +65,7 @@ internal class ActionbarContent(private val context: Context, navigation: ImageV
   val contents = LinearLayout(context).apply {
     this.gravity = Gravity.CENTER_VERTICAL
     this.orientation = LinearLayout.HORIZONTAL
-    this.setPaddingRelative(titleInset, 0, 4.dpi, 0)
+    this.setPaddingRelative(titleInset, 0, 8.dpi, 0)
     val labels = LinearLayout(context).apply {
       this.orientation = LinearLayout.VERTICAL
       this.setPaddingRelative(0, 0, 12.dpi, 0)
@@ -78,7 +78,7 @@ internal class ActionbarContent(private val context: Context, navigation: ImageV
   val toolbar = FrameLayout(context).apply {
     this.addView(contents, MATCH_PARENT, MATCH_PARENT)
     this.addView(navigation, FrameLayout.LayoutParams(48.dpi, 48.dpi, Gravity.START or Gravity.CENTER_VERTICAL).apply {
-      this.marginStart = 4.dpi
+      this.marginStart = 8.dpi
     })
   }
 
@@ -220,7 +220,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
 
   init {
     isSaveFromParentEnabled = false
-    elevation = 4.dpf
+    elevation = 3.dpf
     val size = 48.dpi
     searchLayer.let {
       it.addView(magnifier, size, size)
@@ -237,7 +237,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
         clearButton.contentDescription = if (it.isNullOrEmpty()) { closeText } else { clearText }
         page?.let { owner ->
           owner.searchText = it.toString()
-          owner.onSearchChanged(owner.searchText)
+          owner.onSearchChanged?.invoke(owner.searchText)
         }
       }
       field.setOnEditorActionListener { _, action, event ->
@@ -258,7 +258,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
         if (searchOpen && keepsNavigation) {
           closeSearch()
         } else if (!searchTransitionActive && !searchOpen) {
-          page?.navigation?.click?.invoke()
+          page?.navigation?.onClick?.invoke()
         }
       }
     }
@@ -303,7 +303,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
           menu.show()
         }
       }
-      else                 -> action.click?.invoke(trailing)
+      else                 -> action.onClick?.invoke(trailing)
     }
   }
 
@@ -332,7 +332,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
       it.id = action?.id ?: View.NO_ID
       it.contentDescription = action?.description
       // TooltipCompat installs its own long-click listener on older devices.
-      val longClick = action?.longClick
+      val longClick = action?.onLongClick
       if (null != longClick) {
         TooltipCompat.setTooltipText(it, null)
         it.setOnLongClickListener { anchor ->

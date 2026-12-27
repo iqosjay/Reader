@@ -14,7 +14,6 @@ import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.KeyEvent
 import android.view.View
-import android.widget.SeekBar
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,15 +46,30 @@ import com.roy.android.reader.util.choose
 import com.roy.android.reader.util.input
 import kotlinx.coroutines.launch
 
-class ReadingActivity(
-  private val bookId: String,
-  position: Position? = null,
-  private val returnToCover: Boolean = false,
-  private val frameKey: String? = null
-) : BaseActivity<ReadingContract.IView, ReadingPresenter>(bookArgs(bookId, position?.chapter).apply {
-  position?.let { this.putInt(PageArgs.OFFSET, it.offset) }
-  this.putBoolean(BookOpening.EXTRA_RETURN_TO_COVER, returnToCover)
-}), ReadingContract.IView {
+class ReadingActivity(private val bookId: String) : BaseActivity<ReadingContract.IView, ReadingPresenter>(bookArgs(bookId)), ReadingContract.IView {
+  var initialPosition: Position?
+    get() = args.takeIf { it.containsKey(PageArgs.CHAPTER) }?.let { Position(it.getInt(PageArgs.CHAPTER), it.getInt(PageArgs.OFFSET)) }
+    set(value) {
+      args.let {
+        if (null == value) {
+          it.remove(PageArgs.CHAPTER)
+          it.remove(PageArgs.OFFSET)
+        } else {
+          it.putInt(PageArgs.CHAPTER, value.chapter)
+          it.putInt(PageArgs.OFFSET, value.offset)
+        }
+      }
+    }
+
+  var returnToCover: Boolean
+    get() = args.getBoolean(BookOpening.EXTRA_RETURN_TO_COVER)
+    set(value) {
+      args.putBoolean(BookOpening.EXTRA_RETURN_TO_COVER, value)
+    }
+
+  // The shelf snapshot is valid only for this presentation, never a restored stack.
+  internal var frameKey: String? = null
+
   private class ReadingContentView(context: Context, attrs: AttributeSet?, style: Int, res: Int) : ReadingSurface(context, attrs, style, res) {
     constructor(context: Context, attrs: AttributeSet?, style: Int) : this(context, attrs, style, 0)
     constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
@@ -106,13 +120,13 @@ class ReadingActivity(
 
   override fun onViewCreated(savedInstanceState: Bundle?) {
     super.onViewCreated(savedInstanceState)
-    val state = savedInstanceState?.takeIf { it.containsKey(PageArgs.CHAPTER) } ?: args
-    val initial = if (state.containsKey(PageArgs.CHAPTER)) {
-      Position(state.getInt(PageArgs.CHAPTER), state.getInt(PageArgs.OFFSET))
-    } else {
-      null
+    val initial = savedInstanceState?.takeIf { it.containsKey(PageArgs.CHAPTER) }?.let {
+      Position(it.getInt(PageArgs.CHAPTER), it.getInt(PageArgs.OFFSET))
+    } ?: initialPosition
+    panels = ReadingPanels(this, views, presenter).apply {
+      this.onSpeech = ::speech
+      this.onCloseBook = ::closeBook
     }
-    panels = ReadingPanels(this, views, presenter, ::speech, ::closeBook)
     // The sheet turns across the whole window. Only the text and controls need safe margins.
     ViewCompat.setOnApplyWindowInsetsListener(views) { root, insets ->
       val edges = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -135,14 +149,18 @@ class ReadingActivity(
     }
     views.run {
       selectionToolbar.onAction = ::actOnSelection
-      catalogPanel.bind(this@ReadingActivity, presenter, ::readAt, presenter::dismissControls)
+      catalogPanel.let {
+        it.bind(this@ReadingActivity, presenter)
+        it.onJump = ::readAt
+        it.onCancel = presenter::dismissControls
+      }
       reader.let { view ->
         view.percentAt = presenter::percentAt
         view.onLocation = { point ->
           presenter.pageChanged(point, view.atEnd)
           view.readingPercent = presenter.precisePercent()
           if (!position.isPressed) {
-            position.progress = presenter.percent()
+            position.value = presenter.percent().coerceIn(0, 100).toFloat()
           }
         }
         view.onInteraction = {
@@ -164,24 +182,7 @@ class ReadingActivity(
           }
         }
       }
-      position.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-        private var dragging = false
-
-        override fun onStartTrackingTouch(bar: SeekBar) {
-          dragging = true
-        }
-
-        override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
-          if (fromUser && !dragging) {
-            presenter.goToPercent(value)
-          }
-        }
-
-        override fun onStopTrackingTouch(bar: SeekBar) {
-          dragging = false
-          presenter.goToPercent(bar.progress)
-        }
-      })
+      position.commitOnRelease { presenter.goToPercent(it) }
       bookmark.setClickAction { toggleBookmark() }
       more.setClickAction { overflow() }
       previous.setClickAction { presenter.goToChapter(-1) }
@@ -298,7 +299,7 @@ class ReadingActivity(
     } else {
       views.let {
         it.reader.bind(viewLifecycleOwner.lifecycleScope, novel, presenter.position ?: Position(), config.style)
-        it.position.progress = presenter.percent()
+        it.position.value = presenter.percent().coerceIn(0, 100).toFloat()
       }
     }
   }
@@ -335,7 +336,7 @@ class ReadingActivity(
         when (it.itemId) {
           R.id.full_search  -> {
             val chapter = presenter.position?.chapter ?: 0
-            presentActivity(SearchActivity(bookId, fromReader = true, chapter = chapter))
+            presentActivity(SearchActivity(bookId).apply { this.readerChapter = chapter })
           }
           R.id.add_bookmark -> toggleBookmark()
           else              -> return@setMenuClickAction false
@@ -404,6 +405,7 @@ class ReadingActivity(
     opening.cancel()
     popup?.dismiss()
     panels.release()
+    views.selectionToolbar.onAction = null
     views.reader.close()
     super.onViewDestroyed()
   }

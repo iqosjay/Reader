@@ -40,7 +40,7 @@ internal object OpeningMotion {
   fun lift(progress: Float) = sin(PI * progress).toFloat()
 }
 
-internal class BookOpening(private val page: BaseActivity<*, *>, private val list: () -> RecyclerView) {
+internal class BookOpening(private val page: BaseActivity<*, *>, private val list: RecyclerView) {
   private val container by lazy { page.host.window.findViewById<ViewGroup>(android.R.id.content) }
   private val closing by lazy { BookTransition(page) }
 
@@ -77,7 +77,7 @@ internal class BookOpening(private val page: BaseActivity<*, *>, private val lis
     }
     val style = page.repo.readingStyle(page.repo.options.value)
     if (!canAnimate(page.host, style)) {
-      page.presentActivity(ReadingActivity(id, returnToCover = true), animated = false)
+      page.presentActivity(ReadingActivity(id).apply { this.returnToCover = true }, animated = false)
       return
     }
     val bounds = Rect()
@@ -92,7 +92,11 @@ internal class BookOpening(private val page: BaseActivity<*, *>, private val lis
       return
     }
     val key = BookFrames.put(id, frame)
-    if (!page.presentActivity(ReadingActivity(id, returnToCover = true, frameKey = key), animated = false)) {
+    val reader = ReadingActivity(id).apply {
+      this.returnToCover = true
+      this.frameKey = key
+    }
+    if (!page.presentActivity(reader, animated = false)) {
       BookFrames.take(id, key)
     }
   }
@@ -101,7 +105,7 @@ internal class BookOpening(private val page: BaseActivity<*, *>, private val lis
 
   private fun header(id: String): BookCover? {
     // The shelf can show the same book again in a regular row.
-    val holder = list().findViewHolderForAdapterPosition(0) as? RowAdapter.Holder
+    val holder = list.findViewHolderForAdapterPosition(0) as? RowAdapter.Holder
     return holder?.cover?.takeIf { it.represents(id) }
   }
 

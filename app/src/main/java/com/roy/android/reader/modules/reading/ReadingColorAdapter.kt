@@ -38,10 +38,9 @@ internal enum class ReadingColor(@get:StringRes val label: Int, @get:StringRes v
   ))
 }
 
-internal class ReadingColorAdapter(
-  private val kind: ReadingColor,
-  private val choose: (ReadingColor, Int?) -> Unit
-) : BaseListAdapter<Int?, ReadingColorAdapter.Holder>() {
+internal class ReadingColorAdapter(private val kind: ReadingColor) : BaseListAdapter<Int?, ReadingColorAdapter.Holder>() {
+  var onChoose: ((ReadingColor, Int?) -> Unit)? = null
+
   class Holder(parent: ViewGroup) : RecyclerView.ViewHolder(FrameLayout(parent.context)) {
     val swatch = ImageView(parent.context)
 
@@ -103,7 +102,7 @@ internal class ReadingColorAdapter(
       if (ReadingColor.INK == kind) {
         this.shape = GradientDrawable.OVAL
       } else {
-        this.cornerRadius = 4.dpf
+        this.cornerRadius = 12.dpf
       }
       this.setColor(fill)
       val stroke = if (checked) { 2.dpi } else { 1.dpi }
@@ -120,7 +119,7 @@ internal class ReadingColorAdapter(
         it.isSelected = checked
         it.contentDescription = label
         TooltipCompat.setTooltipText(it, label)
-        it.setClickAction(key(preset)) { choose(kind, preset) }
+        it.setClickAction(key(preset)) { onChoose?.invoke(kind, preset) }
       }
     }
   }

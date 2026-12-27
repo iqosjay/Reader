@@ -3,11 +3,8 @@ package com.roy.android.reader.database
 // DataStore and exported backups share these serialized names.
 internal object PreferenceKeys {
   const val THEME_MODE = "night"
-  const val PRIMARY = "primary"
-  const val LEGACY_ACCENT = "accent"
-  const val THEME_ACCENT = "themeAccent"
-  const val THEME_ID = "themeId"
-  const val SAVED_THEMES = "savedThemes"
+  const val THEME_SEED = "md3Seed"
+  const val WALLPAPER = "wallpaper"
   const val E_INK = "eink"
 
   const val SORT = "sort"

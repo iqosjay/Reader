@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="theme_violet">藤紫</string>
+  <string name="theme_ocean">オーシャンブルー</string>
+  <string name="theme_teal">ティール</string>
+  <string name="theme_rose">ローズ</string>
+  <string name="theme_amber">アンバー</string>
+  <string name="theme_wallpaper">壁紙の色を使う</string>
+  <string name="theme_wallpaper_name">壁紙の色</string>
+  <string name="theme_mode_title">表示モード</string>
+  <string name="theme_system">システム</string>
+  <string name="theme_color_title">配色 · %1$s</string>
+  <string name="theme_preview">本棚のプレビュー</string>
+  <string name="theme_sample_one">月明かりの書店</string>
+  <string name="theme_sample_two">続きを読む · 第3章</string>
+</resources>

@@ -47,7 +47,7 @@ abstract class ListActivity<P : ListPresenter>(args: Bundle = Bundle.EMPTY) : Ba
     }
   }
 
-  protected open fun createAdapter() = RowAdapter(viewLifecycleOwner.lifecycleScope, ::select)
+  protected open fun createAdapter() = RowAdapter()
   protected open fun firstItem(rows: List<Row>) = 0
   protected open suspend fun perform(row: Row, long: Boolean) {}
   protected open fun onRows(rows: List<Row>) {}
@@ -61,8 +61,10 @@ abstract class ListActivity<P : ListPresenter>(args: Bundle = Bundle.EMPTY) : Ba
     super.onViewCreated(savedInstanceState)
     initial = null == savedInstanceState
     manager = LinearLayoutManager(context)
-    adapter = createAdapter()
-    adapter.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
+    adapter = createAdapter().apply {
+      this.onRowClick = ::select
+      this.stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
+    }
     useActionbar(panel.barSlot, pageTitle)
     panel.let { views ->
       views.list.let {
@@ -148,7 +150,7 @@ abstract class ListActivity<P : ListPresenter>(args: Bundle = Bundle.EMPTY) : Ba
 
   override fun onPalette(colors: Palette) {
     panel.let { views ->
-      views.loadingView?.takeIf { it.isVisible }?.paint(colors)
+      views.paint(colors)
       views.list.let {
         it.setBackgroundColor(colors.background)
         it.setEmptyColors(colors.text, colors.muted)
@@ -160,7 +162,7 @@ abstract class ListActivity<P : ListPresenter>(args: Bundle = Bundle.EMPTY) : Ba
     adapter.recolor(colors)
   }
 
-  protected fun select(row: Row, long: Boolean) {
+  private fun select(row: Row, long: Boolean) {
     if (isFinishing || Lifecycle.State.RESUMED != lifecycle.currentState || (action?.isActive ?: false)) {
       return
     }

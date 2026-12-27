@@ -94,13 +94,17 @@ internal class TypographyPage(context: Context, attrs: AttributeSet?, style: Int
     TooltipCompat.setTooltipText(it, it.contentDescription)
   }
 
-  fun connect(settings: ReadingContract.ISettings, openPanel: (ReadingPanel) -> Unit, openFont: () -> Unit, chooseScript: () -> Unit) {
+  var onOpenPanel: ((ReadingPanel) -> Unit)? = null
+  var onOpenFont: (() -> Unit)? = null
+  var onChooseScript: (() -> Unit)? = null
+
+  fun connect(settings: ReadingContract.ISettings) {
     smaller.setClickAction { settings.resize(-2) }
     larger.setClickAction { settings.resize(2) }
-    font.setClickAction { openFont() }
-    conversion.setClickAction { chooseScript() }
-    moreSpacing.setClickAction { openPanel(ReadingPanel.SPACING) }
-    morePapers.setClickAction { openPanel(ReadingPanel.THEME) }
+    font.setClickAction { onOpenFont?.invoke() }
+    conversion.setClickAction { onChooseScript?.invoke() }
+    moreSpacing.setClickAction { onOpenPanel?.invoke(ReadingPanel.SPACING) }
+    morePapers.setClickAction { onOpenPanel?.invoke(ReadingPanel.THEME) }
     presets.forEach { (button, preset) ->
       button.setClickAction { settings.chooseSpacing(preset.leading, preset.paragraph, preset.letter) }
     }

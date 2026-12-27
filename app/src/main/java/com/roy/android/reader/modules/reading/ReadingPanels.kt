@@ -7,7 +7,6 @@ import android.graphics.drawable.ColorDrawable
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
-import android.widget.SeekBar
 import android.widget.TextView
 import androidx.core.view.children
 import androidx.core.view.isVisible
@@ -36,26 +35,26 @@ import kotlinx.coroutines.launch
 internal class ReadingPanels(
   page: ReadingActivity,
   private val views: ReadingSurface,
-  private val presenter: ReadingPresenter,
-  speech: () -> Unit,
-  closeBook: () -> Unit
+  private val presenter: ReadingPresenter
 ) {
+  var onSpeech: (() -> Unit)? = null
+  var onCloseBook: (() -> Unit)? = null
+
   private val host = page.host
   private val options get() = presenter.options
   private val animator = ReadingPanelAnimator(views)
-  private val settings = ReadingSettingsAdapter(
-    settings = presenter,
-    openPanel = ::openPanel,
-    openFont = { page.presentActivity(FontActivity(), animated = !options.flag(PreferenceKeys.E_INK)) },
-    chooseScript = {
+  private val settings = ReadingSettingsAdapter(presenter).apply {
+    this.onOpenPanel = ::openPanel
+    this.onOpenFont = { page.presentActivity(FontActivity(), animated = !options.flag(PreferenceKeys.E_INK)) }
+    this.onChooseScript = {
       page.viewLifecycleOwner.lifecycleScope.launch {
         host.chooseSetting(PreferenceKeys.CONVERSION, page.viewLifecycleOwner)
       }
-    },
-    openSettings = { page.presentActivity(ReadingSettingsActivity()) },
-    startAuto = ::startAuto,
-    speech = speech
-  )
+    }
+    this.onOpenSettings = { page.presentActivity(ReadingSettingsActivity()) }
+    this.onStartAuto = ::startAuto
+    this.onSpeech = { this@ReadingPanels.onSpeech?.invoke() }
+  }
   private val spacing = ReadingSpacingPanel(host, views, presenter)
   private val theme = ReadingThemePanel(page, views, presenter)
   private val sheetPadding = views.run {
@@ -85,7 +84,7 @@ internal class ReadingPanels(
         }
       }
       outside.setClickAction { presenter.tap() }
-      back.setClickAction { closeBook() }
+      back.setClickAction { onCloseBook?.invoke() }
       catalog.setClickAction { openPanel(ReadingPanel.CATALOG) }
       light.setClickAction { openPanel(ReadingPanel.BRIGHTNESS) }
       night.setClickAction { presenter.toggleNight() }
@@ -107,15 +106,13 @@ internal class ReadingPanels(
           }
         }
       }
-      brightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-        override fun onStartTrackingTouch(bar: SeekBar) {}
-        override fun onStopTrackingTouch(bar: SeekBar) {}
-        override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-          if (fromUser) {
-            presenter.setBrightness((progress + 1) * 5)
-          }
+      brightness.addOnChangeListener { _, value, fromUser ->
+        if (fromUser) {
+          presenter.setBrightness((value.toInt() + 1) * 5)
         }
-      })
+      }
+      brightness.setLabelFormatter { host.getString(R.string.unit_percent, (it.toInt() + 1) * 5) }
+      position.setLabelFormatter { host.getString(R.string.unit_percent, it.toInt()) }
       dimmer.setClickAction { adjustLight(-1) }
       brighter.setClickAction { adjustLight(1) }
       systemLight.setClickAction { presenter.setBrightness(if (systemLight.isChecked) { -1 } else { lightPercent() }) }
@@ -220,7 +217,7 @@ internal class ReadingPanels(
         it.isEnabled = !style.eink && !dark
       }
       if (!brightness.isPressed) {
-        brightness.progress = lightPercent() / 5 - 1
+        brightness.value = (lightPercent() / 5 - 1).coerceIn(0, 19).toFloat()
       }
       val interval = o.setting(PreferenceKeys.AUTO_INTERVAL)
       speed.let {
@@ -260,20 +257,22 @@ internal class ReadingPanels(
       val track = ColorStateList.valueOf(scheme.muted)
       listOf(position, brightness).forEach {
         it.thumbTintList = active
-        it.progressTintList = active
-        it.progressBackgroundTintList = track
+        it.trackActiveTintList = active
+        it.trackInactiveTintList = track
       }
       val checked = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(scheme.accent, scheme.ink))
       systemLight.buttonTintList = checked
       eyeCare.let {
-        it.thumbTintList = checked
-        it.trackTintList = checked.withAlpha(96)
+        it.thumbTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Palette.contrast(scheme.accent), scheme.ink))
+        it.trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(scheme.accent, scheme.surface))
       }
       catalogPanel.colors(scheme.paper, scheme.ink, scheme.accent)
     }
   }
 
   fun release() {
+    onSpeech = null
+    onCloseBook = null
     views.let { panel ->
       panel.reader.onPaperChanged = null
       panel.pages.let {

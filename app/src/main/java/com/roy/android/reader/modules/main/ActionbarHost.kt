@@ -23,7 +23,7 @@ internal class ActionbarHost(private val stage: FrameLayout) : PageTransitionLis
   private var restoreShelfSlot: (() -> Unit)? = null
 
   // A moving bar is outside its page's inset clipping. Constrain the shadow to the
-  // area below the status bar, leaving room underneath for the 4 dp projection.
+  // area below the status bar, leaving room underneath for the 3 dp projection.
   private val transitionLayer = FrameLayout(stage.context).apply {
     this.clipChildren = true
     this.isSaveFromParentEnabled = false

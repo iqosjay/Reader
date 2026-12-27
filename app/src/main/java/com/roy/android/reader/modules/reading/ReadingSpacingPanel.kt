@@ -15,7 +15,7 @@ internal class ReadingSpacingPanel(host: AppCompatActivity, private val views: R
     PreferenceKeys.LINE_SPACING, PreferenceKeys.PARAGRAPH_SPACING, PreferenceKeys.LETTER_SPACING, PreferenceKeys.INDENT,
     PreferenceKeys.LEFT_MARGIN, PreferenceKeys.RIGHT_MARGIN, PreferenceKeys.TOP_MARGIN, PreferenceKeys.BOTTOM_MARGIN
   )
-  private val adapter = ReadingSpacingAdapter(presenter::setSpacing)
+  private val adapter = ReadingSpacingAdapter().apply { this.onChange = presenter::setSpacing }
 
   init {
     views.let { panel ->
@@ -41,6 +41,7 @@ internal class ReadingSpacingPanel(host: AppCompatActivity, private val views: R
   }
 
   fun release() {
+    adapter.onChange = null
     views.let { panel ->
       panel.spacingReset.clearClickAction()
       panel.spacingOptions.adapter = null
