@@ -14,17 +14,18 @@ import com.roy.android.reader.common.R
 
 /** Each page owns its configuration. Only the currently displayed page can update the window's bar. */
 class ActionbarState(@IdRes internal val menuButtonId: Int) {
-  internal data class Navigation(val icon: MenuDrawable.Icon, val description: String, val click: () -> Unit)
-  internal data class Action(
-    @IdRes val id: Int,
-    @DrawableRes val icon: Int,
-    val description: String,
-    val click: ((View) -> Unit)? = null,
-    @MenuRes val menu: Int = 0,
-    val onItem: ((MenuItem) -> Boolean)? = null,
-    val drawable: Drawable? = null,
-    val longClick: ((View) -> Unit)? = null
-  )
+  internal class Navigation(val icon: MenuDrawable.Icon, val description: String) {
+    var onClick: (() -> Unit)? = null
+  }
+
+  internal class Action(@IdRes val id: Int, @DrawableRes val icon: Int, val description: String) {
+    @MenuRes var menu: Int = 0
+    var drawable: Drawable? = null
+    var onClick: ((View) -> Unit)? = null
+    var onItem: ((MenuItem) -> Boolean)? = null
+    var onLongClick: ((View) -> Unit)? = null
+  }
+
   internal data class Search(val hint: String, val clear: String, val close: String)
   internal data class Colors(val primary: Int, val onPrimary: Int, val accent: Int, val onAccent: Int)
 
@@ -62,29 +63,36 @@ class ActionbarState(@IdRes internal val menuButtonId: Int) {
   var searchBackDescription: String? = null
   var searchOpen = false
     internal set
-  var onSearchChanged: (String) -> Unit = {}
-  var onSearchMode: (Boolean) -> Unit = {}
+  var onSearchChanged: ((String) -> Unit)? = null
+  var onSearchMode: ((Boolean) -> Unit)? = null
 
   fun navigation(icon: MenuDrawable.Icon, description: String, click: () -> Unit) {
-    navigation = Navigation(icon, description, click)
+    navigation = Navigation(icon, description).apply { this.onClick = click }
     changed?.invoke()
   }
 
   fun action(@IdRes id: Int, @DrawableRes icon: Int, description: String, click: () -> Unit) {
     search = null
-    action = Action(id, icon, description, click = { click() })
+    action = Action(id, icon, description).apply { this.onClick = { click() } }
     changed?.invoke()
   }
 
   fun action(@IdRes id: Int, drawable: Drawable, description: String, longClick: (View) -> Unit, click: (View) -> Unit) {
     search = null
-    action = Action(id, 0, description, click, drawable = drawable, longClick = longClick)
+    action = Action(id, 0, description).apply {
+      this.drawable = drawable
+      this.onClick = click
+      this.onLongClick = longClick
+    }
     changed?.invoke()
   }
 
   fun overflow(@IdRes id: Int, @MenuRes menu: Int, description: String, onItem: (MenuItem) -> Boolean) {
     search = null
-    action = Action(id, R.drawable.ic_bar_more, description, menu = menu, onItem = onItem)
+    action = Action(id, R.drawable.ic_bar_more, description).apply {
+      this.menu = menu
+      this.onItem = onItem
+    }
     changed?.invoke()
   }
 
@@ -98,7 +106,7 @@ class ActionbarState(@IdRes internal val menuButtonId: Int) {
     searchText = text
     searchOpen = true
     requestKeyboard = focus
-    onSearchMode(true)
+    onSearchMode?.invoke(true)
   }
 
   // The overlay never takes focus or registers the live bar's click and search callbacks.

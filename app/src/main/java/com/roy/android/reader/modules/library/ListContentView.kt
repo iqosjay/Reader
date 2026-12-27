@@ -2,7 +2,6 @@ package com.roy.android.reader.modules.library
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
@@ -12,6 +11,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import androidx.core.view.isVisible
+import com.google.android.material.R as Material
 import com.roy.android.reader.R
 import com.roy.android.reader.common.util.Dimensions.dpf
 import com.roy.android.reader.common.util.Dimensions.dpi
@@ -39,14 +39,12 @@ class ListContentView(context: Context, attrs: AttributeSet?, style: Int, res: I
   val job = LinearLayout(context).apply {
     this.id = R.id.job
     this.orientation = VERTICAL
-    this.elevation = 12.dpf
     this.gravity = Gravity.BOTTOM
     this.visibility = GONE
-    this.setBackgroundColor(0xff263832.toInt())
   }
   val status = context.rowText(R.id.status, 14).apply {
     this.maxLines = 2
-    this.setTextColor(Color.WHITE)
+    this.setTextAppearance(Material.style.TextAppearance_Material3_BodyMedium)
     val inset = 8.dpi
     this.setPadding(inset, inset, inset, inset)
   }
@@ -55,17 +53,16 @@ class ListContentView(context: Context, attrs: AttributeSet?, style: Int, res: I
     this.gravity = Gravity.CENTER
     this.background = context.rowRipple()
     this.setText(R.string.cancel)
-    this.setTextColor(0xffffda78.toInt())
+    this.setTextAppearance(Material.style.TextAppearance_Material3_LabelLarge)
     this.setPaddingRelative(8.dpi, 0, 8.dpi, 0)
   }
   val progress = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
     this.id = R.id.progress
-    this.progressTintList = ColorStateList.valueOf(0xffffda78.toInt())
   }
 
   init {
     orientation = VERTICAL
-    addView(barSlot, MATCH_PARENT, 56.dpi)
+    addView(barSlot, MATCH_PARENT, 64.dpi)
     body.addView(list, MATCH_PARENT, MATCH_PARENT)
     addView(body, LayoutParams(MATCH_PARENT, 0, 1f))
     val controls = LinearLayout(context).apply {
@@ -79,6 +76,22 @@ class ListContentView(context: Context, attrs: AttributeSet?, style: Int, res: I
       addView(progress, MATCH_PARENT, 4.dpi)
     }
     addView(job, MATCH_PARENT, WRAP_CONTENT)
+  }
+
+  internal fun paint(colors: Palette) {
+    job.let {
+      it.elevation = if (colors.eink) { 0f } else { 3.dpf }
+      it.setBackgroundColor(colors.containerHigh)
+    }
+    status.setTextColor(colors.text)
+    cancel.setTextColor(colors.primary)
+    progress.let {
+      val tint = ColorStateList.valueOf(colors.primary)
+      it.progressTintList = tint
+      it.indeterminateTintList = tint
+      it.progressBackgroundTintList = ColorStateList.valueOf(colors.outlineVariant)
+    }
+    loadingView?.takeIf { it.isVisible }?.paint(colors)
   }
 
   internal fun startLoading(colors: Palette, onCancel: View.OnClickListener): LoadingView {

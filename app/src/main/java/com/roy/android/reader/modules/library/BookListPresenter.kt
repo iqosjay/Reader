@@ -70,7 +70,7 @@ abstract class BookListPresenter : BookPresenter() {
         val draggable = supportsDrag && 1 < sorted.size && needle.isEmpty() && ids.isEmpty()
         for (book in sorted) {
           add(Row(ShelfRowKeys.BOOK_PREFIX + book.id, book.title, date?.format(Date(book.updated)).orEmpty(),
-            book = book, color = book.coverColor(context), checked = if (ids.isEmpty()) { null } else { book.id in ids }, draggable = draggable))
+            book = book, color = book.coverColor(), checked = if (ids.isEmpty()) { null } else { book.id in ids }, draggable = draggable))
         }
       }
     }
@@ -82,7 +82,7 @@ fun Book.displayAuthor(context: Context) = author.ifBlank { context.getString(R.
 
 fun Book.formatName(context: Context) = context.getString(if (NovelFormat.EPUB == encoding) { R.string.format_epub } else { R.string.format_txt })
 
-fun Book.coverColor(context: Context): Int {
-  val family = (id.take(2).toIntOrNull(16) ?: 0) % Palette.families.size
-  return Palette.colors(context, family).getValue(Palette.SHADE_700)
+fun Book.coverColor(): Int {
+  val index = (id.take(2).toIntOrNull(16) ?: 0) % Palette.seeds.size
+  return Palette.seeds[index]
 }

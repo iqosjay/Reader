@@ -85,7 +85,7 @@ class MainPresenter : BookListPresenter() {
         null
       }
       val subtitle = chapter?.takeIf { it.isNotBlank() } ?: context.getString(R.string.last_read, recent.progress)
-      add(Row(ShelfRowKeys.HERO, recent.title, subtitle, context.getString(R.string.widget_title), recent, recent.coverColor(context)))
+      add(Row(ShelfRowKeys.HERO, recent.title, subtitle, context.getString(R.string.widget_title), recent, recent.coverColor()))
     }
     add(Row(ShelfRowKeys.QUICK))
     val sort = settings.getValue(PreferenceKeys.SORT).display(context, options.setting(PreferenceKeys.SORT))

@@ -13,13 +13,10 @@ import com.roy.android.reader.R
 import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.library.RowAdapter
-import kotlinx.coroutines.CoroutineScope
 
-internal class TransferAdapter(
-  scope: CoroutineScope,
-  click: (Row, Boolean) -> Unit,
-  private val image: () -> Bitmap?
-) : RowAdapter(scope, click) {
+internal class TransferAdapter : RowAdapter() {
+  var invitationImage: (() -> Bitmap?)? = null
+
   override fun getItemViewType(position: Int) = if (TransferRowKeys.QR == item(position).key) { QR } else { super.getItemViewType(position) }
 
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -32,7 +29,7 @@ internal class TransferAdapter(
   override fun bind(holder: Holder, row: Row) {
     val view = holder.itemView
     if (view is InvitationView) {
-      view.image = image()
+      view.image = invitationImage?.invoke()
     } else {
       super.bind(holder, row)
     }

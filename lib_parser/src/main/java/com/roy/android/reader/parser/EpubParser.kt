@@ -12,6 +12,7 @@ import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
 import org.jsoup.parser.Parser
+import org.jsoup.parser.Tag
 
 private const val CONTAINER_FILE = "META-INF/container.xml"
 
@@ -145,7 +146,9 @@ internal class EpubParser(private val file: File, private val writer: BookWriter
         return
       }
       val tag = node.normalName()
-      if (node.isBlock || "br" == tag) {
+      // XML parsing preserves EPUB markup but does not assign HTML block semantics.
+      val block = Tag.valueOf(tag).isBlock
+      if (block || "br" == tag) {
         lineBreak()
       }
       val start = text.length
@@ -172,7 +175,7 @@ internal class EpubParser(private val file: File, private val writer: BookWriter
           "a"              -> styles.add(Style(start, end, Style.LINK, resolve(path, node.attr("href"))))
         }
       }
-      if (node.isBlock) {
+      if (block) {
         lineBreak()
       }
     }

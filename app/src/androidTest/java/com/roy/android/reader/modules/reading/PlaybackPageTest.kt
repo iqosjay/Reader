@@ -36,14 +36,23 @@ class PlaybackPageTest {
           override fun choosePaper(index: Int) {}
           override fun chooseMode(mode: Mode) {}
         }
-        val adapter = ReadingSettingsAdapter(settings, {}, {}, {}, {}, {}, {})
+        val adapter = ReadingSettingsAdapter(settings)
         val initial = Options().change(PreferenceKeys.TURN_MODE, Mode.CURL.ordinal)
         assertFalse(adapter.render(initial, colors, false))
         val holder = adapter.onCreateViewHolder(FrameLayout(host), 1)
         adapter.onBindViewHolder(holder, 1)
         val page = holder.itemView as PlaybackPage
+        // A holder may predate the handler or outlive it during teardown.
+        var toggles = 0
+        page.onSpeech?.invoke()
+        adapter.onSpeech = { ++toggles }
+        page.onSpeech?.invoke()
+        adapter.onSpeech = null
+        page.onSpeech?.invoke()
+        assertEquals(1, toggles)
         assertTrue(page.curl.isSelected)
-        assertEquals(colors.ink, page.curl.backgroundTintList?.defaultColor)
+        assertEquals(colors.accent, page.curl.backgroundTintList?.defaultColor)
+        assertEquals(Color.WHITE, page.curl.currentTextColor)
         assertEquals(host.getString(turnModes.getValue(Mode.SCROLL)), page.scroll.contentDescription)
 
         val changes = mutableListOf<Any>()
@@ -64,13 +73,13 @@ class PlaybackPageTest {
         adapter.onBindViewHolder(holder, 1, changes)
         assertTrue(page.scroll.isSelected)
         assertFalse(page.curl.isSelected)
-        assertEquals(colors.ink, page.scroll.backgroundTintList?.defaultColor)
+        assertEquals(colors.accent, page.scroll.backgroundTintList?.defaultColor)
 
         assertFalse(adapter.render(next.change(PreferenceKeys.E_INK, true), colors, false))
         adapter.onBindViewHolder(holder, 1)
         assertFalse(page.scroll.isEnabled)
         assertTrue(page.instant.isSelected)
-        assertEquals(colors.ink, page.instant.backgroundTintList?.defaultColor)
+        assertEquals(colors.accent, page.instant.backgroundTintList?.defaultColor)
       }
     }
   }
@@ -102,15 +111,15 @@ class PlaybackPageTest {
             val canvas = Canvas(pixel)
             canvas.translate(-area.exactCenterX(), -(area.top + page.curl.insetTop + 2f))
             page.draw(canvas)
-            assertEquals(colors.ink, pixel.getPixel(0, 0))
+            assertEquals(colors.accent, pixel.getPixel(0, 0))
           } finally {
             pixel.recycle()
           }
         } else {
-          assertEquals(colors.ink, page.cover.backgroundTintList?.defaultColor)
+          assertEquals(colors.accent, page.cover.backgroundTintList?.defaultColor)
         }
         (page.parent as ViewGroup).removeView(page)
-        assertEquals(colors.ink, page.cover.backgroundTintList?.defaultColor)
+        assertEquals(colors.accent, page.cover.backgroundTintList?.defaultColor)
         assertEquals(colors.surface, page.instant.backgroundTintList?.defaultColor)
       }
     }

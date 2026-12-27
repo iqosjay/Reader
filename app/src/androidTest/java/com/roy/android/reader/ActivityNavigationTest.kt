@@ -165,7 +165,7 @@ class ActivityNavigationTest {
         assertTrue(closedWhileHidden)
       }
       assertDrawerClosed()
-      onView(withId(R.id.theme_mode)).check(matches(isDisplayed()))
+      onView(withId(R.id.theme_modes)).check(matches(isDisplayed()))
       pressBack()
       awaitPage(MainActivity::class.java)
       assertDrawerClosed()
@@ -491,7 +491,7 @@ class ActivityNavigationTest {
       }
       bar = view as Actionbar
       val slot = bar.parent as View
-      assertEquals(4.dpf, slot.elevation, 0f)
+      assertEquals(3.dpf, slot.elevation, 0f)
       // View initializes alpha before the provider supplies the shape.
       val outline = Outline().apply { this.alpha = 1f }
       requireNotNull(slot.outlineProvider).getOutline(slot, outline)

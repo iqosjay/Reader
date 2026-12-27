@@ -140,14 +140,14 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     }
   var location = Position()
     private set
-  var percentAt: (Position) -> Float = { readingPercent }
-  var onLocation: (Position) -> Unit = {}
-  var onBookmarkChanged: (Boolean) -> Unit = {}
+  var percentAt: ((Position) -> Float)? = null
+  var onLocation: ((Position) -> Unit)? = null
+  var onBookmarkChanged: ((Boolean) -> Unit)? = null
   var onPaperChanged: (() -> Unit)? = null
-  var onTextSelectionChanged: (Selection?, RectF?, RectF?) -> Unit = { _, _, _ -> }
-  var onError: (String) -> Unit = {}
-  var onInteraction: () -> Unit = {}
-  var onAutoEnd: () -> Unit = {}
+  var onTextSelectionChanged: ((Selection?, RectF?, RectF?) -> Unit)? = null
+  var onError: ((String) -> Unit)? = null
+  var onInteraction: (() -> Unit)? = null
+  var onAutoEnd: (() -> Unit)? = null
 
   private fun endsBook(sheet: Sheet) = source?.chapters?.lastIndex == sheet.start.chapter && sheet.lastLine
 
@@ -168,6 +168,14 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
   }
 
   fun close() {
+    percentAt = null
+    onLocation = null
+    onBookmarkChanged = null
+    onPaperChanged = null
+    onTextSelectionChanged = null
+    onError = null
+    onInteraction = null
+    onAutoEnd = null
     removeCallbacks(minute)
     removeCallbacks(autoFrame)
     autoMode = null
@@ -351,7 +359,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
         if (null != autoMode) {
           finishAuto()
         }
-        onError(context.getString(R.string.reader_layout_failed))
+        onError?.invoke(context.getString(R.string.reader_layout_failed))
       }
     }
   }
@@ -361,7 +369,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       updateHeading(position)
     }
     location = position
-    onLocation(position)
+    onLocation?.invoke(position)
   }
 
   private fun updateHeading(position: Position) {
@@ -529,7 +537,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       promote(data, data.after.last())
     }
     setAutoReading(null, autoSeconds, false)
-    onAutoEnd()
+    onAutoEnd?.invoke()
   }
 
   private fun panes(data: Window, direction: Int): List<Sheet> = when {
@@ -1043,7 +1051,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       val chapter = source?.chapters?.getOrNull(start.chapter) ?: return decoration
       preview.let {
         it.updateHeading(chapter.title, columnWidth.toFloat(), settings.ink, settings.eink)
-        it.updateProgress(if (endsBook(pages.last())) { 100f } else { percentAt(start) })
+        it.updateProgress(if (endsBook(pages.last())) { 100f } else { percentAt?.invoke(start) ?: readingPercent })
         it.updateTime()
       }
       previewPosition = start
@@ -1125,7 +1133,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     parent?.requestDisallowInterceptTouchEvent(true)
     pendingCorner = null
     performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-    onTextSelectionChanged(textSelection, null, null)
+    onTextSelectionChanged?.invoke(textSelection, null, null)
     invalidate()
   }
 
@@ -1136,7 +1144,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     selection = null
     tracking = false
     parent?.requestDisallowInterceptTouchEvent(false)
-    onTextSelectionChanged(null, null, null)
+    onTextSelectionChanged?.invoke(null, null, null)
     invalidate()
   }
 
@@ -1149,13 +1157,13 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
           return
         }
         parent?.requestDisallowInterceptTouchEvent(true)
-        onTextSelectionChanged(state.value, null, null)
+        onTextSelectionChanged?.invoke(state.value, null, null)
       }
       MotionEvent.ACTION_MOVE -> state.move(event.x, event.y)
       MotionEvent.ACTION_UP   -> {
         state.release()
         parent?.requestDisallowInterceptTouchEvent(false)
-        onTextSelectionChanged(state.value, state.first, state.last)
+        onTextSelectionChanged?.invoke(state.value, state.first, state.last)
       }
       else                    -> clearTextSelection()
     }
@@ -1173,7 +1181,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
     val present = null != visibleBookmark
     if (bookmarked != present) {
       bookmarked = present
-      onBookmarkChanged(present)
+      onBookmarkChanged?.invoke(present)
     }
   }
 
@@ -1297,7 +1305,7 @@ class ReaderView(context: Context, attrs: AttributeSet?, style: Int, res: Int) :
       return true
     }
     if (MotionEvent.ACTION_DOWN == event.actionMasked) {
-      onInteraction()
+      onInteraction?.invoke()
     }
     if (null != autoMode) {
       return super.onTouchEvent(event)

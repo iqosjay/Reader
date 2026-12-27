@@ -76,7 +76,7 @@ class LicenseDetailActivity(file: String) : BaseActivity<LicenseDetailContract.I
 
     init {
       orientation = VERTICAL
-      addView(barSlot, MATCH_PARENT, 56.dpi)
+      addView(barSlot, MATCH_PARENT, 64.dpi)
       addView(licenseScroll, LayoutParams(MATCH_PARENT, 0, 1f))
       licenseScroll.addView(licenseText, MATCH_PARENT, WRAP_CONTENT)
     }

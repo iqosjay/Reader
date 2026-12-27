@@ -14,6 +14,7 @@ import android.widget.LinearLayout.LayoutParams as Line
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import androidx.core.graphics.ColorUtils
+import com.google.android.material.R as Material
 import com.google.android.material.button.MaterialButton
 import com.roy.android.reader.R
 import com.roy.android.reader.common.util.Dimensions.dpf
@@ -26,13 +27,16 @@ internal class LoadingView(context: Context, attrs: AttributeSet?, style: Int, r
   constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
   constructor(context: Context) : this(context, null)
 
-  private val surface = GradientDrawable().apply { this.cornerRadius = 4.dpf }
+  private val surface = GradientDrawable().apply { this.cornerRadius = 28.dpf }
   private val card = LinearLayout(context).apply {
     this.orientation = LinearLayout.VERTICAL
     this.background = surface
-    this.setPaddingRelative(24.dpi, 20.dpi, 24.dpi, 8.dpi)
+    this.setPaddingRelative(24.dpi, 24.dpi, 24.dpi, 16.dpi)
   }
-  private val title = context.rowText(NO_ID, 20, bold = true).apply { this.setText(R.string.import_loading) }
+  private val title = context.rowText(NO_ID, 24).apply {
+    this.setTextAppearance(Material.style.TextAppearance_Material3_HeadlineSmall)
+    this.setText(R.string.import_loading)
+  }
   private val status = context.rowText(NO_ID, 14, lines = 2).apply {
     this.accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE
   }
@@ -40,7 +44,7 @@ internal class LoadingView(context: Context, attrs: AttributeSet?, style: Int, r
   private val percent = context.rowText(NO_ID, 14, lines = 1)
   val cancel = MaterialButton(context, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
     this.isAllCaps = false
-    this.textSize = 14f
+    this.setTextAppearance(Material.style.TextAppearance_Material3_LabelLarge)
     this.minHeight = 48.dpi
     this.minWidth = 64.dpi
     this.backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
@@ -81,9 +85,9 @@ internal class LoadingView(context: Context, attrs: AttributeSet?, style: Int, r
   fun paint(colors: Palette) {
     eink = colors.eink
     setBackgroundColor(if (eink) { colors.background } else { 0x52000000 })
-    card.elevation = if (eink) { 0f } else { 8.dpf }
+    card.elevation = if (eink) { 0f } else { 6.dpf }
     surface.let {
-      it.setColor(colors.surface)
+      it.setColor(colors.containerHigh)
       it.setStroke(if (eink) { 1.dpi } else { 0 }, colors.text)
     }
     title.setTextColor(colors.text)
@@ -98,7 +102,7 @@ internal class LoadingView(context: Context, attrs: AttributeSet?, style: Int, r
     meter.let {
       it.progressTintList = tint
       it.indeterminateTintList = tint
-      it.progressBackgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 48))
+      it.progressBackgroundTintList = ColorStateList.valueOf(colors.outlineVariant)
     }
     updateProgress()
   }

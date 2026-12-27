@@ -1,31 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <style name="Base.Theme.Reader" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-    <item name="colorPrimary">@color/brand</item>
-    <item name="colorPrimaryVariant">@color/brand</item>
-    <item name="colorPrimaryDark">@color/brand</item>
-    <item name="colorOnPrimary">@color/on_brand</item>
+  <style name="Theme.Reader" parent="Theme.Material3.DayNight.NoActionBar">
+    <item name="colorPrimary">@color/primary</item>
+    <item name="colorOnPrimary">@color/on_primary</item>
+    <item name="colorPrimaryContainer">@color/primary_container</item>
+    <item name="colorOnPrimaryContainer">@color/on_primary_container</item>
     <item name="colorSecondary">@color/secondary</item>
-    <item name="colorSecondaryVariant">?attr/colorSecondary</item>
     <item name="colorOnSecondary">@color/on_secondary</item>
-    <item name="colorControlActivated">?attr/colorSecondary</item>
-    <item name="colorAccent">@color/secondary</item>
-    <item name="android:colorAccent">@color/secondary</item>
+    <item name="colorSecondaryContainer">@color/secondary_container</item>
+    <item name="colorOnSecondaryContainer">@color/on_secondary_container</item>
+    <item name="colorTertiary">@color/tertiary</item>
+    <item name="colorOnTertiary">@color/on_tertiary</item>
+    <item name="colorTertiaryContainer">@color/tertiary_container</item>
+    <item name="colorOnTertiaryContainer">@color/on_tertiary_container</item>
+    <item name="colorSurface">@color/surface</item>
+    <item name="colorSurfaceDim">@color/surface_dim</item>
+    <item name="colorSurfaceBright">@color/surface_bright</item>
+    <item name="colorSurfaceContainerLowest">@color/surface_container_lowest</item>
+    <item name="colorSurfaceContainerLow">@color/surface_container_low</item>
+    <item name="colorSurfaceContainer">@color/surface_container</item>
+    <item name="colorSurfaceContainerHigh">@color/surface_container_high</item>
+    <item name="colorSurfaceContainerHighest">@color/surface_container_highest</item>
+    <item name="colorOnSurface">@color/ink</item>
+    <item name="colorSurfaceVariant">@color/surface_variant</item>
+    <item name="colorOnSurfaceVariant">@color/muted</item>
+    <item name="colorSurfaceInverse">@color/surface_inverse</item>
+    <item name="colorOnSurfaceInverse">@color/on_surface_inverse</item>
+    <item name="colorPrimaryInverse">@color/primary_inverse</item>
+    <item name="colorOutline">@color/outline</item>
+    <item name="colorOutlineVariant">@color/outline_variant</item>
+    <item name="colorError">@color/error</item>
+    <item name="colorOnError">@color/on_error</item>
+    <item name="colorErrorContainer">@color/error_container</item>
+    <item name="colorOnErrorContainer">@color/on_error_container</item>
+    <item name="android:colorBackground">@color/surface</item>
+    <item name="colorOnBackground">@color/ink</item>
+    <item name="android:windowBackground">@color/surface</item>
+    <item name="textInputStyle">@style/Widget.Material3.TextInputLayout.OutlinedBox</item>
+    <item name="colorControlActivated">?attr/colorPrimary</item>
+    <item name="colorAccent">?attr/colorPrimary</item>
+    <item name="android:colorAccent">?attr/colorPrimary</item>
     <item name="android:windowLightStatusBar">@bool/light_status_bar</item>
-    <item name="android:windowBackground">@color/paper</item>
-    <item name="android:fontFamily">@font/noto_sc</item>
-    <item name="fontFamily">@font/noto_sc</item>
     <item name="android:windowActionModeOverlay">true</item>
   </style>
-  <style name="Theme.Reader" parent="Base.Theme.Reader" />
+
+  <bool name="light_status_bar">true</bool>
+
+  <style name="ReaderEink" parent="">
+    <item name="colorPrimary">@android:color/black</item>
+    <item name="colorOnPrimary">@android:color/white</item>
+    <item name="colorPrimaryContainer">@android:color/white</item>
+    <item name="colorOnPrimaryContainer">@android:color/black</item>
+    <item name="colorSecondary">@android:color/black</item>
+    <item name="colorOnSecondary">@android:color/white</item>
+    <item name="colorSecondaryContainer">@android:color/white</item>
+    <item name="colorOnSecondaryContainer">@android:color/black</item>
+    <item name="colorTertiary">@android:color/black</item>
+    <item name="colorOnTertiary">@android:color/white</item>
+    <item name="colorTertiaryContainer">@android:color/white</item>
+    <item name="colorOnTertiaryContainer">@android:color/black</item>
+    <item name="colorSurface">@android:color/white</item>
+    <item name="colorSurfaceDim">@android:color/white</item>
+    <item name="colorSurfaceBright">@android:color/white</item>
+    <item name="colorSurfaceContainerLowest">@android:color/white</item>
+    <item name="colorSurfaceContainerLow">@android:color/white</item>
+    <item name="colorSurfaceContainer">@android:color/white</item>
+    <item name="colorSurfaceContainerHigh">@android:color/white</item>
+    <item name="colorSurfaceContainerHighest">@android:color/white</item>
+    <item name="colorOnSurface">@android:color/black</item>
+    <item name="colorSurfaceVariant">@android:color/white</item>
+    <item name="colorOnSurfaceVariant">@android:color/black</item>
+    <item name="colorSurfaceInverse">@android:color/white</item>
+    <item name="colorOnSurfaceInverse">@android:color/black</item>
+    <item name="colorPrimaryInverse">@android:color/black</item>
+    <item name="colorOutline">@android:color/black</item>
+    <item name="colorOutlineVariant">@android:color/black</item>
+    <item name="colorError">@android:color/black</item>
+    <item name="colorOnError">@android:color/white</item>
+    <item name="colorErrorContainer">@android:color/white</item>
+    <item name="colorOnErrorContainer">@android:color/black</item>
+    <item name="android:colorBackground">@android:color/white</item>
+    <item name="colorOnBackground">@android:color/black</item>
+    <item name="android:windowBackground">@android:color/white</item>
+    <item name="colorControlActivated">@android:color/black</item>
+    <item name="colorAccent">@android:color/black</item>
+    <item name="android:colorAccent">@android:color/black</item>
+  </style>
+
   <style name="Icon">
     <item name="android:layout_width">48dp</item>
     <item name="android:layout_height">48dp</item>
     <item name="android:gravity">center</item>
-    <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
     <item name="android:fontFamily">@font/material_icons</item>
     <item name="fontFamily">@font/material_icons</item>
     <item name="android:textSize">24sp</item>
-    <item name="android:clickable">true</item>
-    <item name="android:focusable">true</item>
   </style>
 </resources>

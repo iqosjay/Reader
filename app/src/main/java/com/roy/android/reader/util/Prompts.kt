@@ -10,7 +10,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.roy.android.reader.R
@@ -43,9 +42,11 @@ internal suspend fun AlertDialog.Builder.await(
     val dialog = create()
     var result = CANCEL
     if (null != list && null != owner) {
-      val adapter = RowAdapter(owner.lifecycleScope) { item, _ ->
-        result = entries.indexOf(item)
-        dialog.dismiss()
+      val adapter = RowAdapter().apply {
+        this.onRowClick = { item, _ ->
+          result = entries.indexOf(item)
+          dialog.dismiss()
+        }
       }
       val palette = host.repo.options.value.palette(host)
       adapter.render(entries, palette)

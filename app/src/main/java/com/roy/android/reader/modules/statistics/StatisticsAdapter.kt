@@ -4,9 +4,8 @@ import android.view.ViewGroup
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.library.RowAdapter
 import com.roy.android.reader.modules.library.round
-import kotlinx.coroutines.CoroutineScope
 
-class StatisticsAdapter(scope: CoroutineScope) : RowAdapter(scope, { _, _ -> }) {
+class StatisticsAdapter : RowAdapter() {
   override fun getItemViewType(position: Int) = if (StatisticsRowKeys.SUMMARY == item(position).key) { STATS } else { 0 }
 
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -21,9 +20,9 @@ class StatisticsAdapter(scope: CoroutineScope) : RowAdapter(scope, { _, _ -> }) 
     val views = holder.itemView
     if (views is StatisticsRowView) {
       views.run {
-        round(palette.brand, 12)
-        eyebrow.showLabel(row.icon, palette.onBrand)
-        headline.showLabel(row.title, palette.onBrand)
+        round(palette.primaryContainer, 20)
+        eyebrow.showLabel(row.icon, palette.onPrimaryContainer)
+        headline.showLabel(row.title, palette.onPrimaryContainer)
         action.let {
           it.round(palette.action, 20)
           it.showLabel(row.detail, palette.onAction)

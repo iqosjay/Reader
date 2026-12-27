@@ -136,7 +136,7 @@ class ScannerActivity(direct: Boolean = false) : BaseActivity<ScannerContract.IV
   }
 
   override fun onPalette(colors: Palette) {
-    content.scannerGuide.setPrimary(colors.brand)
+    content.scannerGuide.setPrimary(if (colors.dark) { colors.primary } else { colors.primaryContainer })
   }
 
   override fun onStart() {
@@ -237,7 +237,7 @@ class ScannerActivity(direct: Boolean = false) : BaseActivity<ScannerContract.IV
           .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
           .build()
           .also {
-            it.setAnalyzer(analysisExecutor, QRAnalyzer(presenter::onQRDecoded))
+            it.setAnalyzer(analysisExecutor, QRAnalyzer().apply { this.onDecoded = presenter::onQRDecoded })
           }
         imageAnalysis = analysis
         cameraProvider = provider
@@ -336,7 +336,7 @@ class ScannerActivity(direct: Boolean = false) : BaseActivity<ScannerContract.IV
 
     init {
       orientation = VERTICAL
-      addView(scannerToolbarContainer, MATCH_PARENT, 56.dpi)
+      addView(scannerToolbarContainer, MATCH_PARENT, 64.dpi)
       val preview = FrameLayout(context).apply {
         this.setBackgroundColor(Color.BLACK)
         this.addView(scannerPreview, MATCH_PARENT, MATCH_PARENT)

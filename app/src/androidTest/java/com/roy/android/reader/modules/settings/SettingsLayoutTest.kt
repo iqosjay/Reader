@@ -1,6 +1,5 @@
 package com.roy.android.reader.modules.settings
 
-import android.graphics.Color
 import android.os.Bundle
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
@@ -17,7 +16,6 @@ import com.roy.android.reader.database.Options
 import com.roy.android.reader.modules.library.ItemRowView
 import com.roy.android.reader.modules.library.isHeader
 import com.roy.android.reader.repo
-import com.roy.android.reader.theme.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -33,7 +31,7 @@ class SettingsLayoutTest {
   fun categoriesAreNonInteractiveAndPreferenceRowsCanBeReused() = runBlocking(Dispatchers.Main) {
     val context = ContextThemeWrapper(InstrumentationRegistry.getInstrumentation().targetContext, R.style.Theme_Reader)
     val parent = FrameLayout(context)
-    val palette = Palette(Color.WHITE, Palette.accent(context, Color.WHITE), false, false)
+    val palette = Options().palette(context)
     val settings = SettingsPresenter().use { it.rows(context.repo, Bundle.EMPTY).first() }
     val keys = settings.map { it.key }
     assertTrue(SettingsRowKeys.APPEARANCE in keys)
@@ -42,7 +40,7 @@ class SettingsLayoutTest {
     for (withIcons in listOf(true, false)) {
       val rows = if (withIcons) { settings } else { Options().readingRows(context) }
       assertEquals(if (withIcons) { 3 } else { 4 }, rows.count { it.isHeader })
-      val adapter = SettingsAdapter(this, { _, _ -> }, withIcons)
+      val adapter = SettingsAdapter(withIcons).apply { this.onRowClick = { _, _ -> } }
       adapter.render(rows, palette)
       val header = adapter.onCreateViewHolder(parent, adapter.getItemViewType(0))
       val preference = adapter.onCreateViewHolder(parent, adapter.getItemViewType(1))
@@ -52,7 +50,7 @@ class SettingsLayoutTest {
           val label = (header.itemView as ViewGroup).descendants.single { R.id.label == it.id } as TextView
           assertFalse(header.itemView.isClickable)
           assertTrue(ViewCompat.isAccessibilityHeading(label))
-          assertEquals(if (withIcons) { 72.dpi } else { 16.dpi }, label.paddingStart)
+          assertEquals(if (withIcons) { 56.dpi } else { 16.dpi }, label.paddingStart)
           assertEquals(palette.actionText, label.currentTextColor)
         } else {
           adapter.onBindViewHolder(preference, index)

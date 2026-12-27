@@ -6,11 +6,12 @@ import com.roy.android.reader.modules.library.BookListAdapter
 
 internal class ShelfDrag(
   private val list: RecyclerView,
-  private val adapter: BookListAdapter,
-  private val enabled: () -> Boolean,
-  private val save: (List<String>) -> Unit,
-  private val onDragChanged: (Boolean) -> Unit
+  private val adapter: BookListAdapter
 ) : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
+  var canReorder: (() -> Boolean)? = null
+  var onOrderChanged: ((List<String>) -> Unit)? = null
+  var onDragChanged: ((Boolean) -> Unit)? = null
+
   private val helper = ItemTouchHelper(this)
   private var dragged: RecyclerView.ViewHolder? = null
   private var origin = RecyclerView.NO_POSITION
@@ -32,7 +33,7 @@ internal class ShelfDrag(
   override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
 
   private fun canMove(holder: RecyclerView.ViewHolder) =
-    enabled() && !list.isComputingLayout && holder.itemView.parent === list && adapter.canDrag(holder.bindingAdapterPosition)
+    (canReorder?.invoke() ?: false) && !list.isComputingLayout && holder.itemView.parent === list && adapter.canDrag(holder.bindingAdapterPosition)
 
   override fun getDragDirs(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
     return if (canMove(viewHolder)) { super.getDragDirs(recyclerView, viewHolder) } else { 0 }
@@ -49,14 +50,14 @@ internal class ShelfDrag(
     super.onSelectedChanged(viewHolder, actionState)
     if (ItemTouchHelper.ACTION_STATE_DRAG == actionState && null != viewHolder && canMove(viewHolder)) {
       dragged = viewHolder
-      onDragChanged(true)
+      onDragChanged?.invoke(true)
       origin = viewHolder.bindingAdapterPosition
     } else if (ItemTouchHelper.ACTION_STATE_IDLE == actionState) {
       val holder = dragged ?: return
       dragged = null
-      onDragChanged(false)
+      onDragChanged?.invoke(false)
       if (origin != holder.bindingAdapterPosition && canMove(holder)) {
-        save(adapter.shelfIds())
+        onOrderChanged?.invoke(adapter.shelfIds())
       }
     }
   }
@@ -70,7 +71,7 @@ internal class ShelfDrag(
     if (!adapter.canDrag(to) || !adapter.moveBook(from, to)) {
       return false
     }
-    save(adapter.shelfIds())
+    onOrderChanged?.invoke(adapter.shelfIds())
     list.scrollToPosition(to)
     return true
   }
@@ -93,7 +94,7 @@ internal class ShelfDrag(
       return
     }
     dragged = null
-    onDragChanged(false)
+    onDragChanged?.invoke(false)
     // End ItemTouchHelper's selection and edge auto-scroll before detaching the list.
     list.run {
       requestDisallowInterceptTouchEvent(true)

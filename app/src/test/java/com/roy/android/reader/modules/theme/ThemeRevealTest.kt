@@ -12,7 +12,7 @@ class ThemeRevealTest {
       val origins = corners + listOf(width / 2 to height / 2, width / 5 to height * 3 / 4)
       for ((x, y) in origins) {
         val farthest = corners.maxOf { (cx, cy) -> hypot((cx - x).toDouble(), (cy - y).toDouble()) }
-        val radius = revealRadius(width, height, x, y)
+        val radius = revealRadius(width, height, x.toFloat(), y.toFloat())
         assertTrue(radius.toDouble() in farthest..(farthest + 1.01))
       }
     }

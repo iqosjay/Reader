@@ -62,17 +62,21 @@ internal class PlaybackPage(context: Context, attrs: AttributeSet?, style: Int, 
     ))
   }
 
-  fun connect(chooseMode: (Mode) -> Unit, startAuto: () -> Unit, toggleSpeech: () -> Unit, openSettings: () -> Unit) {
+  var onStartAuto: (() -> Unit)? = null
+  var onSpeech: (() -> Unit)? = null
+  var onOpenSettings: (() -> Unit)? = null
+
+  fun connect(settings: ReadingContract.ISettings) {
     modes.forEach { (button, mode) ->
       button.run {
         contentDescription = context.getString(turnModes.getValue(mode))
         TooltipCompat.setTooltipText(this, contentDescription)
-        setClickAction(1L) { chooseMode(mode) }
+        setClickAction(1L) { settings.chooseMode(mode) }
       }
     }
-    automatic.setClickAction { startAuto() }
-    speech.setClickAction { toggleSpeech() }
-    more.setClickAction { openSettings() }
+    automatic.setClickAction { onStartAuto?.invoke() }
+    speech.setClickAction { onSpeech?.invoke() }
+    more.setClickAction { onOpenSettings?.invoke() }
   }
 
   fun render(page: SettingsPage, mode: Mode) {
@@ -183,11 +187,11 @@ internal class PlaybackPage(context: Context, attrs: AttributeSet?, style: Int, 
     indicator.run {
       shape.addRoundRect(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat(), radius, radius, Path.Direction.CW)
     }
-    fill.color = colors.ink
+    fill.color = colors.accent
     canvas.drawPath(shape, fill)
     super.dispatchDraw(canvas)
     // Clip the contrasting glyphs to the moving edge, including partial labels.
-    val contrast = Palette.contrast(colors.ink)
+    val contrast = Palette.contrast(colors.accent)
     canvas.withSave {
       clipPath(shape)
       bounds.forEach { (button, area) ->

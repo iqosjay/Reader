@@ -6,15 +6,17 @@ import androidx.activity.result.contract.ActivityResultContracts
 import com.roy.android.reader.base.BaseActivity
 import com.roy.android.reader.data.MimeTypes
 
-class BookPicker(owner: BaseActivity<*, *>, onSelected: (List<Uri>, Uri?) -> Unit) {
+class BookPicker(owner: BaseActivity<*, *>) {
+  var onSelected: ((List<Uri>, Uri?) -> Unit)? = null
+
   private val documents by owner.activityResult(ActivityResultContracts.OpenMultipleDocuments()) { list ->
     if (list.isNotEmpty()) {
-      onSelected(list, null)
+      onSelected?.invoke(list, null)
     }
   }
 
   private val tree by owner.activityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-    uri?.let { onSelected(emptyList(), it) }
+    uri?.let { onSelected?.invoke(emptyList(), it) }
   }
 
   fun files() = documents.launch(arrayOf(ClipDescription.MIMETYPE_TEXT_PLAIN, MimeTypes.EPUB, MimeTypes.BINARY))

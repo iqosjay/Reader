@@ -1,7 +1,6 @@
 package com.roy.android.reader.modules.library
 
 import android.content.res.Configuration
-import android.graphics.Color
 import android.view.ContextThemeWrapper
 import android.view.View
 import androidx.core.view.isVisible
@@ -12,7 +11,9 @@ import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.database.Book
 import com.roy.android.reader.modules.detail.BookDetailAdapter
 import com.roy.android.reader.modules.detail.BookDetailRowView
-import com.roy.android.reader.theme.Palette
+import com.roy.android.reader.database.Options
+import com.roy.android.reader.database.PreferenceKeys
+import com.roy.android.reader.modules.settings.palette
 import com.roy.android.reader.widgets.BookCover
 import kotlin.math.abs
 import kotlinx.coroutines.MainScope
@@ -76,12 +77,12 @@ class BookListLayoutTest {
       val metadata = listOf(row.label, row.author, row.format, detail.title, detail.author, detail.format)
       val scope = MainScope()
       try {
-        val shelf = BookListAdapter(scope) { _, _ -> }
-        val details = BookDetailAdapter(scope, { _, _ -> }) {}
+        val shelf = BookListAdapter(scope)
+        val details = BookDetailAdapter(scope)
         for ((id, encoding) in listOf("a" to "UTF-8", "b" to "EPUB")) {
           val book = Book(id.repeat(64), "file", "Title", "Author", encoding, 1)
           for (eink in listOf(false, true)) {
-            val palette = Palette(Color.WHITE, Color.BLACK, false, eink)
+            val palette = Options().change(PreferenceKeys.E_INK, eink).palette(context)
             shelf.render(listOf(Row("book:" + book.id, book.title, book = book)), palette)
             details.render(listOf(Row("#book", book.title, book = book)), palette)
             shelf.onBindViewHolder(source, 0)

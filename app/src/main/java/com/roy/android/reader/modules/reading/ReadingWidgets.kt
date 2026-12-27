@@ -13,6 +13,7 @@ import androidx.annotation.IdRes
 import androidx.annotation.StringRes
 import androidx.core.content.res.ResourcesCompat
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.slider.Slider
 import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.theme.R as ThemeR
 import com.roy.android.reader.theme.Typography
@@ -72,7 +73,7 @@ internal fun Context.readingAction(@IdRes id: Int, @StringRes text: Int) =
     it.minWidth = 48.dpi
     it.insetTop = 4.dpi
     it.insetBottom = 4.dpi
-    it.cornerRadius = 4.dpi
+    it.cornerRadius = 20.dpi
     it.setPaddingRelative(4.dpi, it.paddingTop, 4.dpi, it.paddingBottom)
     if (0 != text) {
       it.setText(text)
@@ -91,3 +92,23 @@ internal fun Context.readingOption(@IdRes id: Int, @StringRes text: Int = 0, sp:
     button.iconPadding = 0
     button.iconSize = 22.dpi
   }
+
+// Repaginate once on release. Keyboard and accessibility changes have no touch release.
+internal fun Slider.commitOnRelease(commit: (Int) -> Unit) {
+  var dragging = false
+  addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+    override fun onStartTrackingTouch(slider: Slider) {
+      dragging = true
+    }
+
+    override fun onStopTrackingTouch(slider: Slider) {
+      dragging = false
+      commit(slider.value.toInt())
+    }
+  })
+  addOnChangeListener { _, value, fromUser ->
+    if (fromUser && !dragging) {
+      commit(value.toInt())
+    }
+  }
+}

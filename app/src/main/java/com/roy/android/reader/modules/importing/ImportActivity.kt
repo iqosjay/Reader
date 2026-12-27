@@ -14,7 +14,9 @@ import com.roy.android.reader.util.input
 class ImportActivity : RowsActivity<ImportPresenter>() {
   override fun createPresenter() = ImportPresenter()
   override val heading = R.string.import_books
-  private val picker = BookPicker(this) { files, tree -> presenter.importBooks(files, tree) }
+  private val picker = BookPicker(this).apply {
+    this.onSelected = { files, tree -> presenter.importBooks(files, tree) }
+  }
 
   override suspend fun perform(row: Row, long: Boolean) {
     when (row.key) {

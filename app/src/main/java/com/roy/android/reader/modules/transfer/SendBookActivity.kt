@@ -14,7 +14,7 @@ class SendBookActivity : RowsActivity<SendBookPresenter>() {
   override val searchHint = R.string.find_books
   override val emptyState = EmptyState(R.string.direct_no_books)
 
-  override fun createAdapter() = BookListAdapter(viewLifecycleOwner.lifecycleScope, ::select)
+  override fun createAdapter() = BookListAdapter(viewLifecycleOwner.lifecycleScope)
 
   override suspend fun perform(row: Row, long: Boolean) {
     val book = row.book ?: return

@@ -3,7 +3,6 @@ package com.roy.android.reader.modules.settings
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
-import androidx.lifecycle.lifecycleScope
 import com.roy.android.reader.R
 import com.roy.android.reader.data.MimeTypes
 import com.roy.android.reader.modules.importing.ImportActivity
@@ -16,7 +15,7 @@ import com.roy.android.reader.util.confirm
 
 class SettingsActivity : RowsActivity<SettingsPresenter>() {
   override fun createPresenter() = SettingsPresenter()
-  override fun createAdapter() = SettingsAdapter(viewLifecycleOwner.lifecycleScope, ::select, withIcons = true)
+  override fun createAdapter() = SettingsAdapter(withIcons = true)
   override val heading = R.string.settings
 
   private val backup by activityResult(ActivityResultContracts.CreateDocument(MimeTypes.ZIP)) { uri ->

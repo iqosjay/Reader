@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="theme_violet">Ink violet</string>
+  <string name="theme_ocean">Ocean blue</string>
+  <string name="theme_teal">Teal</string>
+  <string name="theme_rose">Rose</string>
+  <string name="theme_amber">Amber</string>
+  <string name="theme_wallpaper">Use wallpaper colors</string>
+  <string name="theme_wallpaper_name">Wallpaper</string>
+  <string name="theme_mode_title">Display mode</string>
+  <string name="theme_system">System</string>
+  <string name="theme_color_title">Color · %1$s</string>
+  <string name="theme_preview">Bookshelf preview</string>
+  <string name="theme_sample_one">The Moonlit Bookshop</string>
+  <string name="theme_sample_two">Keep reading · Chapter 3</string>
+</resources>

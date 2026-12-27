@@ -2,9 +2,6 @@ package com.roy.android.reader.modules.main
 
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.util.AttributeSet
@@ -13,12 +10,13 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.roy.android.reader.R
-import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.widgets.MenuDrawable
 import com.roy.android.reader.data.Task
 import com.roy.android.reader.database.PreferenceKeys
@@ -50,10 +48,13 @@ import kotlinx.coroutines.launch
 class MainActivity : BookListActivity<MainPresenter>() {
   override fun createPresenter() = MainPresenter()
   override val heading = R.string.shelf
-  private val picker = BookPicker(this) { files, tree -> presenter.importBooks(files, tree) }
-  private val opening = BookOpening(this) { panel.list }
+  private val picker = BookPicker(this).apply {
+    this.onSelected = { files, tree -> presenter.importBooks(files, tree) }
+  }
+  private val opening by lazy { BookOpening(this, panel.list) }
   private val drawer get() = (contentView as MainContentView).drawer
   internal val drawerOpen get() = drawer.isDrawerOpen(Gravity.START)
+  private var busy = false
   private lateinit var menu: FloatingMenu
   private lateinit var shelfDrag: ShelfDrag
 
@@ -82,16 +83,23 @@ class MainActivity : BookListActivity<MainPresenter>() {
 
   override fun onViewCreated(savedInstanceState: Bundle?) {
     super.onViewCreated(savedInstanceState)
-    panel.list.setPadding(0, 0, 0, 96.dpi)
-    shelfDrag = ShelfDrag(
-      panel.list, adapter as BookListAdapter,
-      enabled = {
+    // Let the modal drawer cover the system bars while the shelf remains inset.
+    ViewCompat.setOnApplyWindowInsetsListener(contentView) { _, insets ->
+      val types = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
+      drawer.applyInsets(insets.getInsets(types))
+      insets
+    }
+    shelfDrag = ShelfDrag(panel.list, adapter as BookListAdapter).apply {
+      this.canReorder = {
         Lifecycle.State.RESUMED == lifecycle.currentState && !isFinishing && presenter.canDrag
-      },
-      save = presenter::saveShelfOrder,
-      onDragChanged = { drawer.lock(ShelfDrawerLayout.Lock.DRAG, it) }
-    )
-    drawer.bind(viewLifecycleOwner, onBackPressedDispatcher, ::selectDrawerItem)
+      }
+      this.onOrderChanged = presenter::saveShelfOrder
+      this.onDragChanged = { drawer.lock(ShelfDrawerLayout.Lock.DRAG, it) }
+    }
+    drawer.let {
+      it.onSelect = ::selectDrawerItem
+      it.bind(viewLifecycleOwner, onBackPressedDispatcher)
+    }
     onSelectionChanged(presenter.selectedIds.size)
     visible {
       presenter.drawerStats().collect { drawer.showStats(it) }
@@ -99,13 +107,14 @@ class MainActivity : BookListActivity<MainPresenter>() {
     menu.run {
       onExpandedChanged = { drawer.lock(ShelfDrawerLayout.Lock.FAB, it) }
       bind(viewLifecycleOwner, onBackPressedDispatcher)
-      action(menuDevice) { presentActivity(ImportActivity()) }
-      action(menuNetwork, presenter::networkWarning)
+      onDevice = { presentActivity(ImportActivity()) }
+      onNetwork = presenter::networkWarning
     }
     viewLifecycleOwner.lifecycleScope.launch {
       viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
         presenter.observeRequests { id ->
           drawer.dismiss()
+          menu.reset()
           opening.cancel()
           presentActivity(ReadingActivity(id))
         }
@@ -135,11 +144,13 @@ class MainActivity : BookListActivity<MainPresenter>() {
 
   override fun onSearchModeChanged(open: Boolean) {
     drawer.lock(ShelfDrawerLayout.Lock.SEARCH, open)
+    menu.setAvailable(!open && !busy && presenter.selectedIds.isEmpty())
   }
 
   override fun onSelectionChanged(count: Int) {
     val selecting = 0 < count
     drawer.lock(ShelfDrawerLayout.Lock.SELECTION, selecting)
+    menu.setAvailable(!selecting && !busy && !actionbar.searchOpen)
     if (selecting) {
       actionbar.navigation(MenuDrawable.Icon.BACK, getString(R.string.back)) {
         presenter.setSelection(emptySet())
@@ -153,26 +164,14 @@ class MainActivity : BookListActivity<MainPresenter>() {
 
   override fun showTask(task: Task?) {
     super.showTask(task)
-    menu.setBusy(null != task)
+    busy = null != task
+    menu.setAvailable(!busy && !actionbar.searchOpen && presenter.selectedIds.isEmpty())
   }
 
   override fun onPalette(colors: Palette) {
     super.onPalette(colors)
     drawer.paint(colors)
-    menu.menuFab.let {
-      it.backgroundTintList = ColorStateList.valueOf(colors.action)
-      it.supportImageTintList = ColorStateList.valueOf(colors.onAction)
-    }
-    for (icon in listOf(menu.iconDevice, menu.iconNetwork)) {
-      val fill = GradientDrawable().apply {
-        this.shape = GradientDrawable.OVAL
-        this.setColor(colors.action)
-      }
-      icon.let {
-        it.background = RippleDrawable(getColorStateList(R.color.fab_ripple), fill, null)
-        it.imageTintList = ColorStateList.valueOf(colors.onAction)
-      }
-    }
+    menu.paint(colors)
   }
 
   override suspend fun onShelfAction(row: Row) {
@@ -236,7 +235,7 @@ class MainActivity : BookListActivity<MainPresenter>() {
   internal fun onNewIntent(intent: Intent) {
     opening.cancel()
     drawer.dismiss()
-    menu.collapse()
+    menu.reset()
     val uris = linkedSetOf<Uri>()
     when (intent.action) {
       Intent.ACTION_VIEW          -> intent.data?.let { uris.add(it) }

@@ -18,10 +18,11 @@ internal data class SheetColors(val paper: Int, val ink: Int, val accent: Int) {
   val surface = ColorUtils.blendARGB(paper, ink, .09f)
 
   fun paint(button: MaterialButton, selected: Boolean = false, fill: Int = surface) {
-    val color = if (selected) { ink } else { fill }
+    val color = if (selected) { accent } else { fill }
     val label = if (selected) { Palette.contrast(color) } else { ink }
     button.run {
       isSelected = selected
+      strokeWidth = 0
       backgroundTintList = ColorStateList.valueOf(color)
       setTextColor(label)
       iconTint = ColorStateList.valueOf(label)
@@ -42,15 +43,14 @@ internal data class SheetColors(val paper: Int, val ink: Int, val accent: Int) {
 
 internal data class SettingsPage(val index: Int, val options: Options, val colors: SheetColors, val speaking: Boolean)
 
-internal class ReadingSettingsAdapter(
-  private val settings: ReadingContract.ISettings,
-  private val openPanel: (ReadingPanel) -> Unit,
-  private val openFont: () -> Unit,
-  private val chooseScript: () -> Unit,
-  private val openSettings: () -> Unit,
-  private val startAuto: () -> Unit,
-  private val speech: () -> Unit
-) : BaseListAdapter<SettingsPage, ReadingSettingsAdapter.Holder>() {
+internal class ReadingSettingsAdapter(private val settings: ReadingContract.ISettings) : BaseListAdapter<SettingsPage, ReadingSettingsAdapter.Holder>() {
+  var onOpenPanel: ((ReadingPanel) -> Unit)? = null
+  var onOpenFont: (() -> Unit)? = null
+  var onChooseScript: (() -> Unit)? = null
+  var onOpenSettings: (() -> Unit)? = null
+  var onStartAuto: (() -> Unit)? = null
+  var onSpeech: (() -> Unit)? = null
+
   class Holder(view: ViewGroup) : RecyclerView.ViewHolder(view)
 
   private var mode = Mode.COVER
@@ -60,9 +60,19 @@ internal class ReadingSettingsAdapter(
 
   override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
     val page = if (0 == viewType) {
-      TypographyPage(parent.context).also { it.connect(settings, openPanel, openFont, chooseScript) }
+      TypographyPage(parent.context).also { typography ->
+        typography.connect(settings)
+        typography.onOpenPanel = { onOpenPanel?.invoke(it) }
+        typography.onOpenFont = { onOpenFont?.invoke() }
+        typography.onChooseScript = { onChooseScript?.invoke() }
+      }
     } else {
-      PlaybackPage(parent.context).also { it.connect(settings::chooseMode, startAuto, speech, openSettings) }
+      PlaybackPage(parent.context).also { playback ->
+        playback.connect(settings)
+        playback.onStartAuto = { onStartAuto?.invoke() }
+        playback.onSpeech = { onSpeech?.invoke() }
+        playback.onOpenSettings = { onOpenSettings?.invoke() }
+      }
     }
     page.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     return Holder(page)

@@ -93,7 +93,7 @@ class AboutActivity : BaseActivity<AboutContract.IView, AboutPresenter>(), About
       views.aboutName.setTextColor(colors.text)
       views.aboutVersion.setTextColor(colors.muted)
       val icon = ColorStateList.valueOf(colors.actionIcon)
-      val surface = ColorStateList.valueOf(colors.surface)
+      val surface = ColorStateList.valueOf(colors.containerLow)
       val ripple = ColorStateList.valueOf(ColorUtils.setAlphaComponent(colors.text, 32))
       listOf(views.aboutEmail, views.aboutGithub, views.aboutLicenses).forEach { button ->
         button.setTextColor(colors.text)
@@ -142,7 +142,7 @@ class AboutActivity : BaseActivity<AboutContract.IView, AboutPresenter>(), About
 
     init {
       orientation = VERTICAL
-      addView(barSlot, MATCH_PARENT, 56.dpi)
+      addView(barSlot, MATCH_PARENT, 64.dpi)
       addView(aboutScroll, LayoutParams(MATCH_PARENT, 0, 1f))
       aboutScroll.addView(body, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
       val icon = ImageView(context).apply {

@@ -8,7 +8,7 @@ import com.roy.android.reader.parser.Position
 fun BaseActivity<*, *>.openPosition(id: String, chapter: Int, offset: Int) {
   when {
     args.getBoolean(PageArgs.FROM_READER) -> finish(bookArgs(id, chapter).apply { this.putInt(PageArgs.OFFSET, offset) })
-    this is LocationsActivity<*>          -> replaceActivity(ReadingActivity(id, Position(chapter, offset)))
-    else                                  -> presentActivity(ReadingActivity(id, Position(chapter, offset)))
+    this is LocationsActivity<*>          -> replaceActivity(ReadingActivity(id).apply { this.initialPosition = Position(chapter, offset) })
+    else                                  -> presentActivity(ReadingActivity(id).apply { this.initialPosition = Position(chapter, offset) })
   }
 }

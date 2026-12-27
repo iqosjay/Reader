@@ -57,7 +57,7 @@ class BookCover(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
   internal fun represents(bookId: String) = key?.startsWith(keyPrefix(bookId)) ?: false
   internal val readyForSnapshot get() = request?.isCompleted ?: false
 
-  fun bind(scope: CoroutineScope, book: Book, tone: Int, shared: Boolean, ready: () -> Unit = {}) {
+  fun bind(scope: CoroutineScope, book: Book, tone: Int, shared: Boolean, ready: (() -> Unit)? = null) {
     transitionName = if (shared) { nameFor(book.id) } else { null }
     round(tone, 4)
     initial.let {
@@ -70,7 +70,7 @@ class BookCover(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     }
     val next = keyPrefix(book.id) + book.coverRevision
     if (key == next && readyForSnapshot) {
-      ready()
+      ready?.invoke()
       return
     }
     request?.cancel()
@@ -81,7 +81,7 @@ class BookCover(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
       val bitmap = withContext(Dispatchers.IO) { sampled(repository.cover(book), 360, 540) }
       if (next == key) {
         photo.setImageBitmap(bitmap)
-        ready()
+        ready?.invoke()
       }
     }
   }

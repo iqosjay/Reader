@@ -1,7 +1,6 @@
 package com.roy.android.reader.modules.notes
 
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.os.Bundle
 import android.view.View
@@ -16,7 +15,6 @@ import com.google.android.material.snackbar.Snackbar
 import com.roy.android.reader.R
 import com.roy.android.reader.common.util.Dimensions.dpf
 import com.roy.android.reader.database.Mark
-import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.library.RowsActivity
 import com.roy.android.reader.modules.library.bookArgs
@@ -37,7 +35,7 @@ class NotesActivity(bookId: String = "") : RowsActivity<NotesPresenter>(bookArgs
   override val searchHint = R.string.find_notes
   override val emptyState = EmptyState(R.string.empty_marks, R.drawable.ic_empty_marks, R.string.empty_marks_hint)
 
-  private val notesAdapter by lazy { NotesAdapter(viewLifecycleOwner.lifecycleScope, ::select) }
+  private val notesAdapter = NotesAdapter()
   private val displayed = MutableStateFlow<List<Row>>(emptyList())
   private val deleteIcon by lazy { getString(R.string.icon_delete) }
   private val iconPaint by lazy {
@@ -45,7 +43,6 @@ class NotesActivity(bookId: String = "") : RowsActivity<NotesPresenter>(bookArgs
       this.typeface = ResourcesCompat.getFont(context, ThemeR.font.material_icons)
       this.textSize = 24.dpf
       this.textAlign = Paint.Align.CENTER
-      this.color = Color.WHITE
     }
   }
   private val swipe = ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT) {
@@ -61,7 +58,10 @@ class NotesActivity(bookId: String = "") : RowsActivity<NotesPresenter>(bookArgs
         viewHolder.itemView.let { row ->
           canvas.withSave {
             clipRect(row.right + dX, row.top.toFloat(), row.right.toFloat(), row.bottom.toFloat())
-            drawColor(if (repo.options.value.flag(PreferenceKeys.E_INK)) { Color.BLACK } else { 0xffc62828.toInt() })
+            host.appearance.value.let { colors ->
+              drawColor(colors.error)
+              iconPaint.color = colors.onError
+            }
             val x = row.right - 32.dpf
             val y = (row.top + row.bottom - iconPaint.ascent() - iconPaint.descent()) / 2f
             drawText(deleteIcon, x, y, iconPaint)

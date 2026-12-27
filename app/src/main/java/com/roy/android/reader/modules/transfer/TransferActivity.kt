@@ -23,8 +23,8 @@ class TransferActivity : RowsActivity<TransferPresenter>() {
   override val heading = R.string.wifi_title
   private var ownsSecureFlag = false
 
-  override fun createAdapter(): RowAdapter = TransferAdapter(viewLifecycleOwner.lifecycleScope, ::select) {
-    (presenter.directStatus.value as? DirectStatus.Waiting)?.qr
+  override fun createAdapter(): RowAdapter = TransferAdapter().apply {
+    this.invitationImage = { (presenter.directStatus.value as? DirectStatus.Waiting)?.qr }
   }
 
   private val network by activityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->

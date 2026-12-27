@@ -11,8 +11,8 @@ import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams as Line
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet.PARENT_ID
-import androidx.core.content.res.use
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.R as Material
 import com.roy.android.reader.R
 import com.roy.android.reader.common.util.Dimensions.dpi
 
@@ -24,7 +24,9 @@ internal class BookRowView(context: Context, attrs: AttributeSet?, style: Int, r
   constructor(context: Context) : this(context, null)
 
   val cover = context.bookCover(2)
-  val label = context.rowText(R.id.label, 18, bold = true, lines = 1, compact = true)
+  val label = context.rowText(R.id.label, 16, lines = 1, compact = true).apply {
+    this.setTextAppearance(Material.style.TextAppearance_Material3_TitleMedium)
+  }
   val author = context.rowText(R.id.author, 14, lines = 1, compact = true)
   val separator = context.bookSeparator()
   val format = context.rowText(R.id.format, 14, compact = true)
@@ -80,8 +82,6 @@ internal class BookRowView(context: Context, attrs: AttributeSet?, style: Int, r
   }
   val divider = View(context).apply {
     this.id = R.id.divider
-    this.background = context.obtainStyledAttributes(intArrayOf(androidx.appcompat.R.attr.colorControlNormal)).use { it.getDrawable(0) }
-    this.alpha = .16f
   }
 
   init {
@@ -97,7 +97,7 @@ internal class BookRowView(context: Context, attrs: AttributeSet?, style: Int, r
     })
     addView(bookSummary, LayoutParams(0, WRAP_CONTENT).apply {
       this.marginStart = 16.dpi
-      this.topMargin = 10.dpi
+      this.topMargin = 12.dpi
       this.marginEnd = 12.dpi
       this.startToEnd = R.id.cover
       this.endToStart = R.id.actions
@@ -109,7 +109,7 @@ internal class BookRowView(context: Context, attrs: AttributeSet?, style: Int, r
       this.bottomToBottom = R.id.cover
     })
     addView(divider, LayoutParams(0, 1.dpi).apply {
-      this.topMargin = 10.dpi
+      this.topMargin = 12.dpi
       this.startToStart = R.id.book_summary
       this.endToEnd = R.id.book_summary
       this.topToBottom = R.id.book_summary

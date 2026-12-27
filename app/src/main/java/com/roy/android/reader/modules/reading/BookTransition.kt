@@ -26,8 +26,9 @@ internal class BookTransition(private val page: BaseActivity<*, *>) : DefaultLif
   private var animator: ValueAnimator? = null
   private var finished: (() -> Unit)? = null
   private val timeout = Runnable { cancel() }
-  private val back = object : OnBackPressedCallback(true) {
-    override fun handleOnBackPressed() = cancel()
+  // The shelf already owns Back while the outgoing page is still folding onto its cover.
+  private val closingBack = object : OnBackPressedCallback(true) {
+    override fun handleOnBackPressed() {}
   }
 
   val active get() = null != layer
@@ -51,7 +52,7 @@ internal class BookTransition(private val page: BaseActivity<*, *>) : DefaultLif
     layer = overlay
     container.addView(overlay, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     if (closing) {
-      page.onBackPressedDispatcher.addCallback(page, back)
+      page.onBackPressedDispatcher.addCallback(page, closingBack)
     }
     page.lifecycle.addObserver(this)
     overlay.postDelayed(timeout, if (closing) { 180L } else { 1500L })
@@ -175,7 +176,7 @@ internal class BookTransition(private val page: BaseActivity<*, *>) : DefaultLif
     finished = null
     layer = null
     page.lifecycle.removeObserver(this)
-    back.remove()
+    closingBack.remove()
     stopMotion(overlay)
     container.removeView(overlay)
     end?.invoke()

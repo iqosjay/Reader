@@ -3,7 +3,6 @@ package com.roy.android.reader
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
-import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -22,10 +21,38 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RecyclerListViewTest {
   @Test
+  fun rowsOnlyHandleInputWhileACallbackIsPresent() {
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+      scenario.onActivity { host ->
+        val adapter = RowAdapter()
+        adapter.render(listOf(Row("first")), host.appearance.value)
+        val holder = adapter.onCreateViewHolder(FrameLayout(host), 0)
+        adapter.onBindViewHolder(holder, 0)
+        assertFalse(holder.itemView.isClickable)
+        var clicks = 0
+        adapter.onRowClick = { row, long ->
+          assertEquals("first", row.key)
+          assertFalse(long)
+          ++clicks
+        }
+        adapter.onBindViewHolder(holder, 0)
+        assertTrue(holder.itemView.performClick())
+        assertEquals(1, clicks)
+        adapter.onRowClick = null
+        adapter.onBindViewHolder(holder, 0)
+        assertFalse(holder.itemView.isClickable)
+        assertFalse(holder.itemView.performClick())
+        assertEquals(1, clicks)
+      }
+    }
+  }
+
+
+  @Test
   fun internalEmptyStateFollowsLoadingSearchAndUndo() {
     ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
       scenario.onActivity { host ->
-        val rows = RowAdapter(host.lifecycleScope) { _, _ -> }
+        val rows = RowAdapter().apply { this.recolor(host.appearance.value) }
         val title = host.getString(R.string.empty_marks)
         val hint = host.getString(R.string.empty_marks_hint)
         val list = RecyclerListView(host).apply {
@@ -72,7 +99,7 @@ class RecyclerListViewTest {
     ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
       scenario.onActivity { host ->
         val empty = EmptyView(host)
-        val original = RowAdapter(host.lifecycleScope) { _, _ -> }
+        val original = RowAdapter().apply { this.recolor(host.appearance.value) }
         val list = RecyclerListView(host).apply {
           this.layoutManager = LinearLayoutManager(host)
           this.emptyView = empty
@@ -94,7 +121,7 @@ class RecyclerListViewTest {
         list.isEmptyViewEnabled = true
         assertEquals(View.VISIBLE, empty.visibility)
 
-        val replacement = RowAdapter(host.lifecycleScope) { _, _ -> }
+        val replacement = RowAdapter().apply { this.recolor(host.appearance.value) }
         replacement.updateItems(listOf(Row("second")))
         list.swapAdapter(replacement, true)
         assertFalse(original.hasObservers())

@@ -30,9 +30,7 @@ import com.roy.android.reader.reader.ReaderMotion
 import com.roy.android.reader.repo
 import com.roy.android.reader.theme.Palette
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import lib.roy.android.ktv.base.VirtualActivity
@@ -84,15 +82,13 @@ abstract class BaseActivity<IV : IBaseView, P : BasePresenter<IV>>(args: Bundle 
     }
     onViewCreated(savedPageState)
     visible {
-      repo.options.map { it.palette(host) }
-        .distinctUntilChanged { a, b -> a.primary == b.primary && a.accent == b.accent && a.dark == b.dark && a.eink == b.eink }
-        .collect { colors ->
-          paintWindow(windowSurface(colors))
-          if (null != barSlot) {
-            actionbar.paint(colors)
-          }
-          onPalette(colors)
+      host.appearance.collect { colors ->
+        paintWindow(windowSurface(colors))
+        if (null != barSlot) {
+          actionbar.paint(colors)
         }
+        onPalette(colors)
+      }
     }
   }
 
@@ -101,7 +97,7 @@ abstract class BaseActivity<IV : IBaseView, P : BasePresenter<IV>>(args: Bundle 
     barSlot = slot
     slot.let {
       it.clipChildren = false
-      it.elevation = 4.dpf
+      it.elevation = 3.dpf
     }
     actionbar.let {
       it.title = title

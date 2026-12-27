@@ -32,7 +32,7 @@ internal abstract class CatalogPage(context: Context, attrs: AttributeSet?, styl
     this.isFocusable = true
     this.visibility = INVISIBLE
     val grip = ImageView(context).apply {
-      this.elevation = 4.dpf
+      this.elevation = 3.dpf
       this.isDuplicateParentStateEnabled = true
       this.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
       this.setBackgroundResource(R.drawable.catalog_scroll_background)
@@ -103,10 +103,6 @@ internal abstract class CatalogPage(context: Context, attrs: AttributeSet?, styl
   fun release() {
     scroller.release()
     list.adapter = null
-    rows.let {
-      it.jump = {}
-      it.edit = {}
-    }
   }
 }
 

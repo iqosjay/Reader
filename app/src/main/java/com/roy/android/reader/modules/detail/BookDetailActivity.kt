@@ -27,12 +27,14 @@ class BookDetailActivity(private val bookId: String) : RowsActivity<BookDetailPr
   override val heading = R.string.book_details
   private var current: Book? = null
   private var savedItemAnimator: RecyclerView.ItemAnimator? = null
-  private val opening = BookOpening(this) { panel.list }
+  private val opening by lazy { BookOpening(this, panel.list) }
   private val cover by activityResult(ActivityResultContracts.OpenDocument()) { uri ->
     uri?.let { presenter.changeCover(bookId, it) }
   }
 
-  override fun createAdapter() = BookDetailAdapter(viewLifecycleOwner.lifecycleScope, ::select, ::coverReady)
+  override fun createAdapter() = BookDetailAdapter(viewLifecycleOwner.lifecycleScope).apply {
+    this.onCoverReady = ::coverReady
+  }
 
   override fun onViewCreated(savedInstanceState: Bundle?) {
     super.onViewCreated(savedInstanceState)

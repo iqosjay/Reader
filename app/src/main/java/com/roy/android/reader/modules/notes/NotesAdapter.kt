@@ -4,11 +4,9 @@ import android.text.TextUtils
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.roy.android.reader.modules.library.ItemRowView
-import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.library.RowAdapter
-import kotlinx.coroutines.CoroutineScope
 
-class NotesAdapter(scope: CoroutineScope, click: (Row, Boolean) -> Unit) : RowAdapter(scope, click) {
+class NotesAdapter : RowAdapter() {
   override fun getItemViewType(position: Int) = if (item(position).key.startsWith(MARK_ROW_PREFIX)) { MARK } else { super.getItemViewType(position) }
 
   fun markId(holder: RecyclerView.ViewHolder): String? {

@@ -9,19 +9,20 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.ViewOutlineProvider
-import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
 import androidx.annotation.IdRes
 import androidx.annotation.StringRes
-import androidx.appcompat.widget.SwitchCompat
 import androidx.appcompat.widget.TooltipCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.checkbox.MaterialCheckBox
+import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.slider.Slider
+import com.google.android.material.slider.TickVisibilityMode
 import com.roy.android.reader.R
 import com.roy.android.reader.common.util.Dimensions.dpf
 import com.roy.android.reader.common.util.Dimensions.dpi
@@ -71,7 +72,8 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
   val back = backButton(R.id.back)
   val title = label(R.id.title).also {
     it.maxLines = 1
-    (it.layoutParams as LinearLayout.LayoutParams).marginStart = 12.dpi
+    it.textSize = 22f
+    (it.layoutParams as LinearLayout.LayoutParams).marginStart = 16.dpi
   }
   val bookmark = icon(R.id.bookmark, R.string.icon_bookmark, R.string.add_bookmark)
   val more = icon(R.id.more, R.string.icon_more, R.string.book_options)
@@ -79,11 +81,11 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
     sheet.id = R.id.top
     sheet.isClickable = true
     sheet.visibility = INVISIBLE
-    sheet.elevation = 4.dpf
+    sheet.elevation = 3.dpf
     sheet.outlineProvider = ViewOutlineProvider.BOUNDS
     val row = context.readingRow(back, title, bookmark, more)
-    row.setPaddingRelative(4.dpi, 0, 4.dpi, 0)
-    sheet.addView(row, LayoutParams(MATCH_PARENT, 56.dpi))
+    row.setPaddingRelative(8.dpi, 0, 8.dpi, 0)
+    sheet.addView(row, LayoutParams(MATCH_PARENT, 64.dpi))
   }
 
   val previous = chapterButton(R.id.previous, R.string.icon_skip_previous, R.string.prev_chapter)
@@ -100,7 +102,7 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
   val dimmer = icon(R.id.dimmer, R.string.icon_dim, R.string.reader_dim)
   val brightness = slider(R.id.brightness, R.string.brightness, 19)
   val brighter = icon(R.id.brighter, R.string.icon_light, R.string.reader_bright)
-  val systemLight = CheckBox(context).apply {
+  val systemLight = MaterialCheckBox(context).apply {
     this.id = R.id.system_light
     this.isSaveEnabled = false
     this.typeface = Typography.regular(context)
@@ -111,7 +113,7 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
     this.layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
     this.setText(R.string.follow_system)
   }
-  val eyeCare = SwitchCompat(context).apply {
+  val eyeCare = MaterialSwitch(context).apply {
     this.id = R.id.eye_care
     this.isSaveEnabled = false
     this.typeface = Typography.regular(context)
@@ -252,11 +254,13 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
     it.includeFontPadding = false
   }
 
-  private fun slider(@IdRes id: Int, @StringRes description: Int, limit: Int) = SeekBar(context).also {
+  private fun slider(@IdRes id: Int, @StringRes description: Int, limit: Int) = Slider(context).also {
     it.id = id
     it.layoutParams = LinearLayout.LayoutParams(0, 48.dpi, 1f)
     it.isSaveEnabled = false
-    it.max = limit
+    it.valueTo = limit.toFloat()
+    it.stepSize = 1f
+    it.tickVisibilityMode = TickVisibilityMode.TICK_VISIBILITY_HIDDEN
     it.contentDescription = context.getString(description)
   }
 
@@ -286,7 +290,14 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
   private fun sheet(@IdRes id: Int, vararg rows: View, horizontalPadding: Int = 8, bottomPadding: Int = 8) = LinearLayout(context).also { panel ->
     panel.id = id
     panel.layoutParams = LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM)
-    panel.elevation = 8.dpf
+    panel.elevation = 3.dpf
+    panel.clipToOutline = true
+    panel.outlineProvider = object : ViewOutlineProvider() {
+      override fun getOutline(view: View, outline: android.graphics.Outline) {
+        // The sheet meets the window edge. Only its upper corners are exposed.
+        outline.setRoundRect(0, 0, view.width, view.height + 28.dpi, 28.dpf)
+      }
+    }
     panel.visibility = INVISIBLE
     panel.orientation = LinearLayout.VERTICAL
     panel.isClickable = true

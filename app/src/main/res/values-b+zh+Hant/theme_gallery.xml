@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="theme_violet">書墨紫</string>
+  <string name="theme_ocean">海藍</string>
+  <string name="theme_teal">青綠</string>
+  <string name="theme_rose">玫瑰</string>
+  <string name="theme_amber">琥珀</string>
+  <string name="theme_wallpaper">使用桌布配色</string>
+  <string name="theme_wallpaper_name">桌布配色</string>
+  <string name="theme_mode_title">顯示模式</string>
+  <string name="theme_system">跟隨系統</string>
+  <string name="theme_color_title">配色 · %1$s</string>
+  <string name="theme_preview">書架預覽</string>
+  <string name="theme_sample_one">月光下的書店</string>
+  <string name="theme_sample_two">繼續閱讀 · 第三章</string>
+</resources>

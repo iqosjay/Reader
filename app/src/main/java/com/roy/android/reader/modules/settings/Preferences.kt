@@ -10,24 +10,14 @@ import com.roy.android.reader.database.Options
 import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.theme.AppearanceMode
-import com.roy.android.reader.modules.theme.appearanceMode
+import com.roy.android.reader.modules.theme.appearance
 import com.roy.android.reader.parser.TextEncoding
 import com.roy.android.reader.reader.Mode
 import com.roy.android.reader.reader.PaperTexture
 import com.roy.android.reader.reader.ReadingStyle
 import com.roy.android.reader.theme.Palette
 
-fun Options.palette(context: Context): Palette {
-  val primary = number(PreferenceKeys.PRIMARY, Color.WHITE) or Color.BLACK
-  val accent = values[PreferenceKeys.THEME_ACCENT]?.toIntOrNull()?.or(Color.BLACK)
-  return palette(context, primary, accent)
-}
-
-internal fun Options.palette(context: Context, primary: Int, accent: Int?): Palette {
-  // AppCompat may still be forcing the previous mode on the activity when previewing "Follow system".
-  val dark = Palette.night(context.applicationContext, appearanceMode.value)
-  return Palette(primary, accent ?: Palette.accent(context, primary), dark, flag(PreferenceKeys.E_INK))
-}
+fun Options.palette(context: Context) = appearance(context).palette(context)
 
 val encodings = listOf(
   TextEncoding.AUTO, TextEncoding.UTF_8, TextEncoding.UTF_16, TextEncoding.UTF_16LE, TextEncoding.UTF_16BE,

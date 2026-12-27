@@ -1,0 +1,18 @@
+# Preserve the JSON schema of reader.json and the generic types Gson reads from Backup.
+-keepattributes Signature
+-keep,allowoptimization,allowobfuscation class com.roy.android.reader.modules.backup.Backup
+-keep,allowoptimization,allowobfuscation class com.roy.android.reader.database.Book
+-keep,allowoptimization,allowobfuscation class com.roy.android.reader.database.Mark
+-keep,allowoptimization,allowobfuscation class com.roy.android.reader.database.Daily
+-keepclassmembers,allowoptimization class com.roy.android.reader.modules.backup.Backup {
+    <fields>;
+}
+-keepclassmembers,allowoptimization class com.roy.android.reader.database.Book {
+    <fields>;
+}
+-keepclassmembers,allowoptimization class com.roy.android.reader.database.Mark {
+    <fields>;
+}
+-keepclassmembers,allowoptimization class com.roy.android.reader.database.Daily {
+    <fields>;
+}
