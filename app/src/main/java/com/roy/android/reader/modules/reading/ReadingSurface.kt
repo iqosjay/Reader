@@ -45,7 +45,7 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
   private val nightReveal = ThemeReveal(this)
   private val revealTimeout = Runnable { settleIcons() }
   private var pendingStyle: ReadingStyle? = null
-  private var showSun = false
+  private var nightMode = false
   private var iconMotion = false
 
   val reader = ReaderView(context).apply {
@@ -267,7 +267,7 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
     if (nightReveal.waiting || !reader.pageReady || !canAnimate(nightIcon)) {
       return
     }
-    nightReveal.capture(nightIcon, tint)
+    nightReveal.capture(nightIcon, tint, retract = nightMode)
     if (nightReveal.waiting) {
       // A failed or superseded layout must never leave a screenshot covering the reader.
       postDelayed(revealTimeout, 1500L)
@@ -275,7 +275,7 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
   }
 
   fun renderNight(dark: Boolean, style: ReadingStyle) {
-    showSun = dark
+    nightMode = dark
     nightLabel.setText(if (dark) { R.string.reader_day } else { R.string.reader_night })
     night.let {
       it.isEnabled = !style.eink
@@ -300,7 +300,7 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
     pendingStyle = null
     removeCallbacks(revealTimeout)
     nightReveal.play {
-      dayNightDrawable.setActive(showSun, canAnimate(nightIcon))
+      dayNightDrawable.setActive(nightMode, canAnimate(nightIcon))
     }
   }
 
@@ -308,7 +308,7 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
     removeCallbacks(revealTimeout)
     pendingStyle = null
     nightReveal.cancel()
-    dayNightDrawable.setActive(showSun, false)
+    dayNightDrawable.setActive(nightMode, false)
     bookmarkDrawable.jumpToCurrentState()
   }
 
