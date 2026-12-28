@@ -85,15 +85,19 @@ class ThemeRevealLifecycleTest {
           return pixel.getPixel(0, 0)
         }
         try {
-          reveal.capture(stage.getChildAt(0), Color.BLUE)
-          stage.setBackgroundColor(Color.BLACK)
-          assertEquals(stage.isHardwareAccelerated, reveal.waiting)
-          assertEquals(if (stage.isHardwareAccelerated) { Color.WHITE } else { Color.BLACK }, paper())
-          reveal.play()
-          assertFalse(reveal.waiting)
-          // Pause before the first pre-draw, while the animation still has no animator.
-          reveal.cancel()
-          assertEquals(Color.BLACK, paper())
+          for (retract in listOf(false, true)) {
+            val previous = paper()
+            val next = if (retract) { Color.WHITE } else { Color.BLACK }
+            reveal.capture(stage.getChildAt(0), Color.BLUE, retract)
+            stage.setBackgroundColor(next)
+            assertEquals(stage.isHardwareAccelerated, reveal.waiting)
+            assertEquals(if (stage.isHardwareAccelerated) { previous } else { next }, paper())
+            reveal.play()
+            assertFalse(reveal.waiting)
+            // Pause before the first pre-draw, while the animation still has no animator.
+            reveal.cancel()
+            assertEquals(next, paper())
+          }
         } finally {
           reveal.cancel()
           pixel.recycle()

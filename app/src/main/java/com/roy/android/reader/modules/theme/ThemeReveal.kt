@@ -44,7 +44,7 @@ internal class ThemeReveal(private val stage: View) {
   }
 
   // The reader may need to lay out text and decode its paper before the reveal can start.
-  fun capture(source: View, tint: Int, retract: Boolean = false) {
+  fun capture(source: View, tint: Int, retract: Boolean) {
     val width = stage.width
     val height = stage.height
     if (!stage.isHardwareAccelerated || 0 >= width || 0 >= height) {
@@ -105,8 +105,7 @@ internal class ThemeReveal(private val stage: View) {
         interpolator = LinearInterpolator()
         addUpdateListener {
           frame.elapsed = it.animatedValue as Float
-          // The leading tint still covers the source until the inner circle starts to open.
-          if (LEAD_MS <= frame.elapsed) {
+          if (frame.sourceRevealMs <= frame.elapsed) {
             revealAction?.invoke()
             revealAction = null
           }
@@ -144,6 +143,8 @@ private class OutgoingFrame(
   color: Int,
   private val retract: Boolean
 ) : Shape() {
+  // A shrinking snapshot covers the button until the inner circle closes.
+  val sourceRevealMs = if (retract) { EXPAND_MS } else { LEAD_MS }
   var elapsed = 0f
   var checks: ModeButtons.Checks? = null
   private val easing = FastOutSlowInInterpolator()
