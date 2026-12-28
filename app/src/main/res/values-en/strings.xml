@@ -2,6 +2,7 @@
   <string name="app_name">Reader</string>
   <string name="shelf">My library</string>
   <string name="open_navigation_drawer">Open navigation drawer</string>
+  <string name="close_navigation_drawer">Close navigation drawer</string>
   <string name="drawer_books_label">On the shelf</string>
   <string name="drawer_book_count">%1$d</string>
   <string name="history">Reading history</string>

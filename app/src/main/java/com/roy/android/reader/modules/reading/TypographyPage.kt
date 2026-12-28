@@ -11,7 +11,6 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.IdRes
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.TooltipCompat
-import androidx.core.content.res.ResourcesCompat
 import com.google.android.material.button.MaterialButton
 import com.roy.android.reader.R
 import com.roy.android.reader.common.util.Dimensions.dpi
@@ -22,7 +21,6 @@ import com.roy.android.reader.modules.settings.ReadingPaper
 import com.roy.android.reader.modules.settings.paperPreset
 import com.roy.android.reader.modules.settings.setting
 import com.roy.android.reader.modules.settings.settings
-import com.roy.android.reader.theme.R as ThemeR
 import kotlin.math.roundToInt
 
 internal data class SpacingPreset(val leading: Int, val paragraph: Int, val letter: Int) {
@@ -78,7 +76,6 @@ internal class TypographyPage(context: Context, attrs: AttributeSet?, style: Int
   private fun sizeButton(@IdRes id: Int, @StringRes label: Int, @StringRes name: Int) = context.readingOption(id, label, 18).also {
     it.includeFontPadding = false
     it.maxLines = 1
-    it.typeface = ResourcesCompat.getFont(context, ThemeR.font.noto_sc)
     it.contentDescription = context.getString(name)
     it.setPadding(0, 0, 0, 0)
     it.centerSizeLabel()

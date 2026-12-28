@@ -2,6 +2,7 @@
   <string name="app_name">Reader</string>
   <string name="shelf">我的书架</string>
   <string name="open_navigation_drawer">打开导航抽屉</string>
+  <string name="close_navigation_drawer">关闭导航抽屉</string>
   <string name="drawer_books_label">书架藏书</string>
   <string name="drawer_book_count">%1$d 本</string>
   <string name="history">阅读历史</string>

@@ -2,6 +2,7 @@
   <string name="app_name">Reader</string>
   <string name="shelf">我的書架</string>
   <string name="open_navigation_drawer">開啟導覽選單</string>
+  <string name="close_navigation_drawer">關閉導覽選單</string>
   <string name="drawer_books_label">書架藏書</string>
   <string name="drawer_book_count">%1$d 本</string>
   <string name="history">閱讀記錄</string>

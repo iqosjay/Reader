@@ -5,6 +5,7 @@ import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.os.SystemClock
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -125,6 +126,51 @@ class ActivityNavigationTest {
   }
 
   @Test
+  fun centerSwipeDrivesTheDrawerAndMenuIconTogether() {
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+      val bar = currentBar(MenuDrawable.Icon.MENU)
+      scenario.onActivity { host ->
+        val shelf = host.current as MainActivity
+        val drawer = requireNotNull(host.findViewById<DrawerLayout>(R.id.shelf_drawer))
+        val panel = requireNotNull(host.findViewById<View>(R.id.shelf_drawer_list))
+        val navigation = requireNotNull(bar.findViewById<ImageView>(R.id.drawer_toggle))
+        val icon = navigation.drawable as MenuDrawable
+        val rtl = View.LAYOUT_DIRECTION_RTL == drawer.layoutDirection
+        val down = SystemClock.uptimeMillis() - 100L
+        fun touch(action: Int, time: Long, x: Float) {
+          val location = if (rtl) { 1f - x } else { x }
+          val event = MotionEvent.obtain(down, down + time, action, drawer.width * location, drawer.height * .5f, 0)
+          try {
+            assertTrue(drawer.dispatchTouchEvent(event))
+          } finally {
+            event.recycle()
+          }
+        }
+        touch(MotionEvent.ACTION_DOWN, 0L, .5f)
+        touch(MotionEvent.ACTION_MOVE, 16L, .56f)
+        touch(MotionEvent.ACTION_MOVE, 32L, .68f)
+        if (ReaderMotion.enabled(host) && !host.appearance.value.eink) {
+          val visible = if (rtl) { drawer.width - panel.left } else { panel.right }
+          assertTrue(visible in 1 until panel.width)
+          assertEquals(visible.toFloat() / panel.width, shelf.actionbar.drawerOffset, .001f)
+          assertEquals(MenuDrawable.Icon.BACK, icon.icon)
+        }
+        touch(MotionEvent.ACTION_MOVE, 48L, .78f)
+        touch(MotionEvent.ACTION_MOVE, 64L, .88f)
+        touch(MotionEvent.ACTION_MOVE, 80L, .96f)
+        touch(MotionEvent.ACTION_UP, 96L, .99f)
+      }
+      onView(withId(R.id.shelf_drawer_list)).perform(awaitDrawer())
+      assertSame(bar, currentBar(MenuDrawable.Icon.BACK))
+      onView(withId(R.id.drawer_toggle)).check(matches(withContentDescription(R.string.close_navigation_drawer)))
+      pressBack()
+      onView(withId(R.id.shelf_drawer_list)).perform(awaitVisibility(false))
+      assertSame(bar, currentBar(MenuDrawable.Icon.MENU))
+      onView(withId(R.id.drawer_toggle)).check(matches(withContentDescription(R.string.open_navigation_drawer)))
+    }
+  }
+
+  @Test
   fun drawerThemeShortcutPushesImmediatelyAndClosesOnlyBehindTheDestination() {
     ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
       showDrawerItem(DrawerItem.THEME)
@@ -168,6 +214,7 @@ class ActivityNavigationTest {
       }
       assertDrawerClosed()
       currentBar(MenuDrawable.Icon.BACK)
+      onView(withText(R.string.theme_preview)).check(matches(isDisplayed()))
       onView(withId(R.id.theme_modes)).check(matches(isDisplayed()))
       pressBack()
       awaitPage(MainActivity::class.java)

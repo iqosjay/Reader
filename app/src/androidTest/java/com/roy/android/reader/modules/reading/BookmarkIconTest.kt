@@ -1,5 +1,9 @@
 package com.roy.android.reader.modules.reading
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.Drawable
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.roy.android.reader.R
@@ -14,11 +18,58 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class BookmarkIconTest {
+  private fun Drawable.hasInk(x: Int, y: Int): Boolean {
+    val image = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+    return try {
+      setBounds(0, 0, 96, 96)
+      draw(Canvas(image))
+      0 < Color.alpha(image.getPixel(x, y))
+    } finally {
+      image.recycle()
+    }
+  }
+
+  @Test
+  fun dayNightActionShowsTheDestinationAndKeepsItsDrawable() {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    instrumentation.runOnMainSync {
+      val context = instrumentation.targetContext
+      val views = ReadingSurface(context)
+      val icon = views.nightIcon.drawable as DayNightDrawable
+      for (dark in listOf(false, true, false)) {
+        views.renderNight(dark, ReadingStyle())
+        assertSame(icon, views.nightIcon.drawable)
+        assertEquals(context.getString(if (dark) { R.string.reader_day } else { R.string.reader_night }), views.nightLabel.text.toString())
+        // The upper right of the sun is inside the transparent cutout of the moon.
+        assertEquals(dark, icon.hasInk(56, 40))
+        assertEquals(!dark, icon.hasInk(30, 66))
+      }
+    }
+  }
+
+  @Test
+  fun interruptedBookmarkFillSettlesAtTheLatestState() {
+    InstrumentationRegistry.getInstrumentation().runOnMainSync {
+      BookmarkDrawable().run {
+        setActive(true, true)
+        setActive(false, true)
+        jumpToCurrentState()
+        assertTrue(!hasInk(48, 48))
+        setActive(true, true)
+        setVisible(false, false)
+        setVisible(true, false)
+        assertTrue(hasInk(48, 48))
+      }
+    }
+  }
+
   @Test
   fun iconFollowsVisiblePageAndRemoval() = runBlocking(Dispatchers.Main) {
     val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -46,9 +97,13 @@ class BookmarkIconTest {
       withTimeout(5.seconds) { ready.await() }
     }
 
+    val icon = views.bookmark.drawable as BookmarkDrawable
     fun checkIcon(filled: Boolean) {
-      val icon = if (filled) { R.string.icon_bookmark_filled } else { R.string.icon_bookmark }
-      assertEquals(context.getString(icon), views.bookmark.text.toString())
+      assertSame(icon, views.bookmark.drawable)
+      assertTrue(icon.hasInk(24, 48))
+      assertEquals(filled, icon.hasInk(48, 48))
+      val action = if (filled) { R.string.remove_bookmark } else { R.string.add_bookmark }
+      assertEquals(context.getString(action), views.bookmark.contentDescription)
       assertEquals(filled, views.bookmark.isSelected)
     }
 

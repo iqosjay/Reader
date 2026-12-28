@@ -32,7 +32,6 @@ import com.roy.android.reader.parser.Position
 import com.roy.android.reader.parser.Section
 import com.roy.android.reader.parser.Style
 import com.roy.android.reader.theme.Palette
-import com.roy.android.reader.theme.Typography
 import java.io.File
 import kotlin.math.ceil
 import kotlin.math.max
@@ -196,7 +195,7 @@ internal class Typesetting(
 
   private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).also { paint ->
     paint.textSize = sp(style.size)
-    paint.typeface = style.font?.takeIf { it.isFile }?.let { Typeface.createFromFile(it) } ?: Typography.regular(context)
+    paint.typeface = style.font?.takeIf { it.isFile }?.let { Typeface.createFromFile(it) } ?: Typeface.DEFAULT
     paint.color = style.ink
     paint.letterSpacing = style.letter / 100f
   }

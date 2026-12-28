@@ -59,7 +59,10 @@ class MainActivity : BookListActivity<MainPresenter>() {
 
   override fun onCreate() {
     super.onCreate()
-    actionbar.searchBackDescription = getString(R.string.back)
+    actionbar.let {
+      it.searchBackDescription = getString(R.string.back)
+      it.drawerCloseDescription = getString(R.string.close_navigation_drawer)
+    }
     val content = MainContentView(context)
     menu = content.attachShelf(panel)
     setContentView(content)
@@ -95,6 +98,7 @@ class MainActivity : BookListActivity<MainPresenter>() {
     }
     drawer.let {
       it.onSelect = ::selectDrawerItem
+      it.onSlide = { offset -> actionbar.drawerOffset = offset }
       it.bind(viewLifecycleOwner, onBackPressedDispatcher)
     }
     onSelectionChanged(presenter.selectedIds.size)
@@ -154,7 +158,7 @@ class MainActivity : BookListActivity<MainPresenter>() {
       }
     } else {
       actionbar.navigation(MenuDrawable.Icon.MENU, getString(R.string.open_navigation_drawer)) {
-        drawer.openMenu()
+        drawer.toggleMenu()
       }
     }
   }

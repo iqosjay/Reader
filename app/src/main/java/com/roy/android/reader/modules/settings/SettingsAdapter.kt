@@ -22,7 +22,6 @@ import com.roy.android.reader.modules.library.Row
 import com.roy.android.reader.modules.library.RowAdapter
 import com.roy.android.reader.modules.library.isHeader
 import com.roy.android.reader.modules.library.rowText
-import com.roy.android.reader.theme.Typography
 import kotlinx.coroutines.CoroutineScope
 
 class SettingsAdapter(private val withIcons: Boolean) : RowAdapter() {
@@ -76,7 +75,7 @@ class SettingsAdapter(private val withIcons: Boolean) : RowAdapter() {
     val label = context.rowText(R.id.label, 14).apply {
       this.gravity = Gravity.CENTER_VERTICAL
       this.minHeight = 48.dpi
-      this.typeface = TypefaceCompat.create(context, Typography.regular(context), 500, false)
+      this.typeface = TypefaceCompat.create(context, this.typeface, 500, false)
       ViewCompat.setAccessibilityHeading(this, true)
     }
 

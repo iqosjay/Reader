@@ -157,6 +157,7 @@ class ReadingActivity(private val bookId: String) : BaseActivity<ReadingContract
       reader.let { view ->
         view.percentAt = presenter::percentAt
         view.onLocation = { point ->
+          revealIfReady(boundConfig?.style)
           presenter.pageChanged(point, view.atEnd)
           view.readingPercent = presenter.precisePercent()
           if (!position.isPressed) {
@@ -176,6 +177,7 @@ class ReadingActivity(private val bookId: String) : BaseActivity<ReadingContract
           }
         }
         view.onError = {
+          settleIcons()
           if (!opening.returning && !isFinishing && !isDestroyed) {
             opening.cancel()
             presenter.notice(it)
@@ -265,6 +267,7 @@ class ReadingActivity(private val bookId: String) : BaseActivity<ReadingContract
       bars()
     }
     panels.render(options, style)
+    views.revealIfReady(boundConfig?.style)
     applyLight()
     syncAuto()
   }
@@ -393,6 +396,7 @@ class ReadingActivity(private val bookId: String) : BaseActivity<ReadingContract
 
   override fun onPause() {
     resumed = false
+    views.settleIcons()
     popup?.dismiss()
     views.reader.clearTextSelection()
     syncAuto()

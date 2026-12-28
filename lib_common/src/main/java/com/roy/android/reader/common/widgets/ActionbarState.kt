@@ -30,6 +30,7 @@ class ActionbarState(@IdRes internal val menuButtonId: Int) {
   internal data class Colors(val primary: Int, val onPrimary: Int, val accent: Int, val onAccent: Int)
 
   internal var changed: (() -> Unit)? = null
+  internal var drawerChanged: (() -> Unit)? = null
   internal var back: (() -> Unit)? = null
   internal var navigation: Navigation? = null
     private set
@@ -43,6 +44,15 @@ class ActionbarState(@IdRes internal val menuButtonId: Int) {
   internal var requestKeyboard = false
 
   var animated = true
+  var drawerCloseDescription: String? = null
+  var drawerOffset = 0f
+    set(value) {
+      val offset = value.coerceIn(0f, 1f)
+      if (field != offset) {
+        field = offset
+        drawerChanged?.invoke()
+      }
+    }
   var title: CharSequence? = null
     set(value) {
       field = value

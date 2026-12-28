@@ -186,6 +186,8 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
   private var touch: Point? = null
   private var revealOffset: Point? = null
   private val keepsNavigation get() = null != page?.searchBackDescription
+  private val drawerMenu get() = !searchOpen && MenuDrawable.Icon.MENU == page?.navigation?.icon
+  private val drawerVisible get() = drawerMenu && 0f < (page?.drawerOffset ?: 0f)
   private val navigationIcon get() = if (searchOpen && keepsNavigation) {
     MenuDrawable.Icon.BACK
   } else {
@@ -278,7 +280,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
   private fun performAction() {
     val owner = page ?: return
     val action = owner.action ?: return
-    if (!interactive || !owner.actionEnabled) {
+    if (!interactive || !owner.actionEnabled || drawerVisible) {
       return
     }
     when {
@@ -306,19 +308,30 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     }
   }
 
+  private fun updateDrawer() {
+    if (drawerMenu && null == outgoing) {
+      updateNavigation(false)
+    }
+  }
+
   private fun updateNavigation(animate: Boolean, revealing: Boolean = searchTransitionActive) {
     val owner = page ?: return
     val nav = owner.navigation
     navigation.let {
       it.id = if (MenuDrawable.Icon.MENU == nav?.icon) { owner.menuButtonId } else { View.NO_ID }
-      it.contentDescription = if (searchOpen && keepsNavigation) {
-        owner.searchBackDescription
-      } else {
-        nav?.description
+      it.contentDescription = when {
+        searchOpen && keepsNavigation -> owner.searchBackDescription
+        drawerVisible                 -> owner.drawerCloseDescription ?: nav?.description
+        else                          -> nav?.description
       }
       it.isVisible = null != nav && (keepsNavigation || !searchOpen || revealing)
     }
-    if (null == outgoing && arrow.icon != navigationIcon) {
+    if (null != outgoing) {
+      return
+    }
+    if (drawerVisible) {
+      arrow.setTransition(MenuDrawable.Icon.MENU, MenuDrawable.Icon.BACK, owner.drawerOffset)
+    } else if (!animate || arrow.icon != navigationIcon) {
       arrow.setIcon(navigationIcon, animate)
     }
   }
@@ -377,6 +390,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     page = owner
     owner.let {
       it.changed = ::update
+      it.drawerChanged = ::updateDrawer
       it.back = ::handleBack
       searchOpen = it.searchOpen
     }
@@ -404,6 +418,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     }
     page?.let {
       it.changed = null
+      it.drawerChanged = null
       it.back = null
     }
     page = null
@@ -426,6 +441,9 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
   fun resumeInput() {
     val owner = page ?: return
     interactive = true
+    if (drawerVisible) {
+      updateDrawer()
+    }
     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_AUTO
     if (owner.requestKeyboard && searchOpen) {
       owner.requestKeyboard = false
@@ -438,7 +456,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
     if (page !== owner) {
       bind(owner)
     }
-    arrow.setIcon(navigationIcon, false)
+    updateNavigation(false)
   }
 
   fun release() {
@@ -450,7 +468,7 @@ class Actionbar(context: Context, attrs: AttributeSet?, style: Int, res: Int) : 
 
   fun prepare(owner: ActionbarState, forward: Boolean) {
     outgoingWithoutNavigation = searchOpen && !keepsNavigation
-    outgoing = navigationIcon
+    outgoing = if (drawerVisible) { MenuDrawable.Icon.BACK } else { navigationIcon }
     direction = if (forward != (LAYOUT_DIRECTION_RTL == layoutDirection)) { 1f } else { -1f }
     val hideNavigation = owner.searchOpen && null == owner.searchBackDescription
     val old = when {

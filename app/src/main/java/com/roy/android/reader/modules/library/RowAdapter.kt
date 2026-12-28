@@ -23,7 +23,6 @@ import com.roy.android.reader.common.util.ViewUtils.setClickAction
 import com.roy.android.reader.database.Book
 import com.roy.android.reader.modules.detail.BookDetailRowView
 import com.roy.android.reader.theme.Palette
-import com.roy.android.reader.theme.Typography
 
 private const val HEADER_PREFIX = "#"
 
@@ -172,7 +171,7 @@ open class RowAdapter : BaseListAdapter<Row, RowAdapter.Holder>() {
         ViewCompat.setAccessibilityHeading(it, header)
         it.text = row.title
         it.textSize = if (header) { 14f } else { 16f }
-        it.setTypeface(Typography.regular(it.context), if (header || row.selected) { Typeface.BOLD } else { Typeface.NORMAL })
+        it.typeface = if (header || row.selected) { Typeface.DEFAULT_BOLD } else { Typeface.DEFAULT }
         it.setTextColor(when {
           active -> palette.onSecondaryContainer
           header -> palette.primary
@@ -180,7 +179,6 @@ open class RowAdapter : BaseListAdapter<Row, RowAdapter.Holder>() {
         })
       }
       detail.let {
-        it.typeface = Typography.regular(it.context)
         it.isVisible = row.detail.isNotBlank()
         it.text = row.detail
         it.setTextColor(palette.muted)

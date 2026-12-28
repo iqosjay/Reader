@@ -10,7 +10,7 @@
   <string name="theme_mode_title">Display mode</string>
   <string name="theme_system">System</string>
   <string name="theme_color_title">Color · %1$s</string>
-  <string name="theme_preview">Bookshelf preview</string>
-  <string name="theme_sample_one">The Moonlit Bookshop</string>
-  <string name="theme_sample_two">Keep reading · Chapter 3</string>
+  <string name="theme_preview">Theme preview</string>
+  <string name="theme_sample_title">The Moonlit Bookshop</string>
+  <string name="theme_sample_chapter">Chapter 3</string>
 </resources>

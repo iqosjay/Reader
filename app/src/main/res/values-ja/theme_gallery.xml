@@ -10,7 +10,7 @@
   <string name="theme_mode_title">表示モード</string>
   <string name="theme_system">システム</string>
   <string name="theme_color_title">配色 · %1$s</string>
-  <string name="theme_preview">本棚のプレビュー</string>
-  <string name="theme_sample_one">月明かりの書店</string>
-  <string name="theme_sample_two">続きを読む · 第3章</string>
+  <string name="theme_preview">テーマのプレビュー</string>
+  <string name="theme_sample_title">月明かりの書店</string>
+  <string name="theme_sample_chapter">第3章</string>
 </resources>

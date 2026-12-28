@@ -2,6 +2,7 @@
   <string name="app_name">Reader</string>
   <string name="shelf">本棚</string>
   <string name="open_navigation_drawer">ナビゲーションを開く</string>
+  <string name="close_navigation_drawer">ナビゲーションを閉じる</string>
   <string name="drawer_books_label">本棚の本</string>
   <string name="drawer_book_count">%1$d 冊</string>
   <string name="history">読書履歴</string>
