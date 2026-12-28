@@ -16,7 +16,6 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.slider.Slider
 import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.theme.R as ThemeR
-import com.roy.android.reader.theme.Typography
 
 internal fun View.readingRipple(borderless: Boolean = false) {
   val attr = if (borderless) {
@@ -34,7 +33,6 @@ internal fun View.readingRipple(borderless: Boolean = false) {
 
 internal fun Context.readingText(@IdRes id: Int, @StringRes label: Int, sp: Int) = TextView(this).also {
   it.id = id
-  it.typeface = Typography.regular(this)
   it.textSize = sp.toFloat()
   if (0 != label) {
     it.setText(label)
@@ -67,7 +65,6 @@ internal fun Context.readingAction(@IdRes id: Int, @StringRes text: Int) =
     it.letterSpacing = 0f
     it.maxLines = 2
     it.ellipsize = TextUtils.TruncateAt.END
-    it.typeface = Typography.regular(this)
     it.textSize = 14f
     it.gravity = Gravity.CENTER
     it.minWidth = 48.dpi

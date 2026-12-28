@@ -30,15 +30,25 @@ internal fun revealRadius(width: Int, height: Int, x: Float, y: Float) = hypot(m
 // Reveal the already mounted destination. No window or view swap occurs on the last frame.
 internal class ThemeReveal(private val stage: View) {
   private var overlay: ShapeDrawable? = null
+  private var prepared: OutgoingFrame? = null
   private var animation: ValueAnimator? = null
   private var pending: OneShotPreDrawListener? = null
 
+  val waiting get() = null != prepared
+
   fun start(source: View, previous: Palette, colors: Palette, applyTheme: () -> Unit) {
     cancel()
+    capture(source, colors.action, previous.dark && !colors.dark)
+    applyTheme()
+    play()
+  }
+
+  // The reader may need to lay out text and decode its paper before the reveal can start.
+  fun capture(source: View, tint: Int, retract: Boolean = false) {
     val width = stage.width
     val height = stage.height
     if (!stage.isHardwareAccelerated || 0 >= width || 0 >= height) {
-      applyTheme()
+      cancel()
       return
     }
     val origin = IntArray(2)
@@ -61,14 +71,15 @@ internal class ThemeReveal(private val stage: View) {
       bitmap
     } catch (x: Throwable) {
       // A hardware-only bitmap or memory pressure should never prevent changing themes.
-      if (x !is IllegalArgumentException && x !is OutOfMemoryError) {
+      if (x !is IllegalArgumentException && x !is IllegalStateException && x !is OutOfMemoryError) {
         throw x
       }
-      applyTheme()
       return
+    } finally {
+      // A second night-mode tap captures the composite frame before removing the first reveal.
+      cancel()
     }
-    applyTheme()
-    val frame = OutgoingFrame(snapshot, x, y, colors.action, previous.dark && !colors.dark).also {
+    val frame = OutgoingFrame(snapshot, x, y, tint, retract).also {
       it.checks = checks
     }
     val cover = ShapeDrawable(frame).apply {
@@ -76,9 +87,17 @@ internal class ThemeReveal(private val stage: View) {
     }
     stage.overlay.add(cover)
     overlay = cover
+    prepared = frame
+  }
+
+  fun play(onReveal: (() -> Unit)? = null) {
+    val frame = prepared ?: return
+    val cover = overlay ?: return
+    prepared = null
     pending = stage.doOnPreDraw {
       pending = null
-      checks?.attach(stage)
+      frame.checks?.attach(stage)
+      var revealAction = onReveal
       val motion = ValueAnimator.ofFloat(0f, (EXPAND_MS + LEAD_MS).toFloat())
       animation = motion
       motion.run {
@@ -86,6 +105,11 @@ internal class ThemeReveal(private val stage: View) {
         interpolator = LinearInterpolator()
         addUpdateListener {
           frame.elapsed = it.animatedValue as Float
+          // The leading tint still covers the source until the inner circle starts to open.
+          if (LEAD_MS <= frame.elapsed) {
+            revealAction?.invoke()
+            revealAction = null
+          }
           cover.invalidateSelf()
         }
         doOnEnd {
@@ -98,9 +122,11 @@ internal class ThemeReveal(private val stage: View) {
         start()
       }
     }
+    stage.invalidate()
   }
 
   fun cancel() {
+    prepared = null
     pending?.removeListener()
     pending = null
     val running = animation

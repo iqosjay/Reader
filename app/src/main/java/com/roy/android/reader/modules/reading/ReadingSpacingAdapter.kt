@@ -15,7 +15,6 @@ import com.google.android.material.slider.TickVisibilityMode
 import com.roy.android.reader.common.BaseListAdapter
 import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.modules.settings.settings
-import com.roy.android.reader.theme.Typography
 
 internal data class ReadingSpacingRow(val key: String, val value: Int, val ink: Int, val accent: Int, val track: Int)
 
@@ -40,7 +39,6 @@ internal class ReadingSpacingAdapter : BaseListAdapter<ReadingSpacingRow, Readin
       }
       for (text in listOf(label, value)) {
         text.let {
-          it.typeface = Typography.regular(parent.context)
           it.textSize = 14f
           it.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }

@@ -57,12 +57,19 @@ internal class ShelfDrawerLayout(context: Context, attrs: AttributeSet?, style: 
     }
   }
   var onSelect: ((Int) -> Unit)? = null
+  var onSlide: ((Float) -> Unit)? = null
   private val listener = object : SimpleDrawerListener() {
+    override fun onDrawerSlide(drawerView: View, slideOffset: Float) {
+      onSlide?.invoke(slideOffset)
+    }
+
     override fun onDrawerOpened(drawerView: View) {
+      onSlide?.invoke(1f)
       back.isEnabled = true
     }
 
     override fun onDrawerClosed(drawerView: View) {
+      onSlide?.invoke(0f)
       updateBack()
     }
 
@@ -101,6 +108,8 @@ internal class ShelfDrawerLayout(context: Context, attrs: AttributeSet?, style: 
       // DrawerLayout persists lock modes, but a FAB expansion or drag ends on recreation.
       applyLock()
       updateBack()
+      // Restoring an open panel before the first layout skips the slide callback.
+      onSlide?.invoke(if (isDrawerOpen(panel)) { 1f } else { 0f })
     }
   }
 
@@ -162,8 +171,10 @@ internal class ShelfDrawerLayout(context: Context, attrs: AttributeSet?, style: 
     }
   }
 
-  fun openMenu() {
-    if (locks.isEmpty()) {
+  fun toggleMenu() {
+    if (isDrawerVisible(panel)) {
+      dismiss(animated)
+    } else if (locks.isEmpty()) {
       openDrawer(panel, animated)
     }
   }
@@ -179,28 +190,44 @@ internal class ShelfDrawerLayout(context: Context, attrs: AttributeSet?, style: 
     updateBack()
   }
 
-  private fun interceptSwipe(event: MotionEvent): Boolean {
-    val rtl = LAYOUT_DIRECTION_RTL == layoutDirection
+  override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
     when (event.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
         shift = 0f
+        swiping = false
         downX = event.x
         downY = event.y
-        tracking = locks.isEmpty() && !isDrawerVisible(panel)
+        outside = downX < panel.left || downX >= panel.right
+        tracking = locks.isEmpty() && (!animated || !isDrawerVisible(panel))
       }
-      MotionEvent.ACTION_MOVE -> if (tracking) {
-        val dx = if (rtl) { downX - event.x } else { event.x - downX }
-        val gesture = HomeGesture.resolve(dx, event.y - downY, slop)
-        if (HomeGesture.WAIT != gesture) {
-          tracking = false
-          if (HomeGesture.DRAWER == gesture && locks.isEmpty() && !isDrawerVisible(panel)) {
-            return startDrag(event)
-          }
-        }
+      MotionEvent.ACTION_MOVE -> if (tracking && detectSwipe(event)) {
+        return true
       }
       else                    -> tracking = false
     }
-    return super.onInterceptTouchEvent(event)
+    if (animated) {
+      return super.onInterceptTouchEvent(event)
+    }
+    return locks.isEmpty() && outside && isDrawerVisible(panel)
+  }
+
+  private fun detectSwipe(event: MotionEvent): Boolean {
+    val dx = if (LAYOUT_DIRECTION_RTL == layoutDirection) { downX - event.x } else { event.x - downX }
+    val gesture = HomeGesture.resolve(dx, event.y - downY, slop)
+    if (HomeGesture.WAIT == gesture) {
+      return false
+    }
+    tracking = false
+    if (locks.isNotEmpty()) {
+      return false
+    }
+    val visible = isDrawerVisible(panel)
+    if (animated) {
+      return !visible && HomeGesture.DRAWER == gesture && startDrag(event)
+    }
+    // E-ink uses the same full-width gesture but changes the panel only on release.
+    swiping = if (visible) { HomeGesture.SWIPE == gesture } else { HomeGesture.DRAWER == gesture }
+    return swiping
   }
 
   // Start the native edge drag only after direction is known. The list sees real coordinates
@@ -236,36 +263,11 @@ internal class ShelfDrawerLayout(context: Context, attrs: AttributeSet?, style: 
     }
   }
 
-  override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
-    if (animated) {
-      return interceptSwipe(event)
-    }
-    // Preserve edge swipes without repainting every intermediate frame on e-ink.
-    if (locks.isNotEmpty()) {
-      return false
-    }
-    val visible = isDrawerVisible(panel)
-    when (event.actionMasked) {
-      MotionEvent.ACTION_DOWN -> {
-        swiping = false
-        downX = event.x
-        downY = event.y
-        outside = downX < panel.left || downX >= panel.right
-      }
-      MotionEvent.ACTION_MOVE -> {
-        val rtl = LAYOUT_DIRECTION_RTL == layoutDirection
-        val edge = if (rtl) { width - downX } else { downX }
-        val delta = if (rtl) { downX - event.x } else { event.x - downX }
-        val distance = if (visible) { -delta } else { delta }
-        if ((visible || 24.dpf >= edge) && distance > slop && distance > abs(event.y - downY)) {
-          swiping = true
-        }
-      }
-    }
-    return swiping || visible && outside
-  }
-
   override fun onTouchEvent(event: MotionEvent): Boolean {
+    // Empty space may leave the drawer itself as the target after ACTION_DOWN.
+    if (tracking && MotionEvent.ACTION_MOVE == event.actionMasked && detectSwipe(event)) {
+      return true
+    }
     if (animated) {
       val handled = translated(event) { super.onTouchEvent(event) }
       if (MotionEvent.ACTION_UP == event.actionMasked || MotionEvent.ACTION_CANCEL == event.actionMasked) {
@@ -280,7 +282,7 @@ internal class ShelfDrawerLayout(context: Context, attrs: AttributeSet?, style: 
         }
         dismiss()
       } else if (swiping) {
-        openMenu()
+        openDrawer(panel, false)
       }
     }
     return true
@@ -298,6 +300,7 @@ internal class ShelfDrawerLayout(context: Context, attrs: AttributeSet?, style: 
     back.remove()
     removeDrawerListener(listener)
     onSelect = null
+    onSlide = null
     panel.adapter = null
   }
 }

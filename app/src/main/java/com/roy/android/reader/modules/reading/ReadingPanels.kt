@@ -87,7 +87,10 @@ internal class ReadingPanels(
       back.setClickAction { onCloseBook?.invoke() }
       catalog.setClickAction { openPanel(ReadingPanel.CATALOG) }
       light.setClickAction { openPanel(ReadingPanel.BRIGHTNESS) }
-      night.setClickAction { presenter.toggleNight() }
+      night.setClickAction {
+        colors?.let { captureNight(it.accent) }
+        presenter.toggleNight()
+      }
       this.settings.setClickAction { openPanel(ReadingPanel.SETTINGS) }
       themeBack.setClickAction { openPanel(ReadingPanel.SETTINGS) }
       spacingBack.setClickAction { openPanel(ReadingPanel.SETTINGS) }
@@ -144,6 +147,9 @@ internal class ReadingPanels(
   }
 
   fun show(controls: ReadingControls) {
+    if (ReadingPanel.MENU != controls.panel) {
+      views.settleIcons()
+    }
     animator.render(controls.panel, presenter.position?.chapter ?: 0, !options.flag(PreferenceKeys.E_INK))
   }
 
@@ -204,12 +210,7 @@ internal class ReadingPanels(
     theme.render(o, scheme)
     views.run {
       val dark = o.flag(PreferenceKeys.READING_NIGHT)
-      nightIcon.setText(if (dark) { R.string.icon_light } else { R.string.icon_night })
-      nightLabel.setText(if (dark) { R.string.reader_day } else { R.string.reader_night })
-      night.let {
-        it.isEnabled = !style.eink
-        it.alpha = if (style.eink) { .48f } else { 1f }
-      }
+      renderNight(dark, style)
       warm.isVisible = null != style.texture && o.flag(PreferenceKeys.EYE_CARE)
       systemLight.isChecked = 0 > o.setting(PreferenceKeys.BRIGHTNESS)
       eyeCare.let {
@@ -245,6 +246,8 @@ internal class ReadingPanels(
       }
     }
     views.run {
+      bookmark.setColorFilter(scheme.ink)
+      nightIcon.setColorFilter(scheme.ink)
       surfaces.forEach {
         it.background = if (useParchment) {
           PanelPaperDrawable(reader, it, scheme.paper, warmPaper)
@@ -274,6 +277,7 @@ internal class ReadingPanels(
     onSpeech = null
     onCloseBook = null
     views.let { panel ->
+      panel.settleIcons()
       panel.reader.onPaperChanged = null
       panel.pages.let {
         it.unregisterOnPageChangeCallback(selection)

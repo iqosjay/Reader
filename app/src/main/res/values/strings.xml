@@ -2,6 +2,7 @@
   <string name="app_name">Reader</string>
   <string name="shelf">我的书架</string>
   <string name="open_navigation_drawer">打开导航抽屉</string>
+  <string name="close_navigation_drawer">关闭导航抽屉</string>
   <string name="drawer_books_label">书架藏书</string>
   <string name="drawer_book_count">%1$d 本</string>
   <string name="history">阅读历史</string>
@@ -376,7 +377,6 @@
   <string name="icon_add" translatable="false">&#xe145;</string>
   <string name="icon_more" translatable="false">&#xe5d4;</string>
   <string name="icon_bookmark" translatable="false">&#xe867;</string>
-  <string name="icon_bookmark_filled" translatable="false">&#xe866;</string>
   <string name="icon_previous" translatable="false">&#xe5cb;</string>
   <string name="icon_next" translatable="false">&#xe5cc;</string>
   <string name="icon_skip_previous" translatable="false">&#xe045;</string>
@@ -385,7 +385,6 @@
   <string name="icon_speech" translatable="false">&#xe310;</string>
   <string name="icon_play" translatable="false">&#xe037;</string>
   <string name="icon_type" translatable="false">&#xe245;</string>
-  <string name="icon_night" translatable="false">&#xe3a3;</string>
   <string name="icon_pause" translatable="false">&#xe047;</string>
   <string name="icon_file" translatable="false">&#xe873;</string>
   <string name="icon_wifi" translatable="false">&#xe63e;</string>
@@ -479,10 +478,7 @@
   <string name="reader_color_code" translatable="false">#%1$06X</string>
   <string name="license_isc" translatable="false">ISC License</string>
   <string name="license_apache_2" translatable="false">Apache License 2.0</string>
-  <string name="license_sil_ofl_1_1" translatable="false">SIL Open Font License 1.1</string>
   <string name="component_material_colors" translatable="false">Material Colors</string>
   <string name="component_material_icons" translatable="false">Material Icons</string>
-  <string name="component_noto_sc" translatable="false">Noto Sans SC</string>
   <string name="component_opencc" translatable="false">OpenCC</string>
-  <string name="component_roboto" translatable="false">Roboto</string>
 </resources>

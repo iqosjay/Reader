@@ -10,6 +10,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -29,13 +30,23 @@ import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.common.widgets.RecyclerListView
 import com.roy.android.reader.modules.reading.catalog.CatalogDrawerLayout
 import com.roy.android.reader.modules.reading.catalog.CatalogPanel
+import com.roy.android.reader.modules.theme.ThemeReveal
+import com.roy.android.reader.reader.ReaderMotion
 import com.roy.android.reader.reader.ReaderView
-import com.roy.android.reader.theme.Typography
+import com.roy.android.reader.reader.ReadingStyle
 
 internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style: Int, res: Int) : FrameLayout(context, attrs, style, res) {
   constructor(context: Context, attrs: AttributeSet?, style: Int) : this(context, attrs, style, 0)
   constructor(context: Context, attrs: AttributeSet?) : this(context, attrs, 0)
   constructor(context: Context) : this(context, null)
+
+  private val bookmarkDrawable = BookmarkDrawable()
+  private val dayNightDrawable = DayNightDrawable()
+  private val nightReveal = ThemeReveal(this)
+  private val revealTimeout = Runnable { settleIcons() }
+  private var pendingStyle: ReadingStyle? = null
+  private var showSun = false
+  private var iconMotion = false
 
   val reader = ReaderView(context).apply {
     this.id = R.id.reader
@@ -75,7 +86,13 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
     it.textSize = 22f
     (it.layoutParams as LinearLayout.LayoutParams).marginStart = 16.dpi
   }
-  val bookmark = icon(R.id.bookmark, R.string.icon_bookmark, R.string.add_bookmark)
+  val bookmark = ImageView(context).apply {
+    this.id = R.id.bookmark
+    this.layoutParams = LinearLayout.LayoutParams(48.dpi, 48.dpi)
+    this.scaleType = ImageView.ScaleType.CENTER
+    this.setImageDrawable(bookmarkDrawable)
+    this.readingRipple(borderless = true)
+  }
   val more = icon(R.id.more, R.string.icon_more, R.string.book_options)
   val topSheet = FrameLayout(context).also { sheet ->
     sheet.id = R.id.top
@@ -93,7 +110,13 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
   val next = chapterButton(R.id.next, R.string.icon_skip_next, R.string.next_chapter)
   val catalog = tool(R.id.catalog, toolIcon(R.id.catalog_icon, R.string.icon_list), toolLabel(R.id.catalog_label, R.string.contents))
   val light = tool(R.id.light, toolIcon(R.id.light_icon, R.string.icon_light), toolLabel(R.id.light_label, R.string.reader_light))
-  val nightIcon = toolIcon(R.id.night_icon, R.string.icon_night)
+  val nightIcon = ImageView(context).apply {
+    this.id = R.id.night_icon
+    this.layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, 32.dpi)
+    this.scaleType = ImageView.ScaleType.CENTER
+    this.setImageDrawable(dayNightDrawable)
+    this.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+  }
   val nightLabel = toolLabel(R.id.night_label, R.string.reader_night)
   val night = tool(R.id.night, nightIcon, nightLabel)
   val settings = tool(R.id.settings, toolIcon(R.id.settings_icon, R.string.icon_settings), toolLabel(R.id.settings_label, R.string.settings))
@@ -105,7 +128,6 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
   val systemLight = MaterialCheckBox(context).apply {
     this.id = R.id.system_light
     this.isSaveEnabled = false
-    this.typeface = Typography.regular(context)
     this.textSize = 14f
     this.minHeight = 48.dpi
     this.maxLines = 2
@@ -116,7 +138,6 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
   val eyeCare = MaterialSwitch(context).apply {
     this.id = R.id.eye_care
     this.isSaveEnabled = false
-    this.typeface = Typography.regular(context)
     this.textSize = 14f
     this.layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, 48.dpi)
     this.setText(R.string.eye_care)
@@ -235,9 +256,70 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
     bookmark.let {
       it.isSelected = present
       it.contentDescription = context.getString(if (present) { R.string.remove_bookmark } else { R.string.add_bookmark })
-      it.setText(if (present) { R.string.icon_bookmark_filled } else { R.string.icon_bookmark })
+      bookmarkDrawable.setActive(present, canAnimate(it))
       TooltipCompat.setTooltipText(it, it.contentDescription)
     }
+  }
+
+  private fun canAnimate(icon: View) = iconMotion && icon.isShown && icon.isLaidOut && ReaderMotion.enabled(context)
+
+  fun captureNight(tint: Int) {
+    if (nightReveal.waiting || !reader.pageReady || !canAnimate(nightIcon)) {
+      return
+    }
+    nightReveal.capture(nightIcon, tint)
+    if (nightReveal.waiting) {
+      // A failed or superseded layout must never leave a screenshot covering the reader.
+      postDelayed(revealTimeout, 1500L)
+    }
+  }
+
+  fun renderNight(dark: Boolean, style: ReadingStyle) {
+    showSun = dark
+    nightLabel.setText(if (dark) { R.string.reader_day } else { R.string.reader_night })
+    night.let {
+      it.isEnabled = !style.eink
+      it.alpha = if (style.eink) { .48f } else { 1f }
+    }
+    if (style.eink) {
+      settleIcons()
+    } else if (nightReveal.waiting) {
+      pendingStyle = style
+    } else {
+      dayNightDrawable.setActive(dark, canAnimate(nightIcon))
+    }
+    iconMotion = !style.eink
+  }
+
+  fun revealIfReady(loaded: ReadingStyle?) {
+    val target = pendingStyle ?: return
+    // Options and pagination arrive on separate flows. A ready page can still have the old paper.
+    if (null == loaded || !reader.pageReady || loaded.paper != target.paper || loaded.ink != target.ink || loaded.texture != target.texture) {
+      return
+    }
+    pendingStyle = null
+    removeCallbacks(revealTimeout)
+    nightReveal.play {
+      dayNightDrawable.setActive(showSun, canAnimate(nightIcon))
+    }
+  }
+
+  fun settleIcons() {
+    removeCallbacks(revealTimeout)
+    pendingStyle = null
+    nightReveal.cancel()
+    dayNightDrawable.setActive(showSun, false)
+    bookmarkDrawable.jumpToCurrentState()
+  }
+
+  override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+    super.onSizeChanged(w, h, oldw, oldh)
+    settleIcons()
+  }
+
+  override fun onDetachedFromWindow() {
+    settleIcons()
+    super.onDetachedFromWindow()
   }
 
   private fun icon(@IdRes id: Int, @StringRes glyph: Int, @StringRes description: Int) = context.readingGlyph(id, glyph).also {
@@ -280,7 +362,7 @@ internal open class ReadingSurface(context: Context, attrs: AttributeSet?, style
     it.gravity = Gravity.CENTER
   }
 
-  private fun tool(@IdRes id: Int, icon: TextView, label: TextView) = context.readingColumn(icon, label).also {
+  private fun tool(@IdRes id: Int, icon: View, label: TextView) = context.readingColumn(icon, label).also {
     it.id = id
     it.layoutParams = LinearLayout.LayoutParams(0, 72.dpi, 1f)
     it.gravity = Gravity.CENTER

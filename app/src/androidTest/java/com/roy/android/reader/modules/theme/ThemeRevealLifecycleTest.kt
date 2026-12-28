@@ -1,20 +1,30 @@
 package com.roy.android.reader.modules.theme
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.roy.android.reader.R
+import com.roy.android.reader.common.util.Dimensions.dpi
 import com.roy.android.reader.database.PreferenceKeys
 import com.roy.android.reader.launchPage
 import com.roy.android.reader.modules.main.LauncherActivity
 import com.roy.android.reader.repo
+import com.roy.android.reader.theme.Palette
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,6 +32,77 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ThemeRevealLifecycleTest {
+  @Test
+  fun previewSnapshotKeepsShadowsAndClipsTheMountainArt() {
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    instrumentation.runOnMainSync {
+      val context = instrumentation.targetContext
+      val scheme = Appearance(Palette.seeds.first(), dark = false, wallpaper = false, eink = false)
+      val colors = scheme.palette(context)
+      val adapter = ThemePaletteAdapter(ThemePresenter(), scheme)
+      val section = adapter.onCreateViewHolder(FrameLayout(context), ThemeRow.PREVIEW.ordinal).itemView as ViewGroup
+      val heading = section.getChildAt(0) as TextView
+      val preview = section.getChildAt(1) as ThemePreview
+      section.measure(View.MeasureSpec.makeMeasureSpec(328.dpi, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+      section.layout(0, 0, section.measuredWidth, section.measuredHeight)
+      assertEquals(context.getString(R.string.theme_preview), heading.text.toString())
+      assertEquals(colors.primary, heading.currentTextColor)
+      assertTrue(heading.bottom <= preview.top)
+
+      val image = Bitmap.createBitmap(preview.width, preview.height, Bitmap.Config.ARGB_8888)
+      try {
+        preview.draw(Canvas(image))
+        val card = preview.getChildAt(0)
+        val fab = preview.getChildAt(1)
+        assertEquals(colors.surface, image.getPixel(card.right - 1, card.bottom - 1))
+        for (child in listOf(card, fab)) {
+          val below = image.getPixel((child.left + child.right) / 2, child.bottom)
+          assertTrue(Color.red(below) < Color.red(colors.surface))
+        }
+      } finally {
+        image.recycle()
+      }
+    }
+  }
+
+  @Test
+  fun deferredRevealKeepsTheOldPaperUntilPlaybackAndReleasesItOnCancel() {
+    ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+      lateinit var stage: FrameLayout
+      scenario.onActivity { host ->
+        stage = FrameLayout(host).apply {
+          this.setBackgroundColor(Color.WHITE)
+          this.addView(View(host), 24, 24)
+        }
+        host.addContentView(stage, FrameLayout.LayoutParams(160, 240))
+      }
+      InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+      scenario.onActivity {
+        val reveal = ThemeReveal(stage)
+        val pixel = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        fun paper(): Int {
+          stage.draw(Canvas(pixel))
+          return pixel.getPixel(0, 0)
+        }
+        try {
+          reveal.capture(stage.getChildAt(0), Color.BLUE)
+          stage.setBackgroundColor(Color.BLACK)
+          assertEquals(stage.isHardwareAccelerated, reveal.waiting)
+          assertEquals(if (stage.isHardwareAccelerated) { Color.WHITE } else { Color.BLACK }, paper())
+          reveal.play()
+          assertFalse(reveal.waiting)
+          // Pause before the first pre-draw, while the animation still has no animator.
+          reveal.cancel()
+          assertEquals(Color.BLACK, paper())
+        } finally {
+          reveal.cancel()
+          pixel.recycle()
+          (stage.parent as ViewGroup).removeView(stage)
+        }
+      }
+    }
+  }
+
   @Test
   fun modeChangesReuseTheHostAndFinishWithOneScaledCheck() {
     val instrumentation = InstrumentationRegistry.getInstrumentation()

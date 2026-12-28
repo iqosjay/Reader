@@ -10,7 +10,7 @@
   <string name="theme_mode_title">显示模式</string>
   <string name="theme_system">跟随系统</string>
   <string name="theme_color_title">配色 · %1$s</string>
-  <string name="theme_preview">书架预览</string>
-  <string name="theme_sample_one">月光下的书店</string>
-  <string name="theme_sample_two">继续阅读 · 第三章</string>
+  <string name="theme_preview">主题预览</string>
+  <string name="theme_sample_title">月光下的书店</string>
+  <string name="theme_sample_chapter">第三章</string>
 </resources>
